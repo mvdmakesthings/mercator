@@ -1,3 +1,7 @@
+"""
+Base class for all language analyzers.
+"""
+
 from code_analysis.models import FileAnalysisResult
 
 class BaseAnalyzer:

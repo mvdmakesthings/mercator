@@ -2,8 +2,8 @@
 Pydantic models for structured analysis results and errors.
 """
 
-from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
+from pydantic import BaseModel
 
 class Dependency(BaseModel):
     """

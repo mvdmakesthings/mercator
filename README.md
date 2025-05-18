@@ -31,6 +31,60 @@ A modular, extensible toolkit for analyzing source code repositories using Abstr
 poetry install
 ```
 
+# Setting Up the Python Environment
+
+Follow these steps to set up your Python environment for this project:
+
+1. **Install Python 3.11.8**  
+   Use [pyenv](https://github.com/pyenv/pyenv) or your preferred method to install Python 3.11.8.
+
+   ```bash
+   pyenv install 3.11.8
+   pyenv local 3.11.8
+   ```
+
+2. **Install Poetry**  
+   If you don't have Poetry, install it:
+
+   ```bash
+   curl -sSL https://install.python-poetry.org | python3 -
+   ```
+
+   Or see [Poetry installation docs](https://python-poetry.org/docs/#installation).
+
+3. **Install Project Dependencies**  
+   From the project root (`/Users/michael.vandyke/Dev/mercator`):
+
+   ```bash
+   poetry install
+   ```
+
+4. **Activate the Poetry Shell**  
+   This ensures you are using the correct environment:
+
+   ```bash
+   poetry env activate
+   ```
+
+5. **Verify Installation**  
+   Check that you can run Python, pytest, and pylint:
+
+   ```bash
+   python --version
+   poetry run pytest
+   poetry run pylint code_analysis
+   ```
+
+6. **Troubleshooting**  
+   - If you get `ModuleNotFoundError`, ensure you are inside the poetry shell or use `poetry run`.
+   - If you change dependencies in `pyproject.toml`, run `poetry install` again.
+
+---
+
+**Note:**  
+- For VS Code, select the Poetry environment as your Python interpreter (`.venv/bin/python` inside your project).
+- If you need to rebuild the environment, you can remove `.venv` and run `poetry install` again.
+
 ## Usage
 
 ### CLI

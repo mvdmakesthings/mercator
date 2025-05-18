@@ -1,3 +1,7 @@
+"""
+Analyzer for C# source files.
+"""
+
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.models import FileAnalysisResult
 

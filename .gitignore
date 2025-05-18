@@ -1,5 +1,5 @@
 # Byte-compiled / optimized / DLL files
-__pycache__/
+**__pycache__/**
 *.py[cod]
 *$py.class
 
@@ -24,6 +24,8 @@ nosetests.xml
 coverage.xml
 *.cover
 *.py,cover
+.pytest_cache/
+__pycache__/
 
 # Logs
 logs/

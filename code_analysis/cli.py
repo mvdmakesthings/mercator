@@ -21,12 +21,19 @@ logger = get_logger("code_analysis.cli")
 def detect_language(filepath: str) -> str:
     """
     Detect the programming language based on file extension.
-    Currently supports Python only.
+    Supports Python, JavaScript, TypeScript, C#, and Ruby.
     """
     ext = os.path.splitext(filepath)[1].lower()
     if ext == ".py":
         return "python"
-    # ...extend for other languages...
+    if ext in [".js", ".jsx"]:
+        return "javascript"
+    if ext in [".ts", ".tsx"]:
+        return "typescript"
+    if ext in [".cs"]:
+        return "csharp"
+    if ext in [".rb"]:
+        return "ruby"
     return "unknown"
 
 def analyze_file(filepath):
@@ -58,13 +65,17 @@ def main():
     """
     Main entry point for the CLI.
 
-    - Finds all source files to analyze (currently Python files).
+    - Finds all source files to analyze for supported languages.
     - Runs analysis in parallel using ThreadPoolExecutor.
     - Displays a progress bar using tqdm.
     - Collects results and errors.
     - Writes a summary report to disk.
     """
-    files = glob.glob("**/*.py", recursive=True)  # Example: Python files
+    # Gather files for all supported languages
+    patterns = ["**/*.py", "**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.cs", "**/*.rb"]
+    files = []
+    for pattern in patterns:
+        files.extend(glob.glob(pattern, recursive=True))
     results = []
     errors = []
     with ThreadPoolExecutor(max_workers=settings.PARALLELISM) as executor:

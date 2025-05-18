@@ -5,6 +5,7 @@ Structured logging setup for the code analysis toolkit.
 import logging
 import sys
 
+
 def get_logger(name: str):
     """
     Returns a structured logger with JSON formatting.

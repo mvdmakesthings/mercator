@@ -1,5 +1,10 @@
+"""
+Analyzer for Python source files.
+Uses Tree-Sitter to parse AST and extract analysis features.
+"""
+
 from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.models import FileAnalysisResult, Dependency, ClassInfo, FunctionInfo, Documentation
+from code_analysis.models import FileAnalysisResult
 from code_analysis.ast_parser import ASTParser
 from code_analysis.metrics import calculate_metrics
 from code_analysis.code_smells import detect_code_smells
@@ -9,7 +14,6 @@ from code_analysis.extractors.class_function import ClassFunctionExtractor
 class PythonAnalyzer(BaseAnalyzer):
     """
     Analyzer for Python source files.
-    Uses Tree-Sitter to parse AST and extract analysis features.
     """
     def analyze(self) -> FileAnalysisResult:
         parser = ASTParser(language="python")
@@ -18,7 +22,7 @@ class PythonAnalyzer(BaseAnalyzer):
         class_func_extractor = ClassFunctionExtractor()
 
         # Extract documentation
-        docs = doc_extractor.extract(self.code)
+        doc_extractor.extract(self.code)
         # Extract classes and functions
         classes, functions = class_func_extractor.extract(self.code)
         # Extract dependencies (stub for now)

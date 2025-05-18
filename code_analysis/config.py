@@ -13,7 +13,4 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     RESUME: bool = True
 
-    class Config:
-        env_file = ".env"
-
 settings = Settings()

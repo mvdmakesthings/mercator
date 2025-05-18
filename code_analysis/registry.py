@@ -1,8 +1,10 @@
+"""
+Registry for language analyzers.
+"""
+
 from typing import Dict, Type
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.analyzers.python import PythonAnalyzer
-
-# Add imports for new language analyzers
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
 from code_analysis.analyzers.csharp import CSharpAnalyzer
 from code_analysis.analyzers.ruby import RubyAnalyzer
@@ -16,10 +18,16 @@ class AnalyzerRegistry:
 
     @classmethod
     def register(cls, language: str, analyzer_cls: Type[BaseAnalyzer]):
+        """
+        Register an analyzer class for a language.
+        """
         cls.analyzers[language] = analyzer_cls
 
     @classmethod
     def get_analyzer(cls, language: str):
+        """
+        Get the analyzer class for a language.
+        """
         return cls.analyzers.get(language)
 
 # Register analyzers for all supported languages
