@@ -1,16 +1,16 @@
 [tool.poetry]
-name = "code-analysis"
+name = "mercator"
 version = "0.1.0"
 description = "A modular code analysis toolkit for AST-based repository analysis."
-authors = ["Your Name <your.email@example.com>"]
+authors = ["Michael VanDyke <me@mjvandyke.com>"]
 readme = "README.md"
 packages = [{ include = "code_analysis" }]
 
 [tool.poetry.dependencies]
-python = "^3.8"
-pydantic = "^1.10"
-tqdm = "^4.64"
-pytest = "^7.0"
+python = "^3.11.8"
+pydantic = "*"
+tqdm = "*"
+pytest = "*"
 tree_sitter = "*"
 tree_sitter_python = "*"
 tree_sitter_javascript = "*"
