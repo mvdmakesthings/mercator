@@ -1,3 +1,10 @@
+"""
+Metrics calculation utilities for code analysis.
+"""
 def calculate_metrics(code: str):
-    # ...calculate cyclomatic complexity, maintainability index, etc...
+    """
+    Calculate code metrics such as cyclomatic complexity and maintainability index.
+    Returns a dictionary of metrics (stub for now).
+    """
+    # TODO: Implement real metrics calculation
     return {}

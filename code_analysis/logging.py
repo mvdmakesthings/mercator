@@ -1,7 +1,14 @@
+"""
+Structured logging setup for the code analysis toolkit.
+"""
+
 import logging
 import sys
 
 def get_logger(name: str):
+    """
+    Returns a structured logger with JSON formatting.
+    """
     logger = logging.getLogger(name)
     if not logger.hasHandlers():
         handler = logging.StreamHandler(sys.stdout)

@@ -16,25 +16,43 @@ from code_analysis.logging import get_logger
 from code_analysis.models import AnalysisSummary
 from code_analysis.registry import AnalyzerRegistry
 
-# Initialize a structured logger for CLI operations.
 logger = get_logger("code_analysis.cli")
+
+def detect_language(filepath: str) -> str:
+    """
+    Detect the programming language based on file extension.
+    Currently supports Python only.
+    """
+    ext = os.path.splitext(filepath)[1].lower()
+    if ext == ".py":
+        return "python"
+    # ...extend for other languages...
+    return "unknown"
 
 def analyze_file(filepath):
     """
-    Analyze a single file.
-
-    This function should detect the language, load the appropriate analyzer,
-    and return the analysis result. Currently returns a dummy result.
-
-    Args:
-        filepath (str): Path to the source file.
-
-    Returns:
-        dict: Analysis result for the file.
+    Analyze a single file using the appropriate analyzer.
     """
-    # ...detect language, load analyzer, analyze file...
-    # For now, return dummy result
-    return {"filepath": filepath, "status": "ok"}
+    language = detect_language(filepath)
+    analyzer_cls = AnalyzerRegistry.get_analyzer(language)
+    if analyzer_cls is None:
+        logger.warning(f"No analyzer registered for language: {language} ({filepath})")
+        return None
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            code = f.read()
+        analyzer = analyzer_cls(filepath, code)
+        result = analyzer.analyze()
+        # Persist result to disk for resumability
+        output_dir = settings.ANALYSIS_OUTPUT_DIR
+        os.makedirs(output_dir, exist_ok=True)
+        output_file = os.path.join(output_dir, os.path.basename(filepath) + ".json")
+        with open(output_file, "w", encoding="utf-8") as out_f:
+            json.dump(result.dict(), out_f, indent=2)
+        return result
+    except Exception as e:
+        logger.error(f"Failed to analyze {filepath}: {e}")
+        return None
 
 def main():
     """
@@ -54,7 +72,10 @@ def main():
         for future in tqdm(as_completed(futures), total=len(futures)):
             try:
                 result = future.result()
-                results.append(result)
+                if result:
+                    results.append(result)
+                else:
+                    errors.append("Analysis failed or unsupported language.")
             except Exception as e:
                 logger.error(f"Failed to analyze {futures[future]}: {e}")
                 errors.append(str(e))

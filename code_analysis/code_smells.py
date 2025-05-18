@@ -1,3 +1,10 @@
+"""
+Detect common code smells in source code.
+"""
 def detect_code_smells(code: str):
-    # ...detect code smells...
+    """
+    Detect code smells in the given code.
+    Returns a list of code smell descriptions (stub for now).
+    """
+    # TODO: Implement real code smell detection
     return []
