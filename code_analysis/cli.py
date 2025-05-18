@@ -6,6 +6,8 @@ collects results, and writes a summary report to disk. It is designed
 to be used both as a standalone script and as an importable module.
 """
 
+# pylint: disable=line-too-long
+
 import os
 import glob
 import json

@@ -1,3 +1,4 @@
+# pylint: disable=line-too-long
 """
 Metrics calculation utilities for code analysis.
 """
