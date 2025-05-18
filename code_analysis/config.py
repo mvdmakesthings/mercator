@@ -1,7 +1,6 @@
 """
 Environment variable-based configuration using os.environ.
 """
-
 import os
 from typing import Any
 

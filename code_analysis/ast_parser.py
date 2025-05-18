@@ -1,19 +1,21 @@
 """
 ASTParser wraps Tree-Sitter for parsing source code into ASTs.
-Supports multiple languages via language parameter.
+Supports multiple languages via poetry-installed language packages.
 """
-try:
-    from tree_sitter import Parser
-except ImportError:
-    Parser = None
+from tree_sitter import Parser, Language
+import tree_sitter_python as tspython
+import tree_sitter_javascript as tsjavascript
+import tree_sitter_c_sharp as tscsharp
+import tree_sitter_ruby as tsruby
 
-LANGUAGE_MAPPING = {
-    "python": "tree_sitter_python",
-    "javascript": "tree_sitter_javascript",
-    "typescript": "tree_sitter_javascript",  # Typescript handled as JS superset
-    "csharp": "tree_sitter_c_sharp",
-    "c_sharp": "tree_sitter_c_sharp",
-    "ruby": "tree_sitter_ruby",
+LIB_PATH = 'build/my-languages.so'
+LANGUAGE_OBJECTS = {
+    "python": Language(tspython.language()),
+    "javascript": Language(tsjavascript.language()),
+    "typescript": Language(tsjavascript.language()),
+    "csharp": Language(tscsharp.language()),
+    "c_sharp": Language(tscsharp.language()),
+    "ruby": Language(tsruby.language())
 }
 
 class ASTParser:
@@ -21,15 +23,11 @@ class ASTParser:
     Wrapper for Tree-Sitter parser for supported languages.
     """
     def __init__(self, language: str):
-        if Parser is None:
-            raise ImportError("tree_sitter is not installed.")
-        module_name = LANGUAGE_MAPPING.get(language)
-        if not module_name:
+        if language not in LANGUAGE_OBJECTS:
             raise ValueError(f"Unsupported language: {language}")
         self.language = language
         self.parser = Parser()
-        lang_mod = __import__(module_name)
-        self.parser.set_language(lang_mod.language())
+        self.parser.language = LANGUAGE_OBJECTS[language]
 
     def parse(self, code: str):
         """
