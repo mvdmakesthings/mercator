@@ -6,6 +6,9 @@ from code_analysis.ast_parser import ASTParser
 from code_analysis.models import Dependency
 
 class CSharpDependencyExtractor:
+    """
+    Dependency extractor for C# using Tree-sitter AST.
+    Extracts using directives, base classes/interfaces, and fully qualified type references."""
     def __init__(self, code: str):
         self.code = code
         self.parser = ASTParser("csharp")
@@ -13,6 +16,10 @@ class CSharpDependencyExtractor:
         self.dependencies = set()
 
     def extract(self):
+        """
+        Extracts dependencies from the C# code.
+        Returns a list of Dependency objects.
+        """
         root = self.tree
         def get_text(node):
             return self.code[node.start_byte:node.end_byte]

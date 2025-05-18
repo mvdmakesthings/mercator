@@ -1,3 +1,4 @@
+"""Unit tests for the DocumentationExtractor class."""
 from code_analysis.ast_parser import ASTParser
 
 C_SHARP_DEP_SAMPLE = '''
@@ -15,6 +16,7 @@ namespace Demo {
 '''
 
 def print_csharp_dep_ast():
+    """Print the AST for a C# code sample."""
     parser = ASTParser("csharp")
     tree = parser.parse(C_SHARP_DEP_SAMPLE)
     def walk(node, depth=0):

@@ -3,7 +3,7 @@ Analyzer for C# source files.
 """
 
 from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.models import FileAnalysisResult, ClassInfo, FunctionInfo, Documentation, Dependency, MethodParameter, FieldInfo
+from code_analysis.models import FileAnalysisResult, ClassInfo, FunctionInfo, Documentation, MethodParameter, FieldInfo
 from code_analysis.ast_parser import ASTParser
 from code_analysis.metrics import calculate_metrics
 from code_analysis.detectors.code_smells import detect_code_smells
