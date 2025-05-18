@@ -39,6 +39,35 @@ namespace AnotherNS {
 }
 '''
 
+C_SHARP_METRICS_SMELLS_SAMPLE = '''
+using System;
+// TODO: Refactor this
+namespace Metrics {
+    public class SmellyClass {
+        public void Method1() { if (true) { for (int i=0;i<10;i++) { } } }
+        public void Method2() { while (false) { } }
+        public void Method3() { }
+        public void Method4() { }
+        public void Method5() { }
+        public void Method6() { }
+        public void Method7() { }
+        public void Method8() { }
+        public void Method9() { }
+        public void Method10() { }
+        public void Method11() { }
+        public void Method12() { }
+        public void Method13() { }
+        public void Method14() { }
+        public void Method15() { }
+        public void Method16() { }
+        public void Method17() { }
+        public void Method18() { }
+        public void Method19() { }
+        public void Method20() { }
+    }
+}
+'''
+
 def test_csharp_analyzer_extracts_classes_and_methods():
     analyzer = CSharpAnalyzer(filepath="test.cs", code=C_SHARP_SAMPLE)
     result: FileAnalysisResult = analyzer.analyze()
@@ -81,3 +110,19 @@ def test_csharp_analyzer_complex():
     # Check top-level function
     func_names = [f.name for f in result.functions]
     assert "TopLevelFunc" in func_names
+
+def test_csharp_metrics_and_code_smells():
+    analyzer = CSharpAnalyzer(filepath="metrics_smells.cs", code=C_SHARP_METRICS_SMELLS_SAMPLE)
+    result: FileAnalysisResult = analyzer.analyze()
+    # Check metrics
+    assert "cyclomatic_complexity" in result.metrics
+    assert result.metrics["cyclomatic_complexity"] > 0
+    assert "loc" in result.metrics
+    assert result.metrics["loc"] > 0
+    assert "maintainability_index" in result.metrics
+    # Check code smells
+    smells = result.code_smells
+    assert any("Too many classes" in s or "TODO comments present" in s for s in smells)
+    # Check that metrics are present for at least one method
+    method_metrics = [m.metrics for c in result.classes for m in c.methods if m.metrics]
+    assert any(m for m in method_metrics)

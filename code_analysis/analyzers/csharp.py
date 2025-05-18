@@ -5,6 +5,8 @@ Analyzer for C# source files.
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.models import FileAnalysisResult, ClassInfo, FunctionInfo, Documentation, Dependency, MethodParameter, FieldInfo
 from code_analysis.ast_parser import ASTParser
+from code_analysis.metrics import calculate_metrics
+from code_analysis.detectors.code_smells import detect_code_smells
 
 class CSharpAnalyzer(BaseAnalyzer):
     """
@@ -264,14 +266,24 @@ class CSharpAnalyzer(BaseAnalyzer):
                 walk(child, node.children, c_idx, node.type, current_namespace)
         walk(root)
         dep_objs = [Dependency(name=d, type="using", resolved=False) for d in dependencies]
+        # Calculate metrics and code smells for the file
+        file_metrics = calculate_metrics(self.code)
+        file_code_smells = detect_code_smells(self.code)
+        # Optionally, calculate metrics and code smells for each function/method
+        for cls in classes:
+            for method in cls.methods:
+                method.metrics = calculate_metrics(method.signature)
+                # Optionally, add code smells per method (not just file)
+        for func in functions:
+            func.metrics = calculate_metrics(func.signature)
         return FileAnalysisResult(
             filepath=self.filepath,
             language="csharp",
             classes=classes,
             functions=functions,
             dependencies=dep_objs,
-            metrics={},
-            code_smells=[],
+            metrics=file_metrics,
+            code_smells=file_code_smells,
             errors=[]
         )
 
