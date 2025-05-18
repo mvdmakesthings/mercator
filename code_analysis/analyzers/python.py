@@ -9,6 +9,7 @@ from code_analysis.metrics import calculate_metrics
 from code_analysis.detectors.code_smells import detect_code_smells
 from code_analysis.extractors.documentation import DocumentationExtractor
 from code_analysis.extractors.class_function import ClassFunctionExtractor
+from code_analysis.extractors.dependency_python import extract_python_dependencies
 
 class PythonAnalyzer(BaseAnalyzer):
     """
@@ -22,8 +23,8 @@ class PythonAnalyzer(BaseAnalyzer):
         doc_extractor.extract(self.code)
         # Extract classes and functions
         classes, functions = class_func_extractor.extract(self.code)
-        # Extract dependencies (stub for now)
-        dependencies = []  # TODO: Implement dependency extraction
+        # Extract dependencies
+        dependencies = extract_python_dependencies(self.code)
         # Calculate metrics
         metrics = calculate_metrics(self.code)
         # Detect code smells

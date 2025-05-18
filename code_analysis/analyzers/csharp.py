@@ -7,6 +7,7 @@ from code_analysis.models import FileAnalysisResult, ClassInfo, FunctionInfo, Do
 from code_analysis.ast_parser import ASTParser
 from code_analysis.metrics import calculate_metrics
 from code_analysis.detectors.code_smells import detect_code_smells
+from code_analysis.extractors.dependency_csharp import CSharpDependencyExtractor
 
 class CSharpAnalyzer(BaseAnalyzer):
     """
@@ -265,7 +266,8 @@ class CSharpAnalyzer(BaseAnalyzer):
             for c_idx, child in enumerate(node.children):
                 walk(child, node.children, c_idx, node.type, current_namespace)
         walk(root)
-        dep_objs = [Dependency(name=d, type="using", resolved=False) for d in dependencies]
+        # Use the dependency extractor for more robust extraction
+        dep_objs = CSharpDependencyExtractor(self.code).extract()
         # Calculate metrics and code smells for the file
         file_metrics = calculate_metrics(self.code)
         file_code_smells = detect_code_smells(self.code)

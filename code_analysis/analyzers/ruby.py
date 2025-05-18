@@ -4,16 +4,18 @@ Analyzer for Ruby source files.
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.models import FileAnalysisResult
+from code_analysis.extractors.dependency_ruby import extract_ruby_dependencies
 
 class RubyAnalyzer(BaseAnalyzer):
     """
     Analyzer for Ruby source files.
     """
     def analyze(self) -> FileAnalysisResult:
-        # TODO: Implement real analysis for Ruby
+        dependencies = extract_ruby_dependencies(self.code)
         return FileAnalysisResult(
             filepath=self.filepath,
             language="ruby",
+            dependencies=dependencies,
             # ...other fields...
         )
 
