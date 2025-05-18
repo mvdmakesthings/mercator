@@ -9,14 +9,12 @@ to be used both as a standalone script and as an importable module.
 import os
 import glob
 import json
+import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm
 from code_analysis.config import settings
-from code_analysis.logging import get_logger
 from code_analysis.models import AnalysisSummary
 from code_analysis.registry import AnalyzerRegistry
-
-logger = get_logger("code_analysis.cli")
 
 def detect_language(filepath: str) -> str:
     """
@@ -43,7 +41,7 @@ def analyze_file(filepath):
     language = detect_language(filepath)
     analyzer_cls = AnalyzerRegistry.get_analyzer(language)
     if analyzer_cls is None:
-        logger.error("No analyzer registered for language: %s (%s)", language, filepath)
+        logging.error("No analyzer registered for language: %s (%s)", language, filepath)
         return None
     try:
         with open(filepath, "r", encoding="utf-8") as f:
@@ -58,7 +56,7 @@ def analyze_file(filepath):
             json.dump(result.dict(), out_f, indent=2)
         return result
     except Exception as e:
-        logger.error("Failed to analyze %s: %s", filepath, e)
+        logging.error("Failed to analyze %s: %s", filepath, e)
         return None
 
 def main():
@@ -88,7 +86,7 @@ def main():
                 else:
                     errors.append("Analysis failed or unsupported language.")
             except Exception as e:
-                logger.error("Failed to analyze %s: %s", futures[future], e)
+                logging.error("Failed to analyze %s: %s", futures[future], e)
                 errors.append(str(e))
     summary = AnalysisSummary(
         analyzed_files=len(results),
@@ -99,7 +97,7 @@ def main():
     os.makedirs(settings.ANALYSIS_OUTPUT_DIR, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(summary.dict(), f, indent=2)
-    logger.info("Analysis complete. Summary written to %s", output_path)
+    logging.info("Analysis complete. Summary written to %s", output_path)
 
 if __name__ == "__main__":
     main()
