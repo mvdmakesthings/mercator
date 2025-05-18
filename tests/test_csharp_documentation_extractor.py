@@ -1,4 +1,4 @@
-from code_analysis.extractors.documentation_csharp import CSharpDocumentationExtractor
+from code_analysis.extractors.documentation_csharp import DocumentationExtractorCSharp
 
 C_SHARP_DOC_SAMPLE = '''
 // File-level doc (should not be extracted)
@@ -22,7 +22,7 @@ namespace Demo {
 '''
 
 def test_csharp_documentation_extractor():
-    extractor = CSharpDocumentationExtractor(C_SHARP_DOC_SAMPLE)
+    extractor = DocumentationExtractorCSharp(C_SHARP_DOC_SAMPLE)
     docs = extractor.extract()
     summaries = [doc.summary for doc in docs]
     assert any("Class doc" in s for s in summaries)
