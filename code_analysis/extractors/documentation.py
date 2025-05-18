@@ -11,6 +11,9 @@ class DocumentationExtractor:
         Extract documentation blocks from code.
         Returns a list of Documentation objects (stub for now).
         """
-        # TODO: Implement real extraction using AST
         _ = code  # avoid unused argument warning
         return []
+
+    def get_type(self):
+        """Return the type of extractor."""
+        return "documentation"

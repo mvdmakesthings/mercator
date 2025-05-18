@@ -16,3 +16,7 @@ class RubyAnalyzer(BaseAnalyzer):
             language="ruby",
             # ...other fields...
         )
+
+    def get_language(self):
+        """Return the language this analyzer is for."""
+        return "ruby"

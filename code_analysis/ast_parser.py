@@ -37,3 +37,7 @@ class ASTParser:
         """
         tree = self.parser.parse(bytes(code, "utf8"))
         return tree.root_node
+
+    def get_language(self):
+        """Return the language used by this parser."""
+        return self.language

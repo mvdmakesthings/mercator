@@ -11,6 +11,9 @@ class ClassFunctionExtractor:
         Extract classes and functions from code.
         Returns (classes, functions) as lists (stub for now).
         """
-        # TODO: Implement real extraction using AST
         _ = code  # avoid unused argument warning
         return [], []
+
+    def get_type(self):
+        """Return the type of extractor."""
+        return "class_function"

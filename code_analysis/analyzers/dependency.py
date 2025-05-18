@@ -17,3 +17,7 @@ class DependencyAnalyzer(BaseAnalyzer):
             dependencies=[],
             # ...other fields...
         )
+
+    def get_language(self):
+        """Return the language this analyzer is for."""
+        return "unknown"

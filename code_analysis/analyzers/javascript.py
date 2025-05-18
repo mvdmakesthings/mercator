@@ -16,3 +16,7 @@ class JavaScriptAnalyzer(BaseAnalyzer):
             language="javascript",
             # ...other fields...
         )
+
+    def get_language(self):
+        """Return the language this analyzer is for."""
+        return "javascript"

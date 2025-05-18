@@ -5,9 +5,8 @@ Uses Tree-Sitter to parse AST and extract analysis features.
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.models import FileAnalysisResult
-from code_analysis.ast_parser import ASTParser
 from code_analysis.metrics import calculate_metrics
-from code_analysis.code_smells import detect_code_smells
+from code_analysis.detectors.code_smells import detect_code_smells
 from code_analysis.extractors.documentation import DocumentationExtractor
 from code_analysis.extractors.class_function import ClassFunctionExtractor
 
@@ -16,8 +15,6 @@ class PythonAnalyzer(BaseAnalyzer):
     Analyzer for Python source files.
     """
     def analyze(self) -> FileAnalysisResult:
-        parser = ASTParser(language="python")
-        ast = parser.parse(self.code)
         doc_extractor = DocumentationExtractor()
         class_func_extractor = ClassFunctionExtractor()
 
@@ -42,3 +39,7 @@ class PythonAnalyzer(BaseAnalyzer):
             code_smells=code_smells,
             errors=[]
         )
+
+    def get_language(self):
+        """Return the language this analyzer is for."""
+        return "python"

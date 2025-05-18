@@ -16,3 +16,7 @@ class CSharpAnalyzer(BaseAnalyzer):
             language="csharp",
             # ...other fields...
         )
+
+    def get_language(self):
+        """Return the language this analyzer is for."""
+        return "csharp"

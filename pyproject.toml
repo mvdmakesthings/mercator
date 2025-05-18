@@ -8,22 +8,17 @@ packages = [{ include = "code_analysis" }]
 
 [tool.poetry.dependencies]
 python = "^3.11.8"
-pydantic = "*"
+pydantic = "^2.11.4"
 tqdm = "*"
-pytest = "*"
-tree_sitter = "*"
-tree_sitter_python = "*"
-tree_sitter_javascript = "*"
-tree_sitter_c_sharp = "*"
-tree_sitter_ruby = "*"
+tree_sitter = "^0.24.0"
+tree_sitter_python = "^0.23.6"
+tree_sitter_javascript = "^0.23.1"
+tree_sitter_c_sharp = "^0.23.1"
+tree_sitter_ruby = "^0.23.1"
 
-[poetry.group.dev.dependencies]
-pytest = "^7.0"
-pylint = "^2.17"
-
-[tool.poetry.scripts]
-pytest = "pytest:main"
-pylint = "pylint:run_pylint"
+[tool.poetry.group.dev.dependencies]
+pylint = "^3.3.7"
+pytest = "^8.3.5"
 
 [build-system]
 requires = ["poetry-core"]

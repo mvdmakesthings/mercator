@@ -18,3 +18,7 @@ class BaseAnalyzer:
         Analyze the file and return a FileAnalysisResult.
         """
         raise NotImplementedError
+
+    def get_filepath(self):
+        """Return the file path being analyzed."""
+        return self.filepath
