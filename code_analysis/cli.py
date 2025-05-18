@@ -56,7 +56,7 @@ def analyze_file(filepath):
         os.makedirs(output_dir, exist_ok=True)
         output_file = os.path.join(output_dir, os.path.basename(filepath) + ".json")
         with open(output_file, "w", encoding="utf-8") as out_f:
-            json.dump(result.dict(), out_f, indent=2)
+            json.dump(result.model_dump(), out_f, indent=2)
         return result
     except (OSError, UnicodeDecodeError, TypeError) as e:
         logging.error("Failed to analyze %s: %s", filepath, e)
@@ -100,7 +100,7 @@ def main():
     output_path = os.path.join(settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")
     os.makedirs(settings.ANALYSIS_OUTPUT_DIR, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(summary.dict(), f, indent=2)
+        json.dump(summary.model_dump(), f, indent=2)
     logging.info("Analysis complete. Summary written to %s", output_path)
 
 if __name__ == "__main__":

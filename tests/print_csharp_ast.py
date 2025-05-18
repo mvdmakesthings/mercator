@@ -1,16 +1,17 @@
 from code_analysis.ast_parser import ASTParser
 
 C_SHARP_SAMPLE = '''
-// This is a sample C# class
-namespace Sample {
-    // Main class doc
-    class MyClass {
-        // Method doc
-        void MyMethod() {
+using System;
+using MyCompany.MyLib;
+
+namespace Demo {
+    /// <summary>Demo class</summary>
+    class Foo : Bar, IBaz {
+        /// <summary>Does something</summary>
+        void Method(int x) {
+            System.Console.WriteLine("hi");
+            MyCompany.MyLib.Helper.Do();
         }
-    }
-    // Top-level method doc
-    void TopLevelMethod() {
     }
 }
 '''

@@ -43,3 +43,6 @@ dist/
 *.swo
 *.bak
 *.tmp
+
+# Temp Files
+/analysis_results/

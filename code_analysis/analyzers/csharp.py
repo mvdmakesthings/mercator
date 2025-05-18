@@ -15,7 +15,7 @@ class CSharpAnalyzer(BaseAnalyzer):
     Analyzer for C# source files.
     Extracts namespaces, classes, methods, and doc comments using Tree-sitter.
     """
-    def __init__(self, code: str, filepath: str):
+    def __init__(self, filepath: str, code: str):
         super().__init__(filepath, code)
         self.current_namespace = None
 
