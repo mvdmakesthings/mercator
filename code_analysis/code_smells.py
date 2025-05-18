@@ -1,0 +1,3 @@
+def detect_code_smells(code: str):
+    # ...detect code smells...
+    return []

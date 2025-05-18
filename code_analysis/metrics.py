@@ -1,0 +1,3 @@
+def calculate_metrics(code: str):
+    # ...calculate cyclomatic complexity, maintainability index, etc...
+    return {}

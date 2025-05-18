@@ -1,0 +1,26 @@
+[tool.poetry]
+name = "code-analysis"
+version = "0.1.0"
+description = "A modular code analysis toolkit for AST-based repository analysis."
+authors = ["Your Name <your.email@example.com>"]
+readme = "README.md"
+packages = [{ include = "code_analysis" }]
+
+[tool.poetry.dependencies]
+python = "^3.8"
+pydantic = "^1.10"
+tqdm = "^4.64"
+pytest = "^7.0"
+tree_sitter = "*"
+tree_sitter_python = "*"
+tree_sitter_javascript = "*"
+tree_sitter_c_sharp = "*"
+tree_sitter_ruby = "*"
+
+[poetry.group.dev.dependencies]
+pytest = "^7.0"
+pylint = "^2.17"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
