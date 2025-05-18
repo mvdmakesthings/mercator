@@ -3,7 +3,9 @@ Coupling Between Objects (CBO) Metric
 -------------------------------------
 Measures the number of other classes to which a given class is coupled.
 
-High coupling can make code harder to maintain, test, and reuse, as changes in one class may ripple through the system. Low coupling is a key goal in object-oriented design, promoting modularity and flexibility.
+High coupling can make code harder to maintain, test, and reuse, 
+as changes in one class may ripple through the system. Low coupling 
+is a key goal in object-oriented design, promoting modularity and flexibility.
 """
 
 def calculate_cbo_metrics(code: str, class_names):

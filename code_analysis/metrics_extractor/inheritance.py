@@ -3,10 +3,15 @@ Inheritance Metrics (DIT, NOC)
 -----------------------------
 Measures the depth of inheritance tree (DIT) and number of children (NOC) for each class.
 
-- DIT (Depth of Inheritance Tree): Indicates how deep a class is in the inheritance hierarchy. Deep hierarchies can increase complexity and make code harder to understand and maintain.
-- NOC (Number of Children): Counts the number of immediate subclasses. High NOC can indicate a class is heavily reused, but may also signal a need for refactoring if it becomes a bottleneck.
+- DIT (Depth of Inheritance Tree): Indicates how deep a class is in 
+the inheritance hierarchy. Deep hierarchies can increase complexity 
+and make code harder to understand and maintain.
+- NOC (Number of Children): Counts the number of immediate subclasses.
+High NOC can indicate a class is heavily reused, but may also signal a 
+need for refactoring if it becomes a bottleneck.
 
-These metrics help software engineers assess design complexity, understand class relationships, and identify potential maintenance issues.
+These metrics help software engineers assess design complexity, understand 
+sclass relationships, and identify potential maintenance issues.
 """
 
 def calculate_inheritance_metrics(code: str):

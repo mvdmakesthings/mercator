@@ -1,13 +1,16 @@
+"""
+Response For a Class (RFC) Metric
+---------------------------------
+Measures the number of methods that can be executed in response to a message received by an object.
+
+A high RFC value indicates a class with many responsibilities or interactions,
+which can increase complexity and reduce maintainability. This metric helps engineers
+identify classes that may benefit from refactoring or decomposition.
+"""
 import re
 
 def calculate_rfc_metrics(code: str, class_names):
-    """
-    Response For a Class (RFC) Metric
-    ---------------------------------
-    Measures the number of methods that can be executed in response to a message received by an object.
-
-    A high RFC value indicates a class with many responsibilities or interactions, which can increase complexity and reduce maintainability. This metric helps engineers identify classes that may benefit from refactoring or decomposition.
-    """
+    """Response For a Class (RFC) metrics (Chidamber & Kemerer, 1994)."""
     rfc_values = []
     for cls in class_names:
         class_body_pattern = re.compile(r'class\s+' + re.escape(cls) + r'[^\{]*\{([^}]*)\}', re.DOTALL)

@@ -1,12 +1,14 @@
-import re
-
 """
 Cyclomatic Complexity Metric
 ---------------------------
 Measures the number of linearly independent paths through a program's source code (decision points).
 
-Higher cyclomatic complexity means more possible execution paths, which increases testing effort and the risk of bugs. This metric helps engineers identify complex methods that may need refactoring for simplicity and maintainability.
+Higher cyclomatic complexity means more possible execution paths, 
+which increases testing effort and the risk of bugs. This metric helps 
+engineers identify complex methods that may need refactoring for simplicity and maintainability.
 """
+
+import re
 
 def calculate_cyclomatic_complexity_metrics(code: str, class_names):
     """

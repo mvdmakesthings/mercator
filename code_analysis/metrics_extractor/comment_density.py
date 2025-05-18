@@ -3,7 +3,10 @@ Comment Density Metric
 ---------------------
 Measures the ratio of comment lines to total lines of code.
 
-A higher comment density can indicate better code documentation, which aids maintainability and knowledge transfer. However, excessive or outdated comments can also be a maintenance burden. This metric helps engineers balance code clarity and documentation quality.
+A higher comment density can indicate better code documentation, 
+which aids maintainability and knowledge transfer. However, 
+excessive or outdated comments can also be a maintenance burden. 
+This metric helps engineers balance code clarity and documentation quality.
 """
 
 def calculate_comment_density_metrics(code: str):

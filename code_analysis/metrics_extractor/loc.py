@@ -1,12 +1,13 @@
 """
 Lines of Code (LOC) Metrics
 --------------------------
-Measures the total lines of code, source lines (SLOC), comment lines, and blank lines in a file or module.
+Measures the total lines of code, source lines (SLOC), 
+comment lines, and blank lines in a file or module.
 
-LOC metrics provide a basic measure of code size and are useful for tracking project growth, estimating effort, and identifying large or complex files that may need refactoring.
+LOC metrics provide a basic measure of code size and are 
+useful for tracking project growth, estimating effort, and identifying 
+large or complex files that may need refactoring.
 """
-
-import re
 
 def calculate_loc_metrics(code: str):
     """

@@ -1,17 +1,21 @@
 """
 Nesting Depth Metrics
 --------------------
-Measures the maximum and average nesting depth of control structures (if, for, while, etc.) in methods.
+Measures the maximum and average nesting depth of control 
+structures (if, for, while, etc.) in methods.
 
-Deeply nested code is harder to read, understand, and maintain, and is more prone to bugs. This metric helps engineers identify overly complex logic and refactor for clarity and maintainability.
+Deeply nested code is harder to read, understand, and maintain,
+and is more prone to bugs. This metric helps engineers identify 
+overly complex logic and refactor for clarity and maintainability.
 """
 
 import re
 
 def calculate_nesting_depth(code: str, class_names):
     """
-    Calculates the maximum and average nesting depth of control structures (if, for, while, switch, etc.)
-    for each method in the given code. Returns max and average nesting depth across all methods.
+    Calculates the maximum and average nesting depth of control structures 
+    (if, for, while, switch, etc.) for each method in the given code. 
+    Returns max and average nesting depth across all methods.
     """
     control_keywords = [r'if', r'for', r'while', r'switch', r'catch', r'else if', r'else', r'try']
     # Find all methods in all classes

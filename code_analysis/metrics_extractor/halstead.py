@@ -9,7 +9,8 @@ A suite of software metrics that measure the complexity of code based on operato
 - Difficulty: How difficult the code is to write or understand.
 - Effort: Estimated effort required to implement or maintain the code.
 
-Halstead metrics help software engineers quantify code complexity, estimate maintainability, and identify potentially error-prone modules.
+Halstead metrics help software engineers quantify code complexity, 
+estimate maintainability, and identify potentially error-prone modules.
 """
 
 def calculate_halstead_metrics(code: str):

@@ -1,5 +1,3 @@
-import re
-
 """
 Code Duplication Metric
 ----------------------
@@ -7,6 +5,8 @@ Measures the amount of repeated code (clones) in a codebase, using a simple stat
 
 High code duplication increases maintenance cost, risk of bugs, and makes refactoring harder. Identifying and reducing duplication is key to improving code quality and maintainability.
 """
+import re
+
 
 def calculate_duplication_metrics(code: str):
     """

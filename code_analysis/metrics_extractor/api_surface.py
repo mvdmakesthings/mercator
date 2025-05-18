@@ -3,7 +3,10 @@ API Surface Area Metrics
 -----------------------
 Measures the number of public methods and properties exposed by each class (the API surface area).
 
-A large API surface area can increase the complexity of a class, making it harder to test, maintain, and refactor. It also increases the potential for misuse by clients and can make the codebase more fragile to change. Keeping the API surface minimal and intentional is a key principle of good software design.
+A large API surface area can increase the complexity of a class, making it harder to test, 
+maintain, and refactor. It also increases the potential for misuse by clients and can 
+make the codebase more fragile to change. Keeping the API surface minimal and 
+intentional is a key principle of good software design.
 """
 
 import re

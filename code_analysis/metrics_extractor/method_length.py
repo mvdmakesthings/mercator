@@ -1,12 +1,13 @@
-import re
-
 """
 Method Length Metrics
 --------------------
 Measures the number of lines in each method, reporting max, min, and average method length.
 
-Long methods are harder to understand, test, and maintain. Shorter, focused methods are a hallmark of clean, maintainable code. This metric helps engineers identify candidates for refactoring and improve code readability.
+Long methods are harder to understand, test, and maintain. Shorter, focused methods are a 
+hallmark of clean, maintainable code. This metric helps engineers identify candidates for 
+refactoring and improve code readability.
 """
+import re
 
 def calculate_method_length_metrics(code: str, class_names):
     """
@@ -24,7 +25,6 @@ def calculate_method_length_metrics(code: str, class_names):
         # Find all method starts
         method_header_pattern = re.compile(r'(?:public|private|protected)?\s*(?:void|int|float|double|var|bool|char|String|\w+)\s+(\w+)\s*\([^)]*\)\s*\{', re.DOTALL)
         for m in method_header_pattern.finditer(body):
-            mname = m.group(1)
             method_start = m.end()
             open_braces = 1
             i = method_start

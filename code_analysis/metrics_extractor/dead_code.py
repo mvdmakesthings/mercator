@@ -1,12 +1,14 @@
-import re
-
 """
 Dead Code Metric
 ----------------
 Detects methods that are never called (dead code) in the codebase.
 
-Dead code increases maintenance burden, can hide bugs, and makes the codebase harder to understand. Identifying and removing dead code helps keep the codebase clean, efficient, and easier to maintain.
+Dead code increases maintenance burden, can hide bugs, 
+and makes the codebase harder to understand. Identifying and 
+removing dead code helps keep the codebase clean, efficient, and 
+easier to maintain.
 """
+import re
 
 def calculate_dead_code_metrics(code: str, class_names):
     """

@@ -3,7 +3,10 @@ Lack of Cohesion in Methods (LCOM) Metric
 ----------------------------------------
 Measures how related the methods in a class are to each other, based on shared field usage.
 
-High LCOM values indicate low cohesion, meaning methods are largely independent and the class may be doing too many unrelated things. Low cohesion can make code harder to maintain and understand. This metric helps engineers identify classes that may benefit from splitting or refactoring.
+High LCOM values indicate low cohesion, meaning methods are largely independent 
+and the class may be doing too many unrelated things. Low cohesion can make code
+harder to maintain and understand. This metric helps engineers identify classes 
+that may benefit from splitting or refactoring.
 """
 
 def calculate_lcom_metrics(code: str, class_names):

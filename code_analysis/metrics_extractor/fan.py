@@ -1,17 +1,24 @@
+"""
+Fan-in/Fan-out Metrics
+---------------------
+Measures the number of functions that call a given function 
+(fan-in) and the number of functions called by a given function (fan-out).
+
+High fan-in indicates a function is widely used, which 
+can make it a critical dependency. High fan-out suggests a 
+function depends on many others, increasing coupling and complexity. 
+These metrics help engineers understand code dependencies and identify 
+refactoring opportunities.
+
+Fan-in: Number of functions that call a given function.
+Fan-out: Number of functions called by a given function.
+See: Henry & Kafura, 1981.
+"""
 import re
 
 def calculate_fan_in_out_metrics(code: str, class_names):
     """
-    Fan-in/Fan-out Metrics
-    ---------------------
-    Measures the number of functions that call a given function (fan-in) and the number of functions called by a given function (fan-out).
-
-    High fan-in indicates a function is widely used, which can make it a critical dependency. High fan-out suggests a function depends on many others, increasing coupling and complexity. These metrics help engineers understand code dependencies and identify refactoring opportunities.
-
-    Fan-in: Number of functions that call a given function.
-    Fan-out: Number of functions called by a given function.
-    See: Henry & Kafura, 1981.
-    """
+    Calculate fan-in and fan-out metrics for the given code."""
     # Find all methods in all classes
     method_defs = {}
     for cls in class_names:

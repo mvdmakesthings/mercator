@@ -3,7 +3,10 @@ Code Churn Metric
 -----------------
 Measures the amount of code change over time (lines added, modified, or deleted).
 
-High code churn can indicate unstable or frequently changing code, which may be more prone to bugs and harder to maintain. Tracking churn helps engineers identify risky areas and focus testing or refactoring efforts.
+High code churn can indicate unstable or frequently changing code, 
+which may be more prone to bugs and harder to maintain. Tracking 
+churn helps engineers identify risky areas and focus testing or 
+refactoring efforts.
 """
 
 def calculate_code_churn_metrics(code: str, previous_code: str = None):
