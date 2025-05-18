@@ -10,6 +10,7 @@ import os
 import glob
 import json
 import logging
+import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from tqdm import tqdm
 from code_analysis.config import settings
@@ -55,25 +56,26 @@ def analyze_file(filepath):
         with open(output_file, "w", encoding="utf-8") as out_f:
             json.dump(result.dict(), out_f, indent=2)
         return result
-    except Exception as e:
+    except (OSError, UnicodeDecodeError, TypeError) as e:
         logging.error("Failed to analyze %s: %s", filepath, e)
         return None
 
 def main():
     """
     Main entry point for the CLI.
-
-    - Finds all source files to analyze for supported languages.
-    - Runs analysis in parallel using ThreadPoolExecutor.
-    - Displays a progress bar using tqdm.
-    - Collects results and errors.
-    - Writes a summary report to disk.
     """
+    parser = argparse.ArgumentParser(description="Mercator Code Analysis Toolkit")
+    parser.add_argument("--language", type=str, default=None, help="Only analyze files of this language (e.g. csharp, python)")
+    parser.add_argument("--output-format", type=str, default="json", help="Output format: json (default)")
+    args = parser.parse_args()
+
     # Gather files for all supported languages
     patterns = ["**/*.py", "**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.cs", "**/*.rb"]
     files = []
     for pattern in patterns:
         files.extend(glob.glob(pattern, recursive=True))
+    if args.language:
+        files = [f for f in files if detect_language(f) == args.language]
     results = []
     errors = []
     with ThreadPoolExecutor(max_workers=settings.MAX_WORKERS) as executor:
@@ -85,7 +87,7 @@ def main():
                     results.append(result)
                 else:
                     errors.append("Analysis failed or unsupported language.")
-            except Exception as e:
+            except (OSError, UnicodeDecodeError, TypeError) as e:
                 logging.error("Failed to analyze %s: %s", futures[future], e)
                 errors.append(str(e))
     summary = AnalysisSummary(
@@ -93,7 +95,7 @@ def main():
         failed_files=len(errors),
         errors=errors
     )
-    output_path = os.path.join(settings.ANALYSIS_OUTPUT_DIR, "summary.json")
+    output_path = os.path.join(settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")
     os.makedirs(settings.ANALYSIS_OUTPUT_DIR, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(summary.dict(), f, indent=2)

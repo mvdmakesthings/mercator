@@ -21,6 +21,28 @@ class Documentation(BaseModel):
     summary: str
     details: Optional[str] = None
 
+class MethodParameter(BaseModel):
+    """
+    Represents a parameter in a method.
+    """
+    name: str
+    type: Optional[str] = None
+    default: Optional[str] = None
+
+class FieldInfo(BaseModel):
+    """
+    Represents a field or property in a class.
+    """
+    name: str
+    type: Optional[str] = None
+    doc: Optional[Documentation] = None
+    access: Optional[str] = None
+    is_property: bool = False
+    is_static: bool = False
+    is_const: bool = False
+    attributes: Optional[List[str]] = None
+    default: Optional[str] = None
+
 class FunctionInfo(BaseModel):
     """
     Represents a function or method in the code.
@@ -29,6 +51,15 @@ class FunctionInfo(BaseModel):
     signature: str
     doc: Optional[Documentation]
     metrics: Optional[Dict[str, Any]]
+    access: Optional[str] = None
+    return_type: Optional[str] = None
+    parameters: Optional[List[MethodParameter]] = None
+    attributes: Optional[List[str]] = None
+    is_static: bool = False
+    is_abstract: bool = False
+    is_async: bool = False
+    is_virtual: bool = False
+    is_override: bool = False
 
 class ClassInfo(BaseModel):
     """
@@ -37,6 +68,17 @@ class ClassInfo(BaseModel):
     name: str
     doc: Optional[Documentation]
     methods: List[FunctionInfo]
+    fields: Optional[List[FieldInfo]] = None
+    bases: Optional[List[str]] = None  # List of base class names
+    namespace: Optional[str] = None    # Namespace for the class
+    kind: Optional[str] = None         # class, interface, struct, enum
+    attributes: Optional[List[str]] = None
+    access: Optional[str] = None
+    is_abstract: bool = False
+    is_static: bool = False
+    is_sealed: bool = False
+    is_partial: bool = False
+    generics: Optional[List[str]] = None
 
 class FileAnalysisResult(BaseModel):
     """
