@@ -102,6 +102,34 @@ def main():
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(summary.model_dump(), f, indent=2)
     logging.info("Analysis complete. Summary written to %s", output_path)
+    # Print summary to console
+    print("\n===== Analysis Summary =====")
+    print(f"Analyzed files: {summary.analyzed_files}")
+    print(f"Failed files: {summary.failed_files}")
+    if summary.errors:
+        print("Errors:")
+        for err in summary.errors:
+            print(f"  - {err}")
+    else:
+        print("No errors.")
+
+    # Print metrics summary
+    print("\n===== Metrics Summary =====")
+    metrics_totals = {}
+    metrics_counts = 0
+    for result in results:
+        if hasattr(result, 'metrics') and isinstance(result.metrics, dict):
+            for k, v in result.metrics.items():
+                if isinstance(v, (int, float)):
+                    metrics_totals.setdefault(k, 0)
+                    metrics_totals[k] += v
+            metrics_counts += 1
+    if metrics_counts > 0:
+        for k, v in metrics_totals.items():
+            avg = v / metrics_counts
+            print(f"{k}: total={v}, avg={avg:.2f}")
+    else:
+        print("No metrics found.")
 
 if __name__ == "__main__":
     main()

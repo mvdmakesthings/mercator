@@ -201,6 +201,43 @@ Resource Limits
 
 Should there be configurable resource limits (memory, CPU) for parallel analysis?
 
+## Example Output
+
+After running the CLI, you will see output similar to:
+
+```
+===== Analysis Summary =====
+Analyzed files: 35
+Failed files: 0
+No errors.
+```
+
+Each analyzed file will have a corresponding JSON file in the `analysis_results/` directory, e.g.:
+
+```
+analysis_results/sample.cs.json
+```
+
+A summary file is also written:
+
+```
+analysis_results/summary.json
+```
+
+## Sample Workflow
+
+1. **Install dependencies:**
+   ```zsh
+   poetry install
+   ```
+2. **Run analysis:**
+   ```zsh
+   poetry run python -m code_analysis.cli
+   ```
+3. **View results:**
+   - Check the console for a summary.
+   - Inspect the `analysis_results/` directory for per-file and summary JSON outputs.
+
 ## Original Prompt:
 Create a code analysis package. The responsibility of this package is to provide tools for analyzing source code repositories using Abstract Syntax Trees (ASTs). The ASTs are created using Tree-Sitter in the #sym:ASTParser file. This functionality is a part of a larger application that generates comprehensive developer documentation and architectual diagrams used by developers onboarding into a project for the first time. Follow the following rules:
 

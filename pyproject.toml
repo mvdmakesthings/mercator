@@ -20,6 +20,11 @@ tree-sitter-ruby = "^0.23.1"
 pylint = "^3.3.7"
 pytest = "^8.3.5"
 
+[tool.poetry.scripts]
+lint = "pylint code_analysis"
+test = "pytest"
+analyze = "python -m code_analysis.cli:main"
+
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
