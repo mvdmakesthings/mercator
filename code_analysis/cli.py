@@ -76,6 +76,8 @@ def main():
     files = []
     for pattern in patterns:
         files.extend(glob.glob(pattern, recursive=True))
+    # Only keep files for which an analyzer is registered
+    files = [f for f in files if AnalyzerRegistry.get_analyzer(detect_language(f)) is not None]
     if args.language:
         files = [f for f in files if detect_language(f) == args.language]
     results = []

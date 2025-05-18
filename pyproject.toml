@@ -23,7 +23,7 @@ pytest = "^8.3.5"
 [tool.poetry.scripts]
 lint = "pylint code_analysis"
 test = "pytest"
-analyze = "python -m code_analysis.cli:main"
+analyze = "code_analysis.cli:main"
 
 [build-system]
 requires = ["poetry-core"]
