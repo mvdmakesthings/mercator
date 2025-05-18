@@ -1,14 +1,16 @@
 # Mercator - Code Analysis Toolkit
 
-A modular, extensible toolkit for analyzing source code repositories using Abstract Syntax Trees (ASTs) powered by Tree-Sitter. Designed to generate comprehensive developer documentation and architectural diagrams, this toolkit is ideal for onboarding developers and improving code quality across multiple languages.
+Mercator is a modular, extensible toolkit for analyzing source code repositories using Abstract Syntax Trees (ASTs) powered by Tree-Sitter. It is designed to generate comprehensive developer documentation, architectural diagrams, and actionable code quality metrics. Mercator is ideal for onboarding developers and improving code quality across multiple languages.
+
+---
 
 ## Features
 
-- **Dependency Graphs:** Analyze and represent dependencies between modules, classes, and functions, including external dependencies.
+- **Dependency Graphs:** Analyze and represent dependencies between modules, classes, and functions, including attempts to resolve external dependencies.
 - **Documentation Extraction:** Extract docstrings, comments, and documentation blocks.
 - **Class/Function Extraction:** Identify and extract classes, functions, and their signatures.
-- **Metrics:** Calculate cyclomatic complexity, maintainability index, and other code quality metrics.
-- **Code Smells:** Detect common code smells (e.g., long methods, large classes).
+- **Metrics:** Calculate cyclomatic complexity, maintainability index, Halstead metrics, LCOM, RFC, CBO, method length, code churn, and more.
+- **Code Smells:** Detect common code smells (e.g., long methods, large classes, dead code).
 - **Parallel Analysis:** Analyze files in parallel for speed.
 - **Structured Output:** All results are structured as Pydantic models and serialized to JSON.
 - **CLI and Module Support:** Use as a standalone CLI or import as a Python module.
@@ -19,100 +21,185 @@ A modular, extensible toolkit for analyzing source code repositories using Abstr
 
 ## Supported Languages
 
-- Python
-- JavaScript / TypeScript
-- C#
-- Ruby
+- C# (full support)
+- Python, JavaScript, TypeScript, Ruby (extensible, see roadmap)
+
+---
 
 ## Installation
 
-```bash
+```zsh
 # Using Poetry
 poetry install
 ```
 
-# Setting Up the Python Environment
+### Python Environment Setup
 
-Follow these steps to set up your Python environment for this project:
-
-1. **Install Python 3.11.8**  
-   Use [pyenv](https://github.com/pyenv/pyenv) or your preferred method to install Python 3.11.8.
-
-   ```bash
+1. **Install Python 3.11.8**
+   ```zsh
    pyenv install 3.11.8
    pyenv local 3.11.8
    ```
-
-2. **Install Poetry**  
-   If you don't have Poetry, install it:
-
-   ```bash
+2. **Install Poetry**
+   ```zsh
    curl -sSL https://install.python-poetry.org | python3 -
    ```
-
-   Or see [Poetry installation docs](https://python-poetry.org/docs/#installation).
-
-3. **Install Project Dependencies**  
-   From the project root (`/Users/michael.vandyke/Dev/mercator`):
-
-   ```bash
+3. **Install Project Dependencies**
+   ```zsh
    poetry install
    ```
-
-4. **Activate the Poetry Shell**  
-   This ensures you are using the correct environment:
-
-   ```bash
-   poetry env activate
+4. **Activate the Poetry Shell**
+   ```zsh
+   poetry shell
    ```
-
-5. **Verify Installation**  
-   Check that you can run Python, pytest, and pylint:
-
-   ```bash
+5. **Verify Installation**
+   ```zsh
    python --version
    poetry run pytest
    poetry run pylint code_analysis
    ```
 
-6. **Troubleshooting**  
-   - If you get `ModuleNotFoundError`, ensure you are inside the poetry shell or use `poetry run`.
-   - If you change dependencies in `pyproject.toml`, run `poetry install` again.
-
 ---
-
-**Note:**  
-- For VS Code, select the Poetry environment as your Python interpreter (`.venv/bin/python` inside your project).
-- If you need to rebuild the environment, you can remove `.venv` and run `poetry install` again.
 
 ## Usage
 
-### CLI
+### CLI Usage
 
-```bash
-poetry run python -m code_analysis.cli
+Analyze a directory (default: current directory):
+
+```zsh
+poetry run analyze [DIRECTORY]
 ```
 
-### As a Module
+- Example: `poetry run analyze ./src`
+- Output: Results are written to `analysis_results/` as JSON files, with a summary printed to the console.
+
+#### CLI Options
+- `DIRECTORY` (positional): Directory to analyze (default: current directory)
+- `--language`: Only analyze files of this language (e.g. `csharp`)
+- `--output-format`: Output format (default: `json`)
+
+### As a Python Module
 
 ```python
 from code_analysis.cli import main
 main()
 ```
 
+## Programmatic API Usage
+
+Mercator can be used as a library in your own Python projects via the `code_analysis.module_api` module.
+
+### Example: Analyze a Directory from Python
+
+```python
+from code_analysis import core
+
+results = core.analyze_files(
+    directory="./src",           # Directory to analyze
+    language="csharp",           # Optional: filter by language
+    output_dir="my_results",     # Optional: write JSON results here
+    max_workers=8                 # Optional: parallelism
+)
+
+for result in results:
+    print(result.filepath, result.metrics)
+```
+
+- Returns a list of `FileAnalysisResult` objects (see `code_analysis/models.py`).
+- You can use this API to integrate Mercator into other tools, CI pipelines, or custom workflows.
+
+---
+
+## Output
+
+- **Per-file JSON:** Each analyzed file produces a JSON file in `analysis_results/` (e.g., `analysis_results/sample.cs.json`).
+- **Summary JSON:** A summary file is written as `analysis_results/summary.json`.
+- **Console Summary:** After analysis, a summary and metrics overview are printed to the console.
+
+#### Example Console Output
+```
+===== Analysis Summary =====
+Analyzed files: 3
+Failed files: 0
+No errors.
+
+===== Metrics Summary =====
+max_cyclomatic_complexity: total=5, avg=1.67
+avg_cyclomatic_complexity: total=3.5, avg=1.17
+...
+```
+
+---
+
 ## Configuration
 
-Configuration is managed via environment variables. See `code_analysis/config.py` for available options.
+Configuration is managed via environment variables (see `code_analysis/config.py`).
 
-## Development
+- `ANALYSIS_OUTPUT_DIR`: Output directory for results (default: `analysis_results`)
+- `MAX_WORKERS`: Number of parallel workers (default: 4)
+- `LOG_LEVEL`: Logging level (default: `INFO`)
+- `RESUME`: Skip already-analyzed files (default: `True`)
 
-- Linting: `poetry run pylint code_analysis`
-- Testing: `poetry run pytest`
+Set environment variables in your shell or `.env` file:
+```zsh
+export ANALYSIS_OUTPUT_DIR=custom_results
+export MAX_WORKERS=8
+```
+
+---
+
+## Development & Automation
+
+- **Linting:**
+  ```zsh
+  poetry run lint
+  ```
+- **Testing:**
+  ```zsh
+  poetry run test
+  ```
+- **Run Analysis:**
+  ```zsh
+  poetry run analyze [DIRECTORY]
+  ```
+
+---
 
 ## Project Structure
 
 - `code_analysis/` - Core package modules
+  - `analyzers/` - Language analyzers (e.g., CSharpAnalyzer)
+  - `metrics_extractor/` - Metrics calculation modules
+  - `extractors/` - Documentation and dependency extractors
+  - `detectors/` - Code smell detectors
+  - `models.py` - Pydantic models for structured output
+  - `cli.py` - CLI entry point
+  - `config.py` - Environment-based configuration
+  - `registry.py` - Analyzer registry
+- `analysis_results/` - Output directory for analysis results
 - `tests/` - Pytest-based tests and fixtures
+
+---
+
+## Extending Mercator
+
+To add support for a new language or analysis type:
+1. Implement a new analyzer in `code_analysis/analyzers/`.
+2. Register it in `code_analysis/registry.py`.
+3. Add or update extractors/metrics as needed.
+4. Add tests in `tests/`.
+
+---
+
+## Roadmap
+- [ ] Add analyzers for Python, JavaScript, TypeScript, and Ruby
+- [ ] Visualization of dependency graphs (optional)
+- [ ] REST/gRPC API integration (optional)
+- [ ] Incremental analysis & caching
+- [ ] Custom rules/plugins
+
+---
 
 ## License
 
@@ -120,111 +207,7 @@ MIT License
 
 ---
 
-**Note:** This project is under active development. Contributions and feedback are welcome!
-
-## Project Plan
-
-Step-by-Step Plan
-Core Structure
-
-Create a code_analysis package with submodules for analyzers, extractors, metrics, code smells, models, config, logging, and CLI.
-Use a plugin/registry pattern for analyzers and extractors.
-Support C#, Python, Ruby, JavaScript, and TypeScript (TypeScript as JS superset).
-AST Integration
-
-Integrate with Tree-Sitter via the provided ASTParser (#sym:ASTParser).
-Analysis Features
-
-Implement dependency graph analysis (including external dependency resolution).
-Implement documentation extraction.
-Implement class/function extraction.
-Implement metrics (cyclomatic complexity, maintainability index, etc.).
-Implement code smell detection.
-Output & Persistence
-
-Use Pydantic models for all outputs.
-Serialize results to JSON and keep in memory.
-Write results to disk, supporting resumability (skip analyzed files).
-Integration
-
-All analyzers and extractors are importable as modules.
-Provide CLI entry points with progress bars and summary reports.
-Extensibility
-
-Use a plugin/registry pattern for easy addition of new languages and analysis types.
-Testing
-
-Use pytest with real code samples for all supported languages.
-Provide fixtures for sample repositories and files.
-Error Handling
-
-Collect and report all issues at the end of analysis.
-Configuration
-
-Use environment variables for configuration.
-Logging
-
-Use structured logging with Python logging best practices.
-Parallelism
-
-Support parallel analysis of files.
-
-## Additional Features
-Incremental Analysis & Caching
-
-Should we implement file hashing or timestamp checks to skip unchanged files, in addition to persisting results?
-Plugin System
-
-Should plugins be loaded dynamically (e.g., via entry points or config), or is static registration sufficient for now?
-Schema Versioning
-
-Should the output Pydantic models include a schema version for future compatibility?
-Visualization
-
-Should we include optional graph visualization (e.g., Graphviz output) for dependency graphs?
-API Integration
-
-Should the package expose a REST/gRPC API for remote analysis, or is CLI/module import sufficient for now?
-Security
-
-Should we sandbox or restrict code execution in any way, especially for dynamic analysis or metric calculation?
-Language Detection
-
-Should the analyzer auto-detect language per file, or require explicit configuration?
-Custom Rules
-
-Should users be able to define custom code smells or metrics via config or plugins?
-Output Storage
-
-Should results be stored in a specific directory structure (e.g., mirroring repo layout), or is a flat structure sufficient?
-Resource Limits
-
-Should there be configurable resource limits (memory, CPU) for parallel analysis?
-
-## Example Output
-
-After running the CLI, you will see output similar to:
-
-```
-===== Analysis Summary =====
-Analyzed files: 35
-Failed files: 0
-No errors.
-```
-
-Each analyzed file will have a corresponding JSON file in the `analysis_results/` directory, e.g.:
-
-```
-analysis_results/sample.cs.json
-```
-
-A summary file is also written:
-
-```
-analysis_results/summary.json
-```
-
-## Sample Workflow
+## Example Workflow
 
 1. **Install dependencies:**
    ```zsh
@@ -232,62 +215,20 @@ analysis_results/summary.json
    ```
 2. **Run analysis:**
    ```zsh
-   poetry run python -m code_analysis.cli
+   poetry run analyze ./my_project
    ```
 3. **View results:**
-   - Check the console for a summary.
+   - Check the console for a summary and metrics.
    - Inspect the `analysis_results/` directory for per-file and summary JSON outputs.
 
-## Original Prompt:
-Create a code analysis package. The responsibility of this package is to provide tools for analyzing source code repositories using Abstract Syntax Trees (ASTs). The ASTs are created using Tree-Sitter in the #sym:ASTParser file. This functionality is a part of a larger application that generates comprehensive developer documentation and architectual diagrams used by developers onboarding into a project for the first time. Follow the following rules:
+---
 
-When refactoring, ensure that the code is compartmentalized, modular, and clean. The code should contain unit tests and should have no linting errors as reported by pylint. Use pytest and use real code samples.
-The code analyzer should support the following languages: C#, Python, Ruby, and Javascript/Typescript. Typescript should be handled as a superset of Javascript.
-I would like the following analysis features in this priority order: Dependency graphs, documentation extraction, class/function extraction, metrics, and code smells. For metrics: Cyclomatic complexity, maintainability index, and other "code quality" metrics are more important.
-I could like the output to be in structured objects, such as Pydantic models. The output should be written to disk to preserve and in memory, I want to ensure that if the script fails we do not have to analyze all of the files again, just to analyze the files that we haven't analyzed yet.
-The integration points should be callable as standalone scripts and imported as modules.
-The design should make it easy to support new languages and analysis types in the future.
-For error handling when the analyzers fail to analyze a file, collect the failures and report the issues at the end.
-The code analysis should be configurable, using environment variables.
-There should be structured logging, using python logging best practices.
-The design should allow for parallel analysis to increase the speed of the analysis.
-The dependency graphs should attempt to resolve external dependencies, because some of the codebases that we will be analyzing will reference other microservices or apis from across the company.
-CLI features like progress bars and summary reports would be nice.
-Here's a rough idea for the package design plan:
+## Contributing
 
-Features (Priority Order)
-Dependency Graphs:
-Analyze and represent dependencies between modules, classes, and functions, including attempts to resolve external (third-party, microservice, or API) dependencie
-s.
-Documentation Extraction:
-Extract docstrings, comments, and documentation blocks.
-Class/Function Extraction:
-Identify and extract classes, functions, and their signatures.
-Metrics:
-Focus on cyclomatic complexity, maintainability index, and other code quality metrics.
-** Code Smells:**
-Detect a standard set of common code smells (e.g., long methods, large classes).
-Output
-All outputs are structured as Pydantic models.
-Results are serialized to JSON and Python objects. Results are written to disk (for persistence and resumability) and kept in memory.
-Integration
-All analyzers and extractors are importable as modules.
-CLI entry points for standalone analysis, with progress bars and summary reports.
-Extensibility
-Plugin/registry pattern for analyzers and extractors.
-Easy to add new languages and analysis types.
-Testing
-Use pytest.
-Use real code samples for all supported languages.
-Test fixtures for sample repositories and files.
-Error Handling
-Collect and report all issues (errors, warnings) at the end of analysis.
-Configuration
-Configuration is done via environment variables.
-Logging
-Structured logging using Python logging best practices.
-Parallelism
-Design supports parallel analysis of files to improve speed.
-Language Support
-C#, Python, Ruby, JavaScript, and TypeScript (TypeScript handled as a superset of JavaScript).
-Before continuing consider other ideas that I have not considered and ask me questions, once the plan is approved by me we can continue.
+Contributions, bug reports, and feature requests are welcome! Please open an issue or submit a pull request.
+
+---
+
+## Contact
+
+For questions or support, contact [Michael VanDyke](mailto:me@mjvandyke.com).

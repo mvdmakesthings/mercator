@@ -69,13 +69,14 @@ def main():
     parser = argparse.ArgumentParser(description="Mercator Code Analysis Toolkit")
     parser.add_argument("--language", type=str, default=None, help="Only analyze files of this language (e.g. csharp, python)")
     parser.add_argument("--output-format", type=str, default="json", help="Output format: json (default)")
+    parser.add_argument("directory", type=str, nargs="?", default=".", help="Directory to analyze (default: current directory)")
     args = parser.parse_args()
 
     # Gather files for all supported languages
     patterns = ["**/*.py", "**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.cs", "**/*.rb"]
     files = []
     for pattern in patterns:
-        files.extend(glob.glob(pattern, recursive=True))
+        files.extend(glob.glob(os.path.join(args.directory, pattern), recursive=True))
     # Only keep files for which an analyzer is registered
     files = [f for f in files if AnalyzerRegistry.get_analyzer(detect_language(f)) is not None]
     if args.language:
