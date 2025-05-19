@@ -2,6 +2,7 @@
 """
 Metrics calculation utilities for code analysis.
 """
+import re
 
 from code_analysis.extractors.metrics_extractor.rfc import calculate_rfc_metrics
 from code_analysis.extractors.metrics_extractor.fan import calculate_fan_in_out_metrics
@@ -18,23 +19,25 @@ from code_analysis.extractors.metrics_extractor.inheritance import calculate_inh
 from code_analysis.extractors.metrics_extractor.cbo import calculate_cbo_metrics
 from code_analysis.extractors.metrics_extractor.lcom import calculate_lcom_metrics
 from code_analysis.extractors.metrics_extractor.churn import calculate_code_churn_metrics
+from code_analysis.extractors.metrics_extractor.maintainability_index import calculate_maintainability_index
 
+def _get_class_names(code: str):
+    class_names = set()
+    class_pattern = re.compile(r'class\s+(\w+)')
+    for match in class_pattern.finditer(code):
+        class_names.add(match.group(1))
+    return class_names
+
+# amazonq-ignore-next-line
 def calculate_metrics(code: str):
     """
     Calculate code metrics such as cyclomatic complexity and maintainability index.
     Also computes Halstead, inheritance, CBO, and LCOM metrics.
     Returns a dictionary of metrics.
     """
+    class_names = _get_class_names(code)
     metrics = {}
-    inheritance = calculate_inheritance_metrics(code)
-    metrics.update(inheritance)
-    class_names = set()
-    if inheritance:
-        import re
-        class_pattern = re.compile(r'class\s+(\w+)')
-        for match in class_pattern.finditer(code):
-            class_names.add(match.group(1))
-    metrics.update(calculate_halstead_metrics(code))
+    metrics.update(calculate_inheritance_metrics(code))
     metrics.update(calculate_cbo_metrics(code, class_names))
     metrics.update(calculate_lcom_metrics(code, class_names))
     metrics.update(calculate_rfc_metrics(code, class_names))
@@ -44,8 +47,19 @@ def calculate_metrics(code: str):
     metrics.update(calculate_nesting_depth(code, class_names))
     metrics.update(calculate_dead_code_metrics(code, class_names))
     metrics.update(calculate_api_surface_area_metrics(code, class_names))
-    metrics.update(calculate_cyclomatic_complexity_metrics(code, class_names))
-    metrics.update(calculate_loc_metrics(code))
     metrics.update(calculate_method_length_metrics(code, class_names))
     metrics.update(calculate_code_churn_metrics(code))
+    halstead = calculate_halstead_metrics(code)
+    cyclomatic = calculate_cyclomatic_complexity_metrics(code, class_names)
+    loc_metrics = calculate_loc_metrics(code)
+    maintainability_index = calculate_maintainability_index(
+        halstead.get("halstead_volume", 0),
+        cyclomatic.get("max_cyclomatic_complexity", 0),
+        loc_metrics.get("loc", 0)
+    )
+    metrics.update(halstead)
+    metrics.update(cyclomatic)
+    metrics.update(loc_metrics)
+    metrics.update(maintainability_index)
+
     return metrics

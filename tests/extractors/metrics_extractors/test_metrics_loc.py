@@ -1,4 +1,3 @@
-import pytest
 from code_analysis.extractors.metrics_extractor.loc import calculate_loc_metrics
 
 def test_loc_basic():

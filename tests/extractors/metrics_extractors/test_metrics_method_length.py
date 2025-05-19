@@ -1,4 +1,3 @@
-import pytest
 from code_analysis.extractors.metrics_extractor.method_length import calculate_method_length_metrics
 
 def test_method_length_basic():

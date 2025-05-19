@@ -353,4 +353,36 @@ namespace Demo {
             _ => "unknown"
         };
     }
+
+    /// <summary>
+    /// Class doc
+    /// </summary>
+    public class MyClass {
+        /// <summary>
+        /// Writes a message to the console.
+        /// </summary>
+        public void PrintMessage(string message) {
+            System.Console.WriteLine(message);
+        }
+        
+        /// <summary>
+        /// Example method named Bar.
+        /// </summary>
+        public int Bar(int x) {
+            if (x > 0) return x * 2;
+            return -x;
+        }
+    }
+
+    /// <summary>
+    /// Outer class for nested class test.
+    /// </summary>
+    public class OuterClass {
+        /// <summary>
+        /// Inner class inside OuterClass.
+        /// </summary>
+        public class InnerClass {
+            public void DoSomething() {}
+        }
+    }
 }
