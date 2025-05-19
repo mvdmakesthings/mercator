@@ -1,283 +1,497 @@
 {
   "metrics": {
-    "cyclomaticComplexity": {
-      "perMethod": {
-        "min": 1,
-        "max": 10,
-        "type": "average",
-        "severity": {
-          "warning": 10,
-          "high": 20,
-          "critical": 50
-        }
-      },
-      "perClass": {
-        "min": 1,
-        "max": 50,
-        "type": "total",
-        "severity": {
-          "warning": 50,
-          "high": 75,
-          "critical": 100
-        }
+    "avg_cyclomatic_complexity": {
+      "min": 1,
+      "max": 10,
+      "type": "average",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 50
       },
       "description": "McCabe's Cyclomatic Complexity (1976), Clean Code by Robert C. Martin"
     },
-    "linesOfCode": {
-      "perMethod": {
-        "min": 5,
-        "max": 20,
-        "type": "average",
-        "severity": {
-          "warning": 20,
-          "high": 30,
-          "critical": 50
-        }
+    "cyclomatic_complexity_per_class": {
+      "min": 1,
+      "max": 50,
+      "type": "total",
+      "severity": {
+        "warning": 50,
+        "high": 75,
+        "critical": 100
       },
-      "perClass": {
-        "min": 200,
-        "max": 400,
-        "type": "total",
-        "severity": {
-          "warning": 400,
-          "high": 600,
-          "critical": 1000
-        }
-      },
-      "commentDensity": {
-        "min": 20,
-        "max": 40,
-        "type": "percentage",
-        "severity": {
-          "warning": [15, 45],
-          "high": [10, 50],
-          "critical": [0, 60]
-        }
+      "description": "McCabe's Cyclomatic Complexity (1976), Clean Code by Robert C. Martin"
+    },
+    "avg_method_length": {
+      "min": 5,
+      "max": 20,
+      "type": "average",
+      "severity": {
+        "warning": 20,
+        "high": 30,
+        "critical": 50
       },
       "description": "Clean Code by Robert C. Martin, industry best practices"
     },
-    "couplingBetweenObjects": {
-      "perClass": {
-        "min": 0,
-        "max": 5,
-        "type": "average",
-        "severity": {
-          "warning": 5,
-          "high": 10,
-          "critical": 15
-        }
+    "loc": {
+      "min": 200,
+      "max": 400,
+      "type": "total",
+      "severity": {
+        "warning": 400,
+        "high": 600,
+        "critical": 1000
+      },
+      "description": "Clean Code by Robert C. Martin, industry best practices"
+    },
+    "comment_density": {
+      "min": 20,
+      "max": 40,
+      "type": "percentage",
+      "severity": {
+        "warning": [15, 45],
+        "high": [10, 50],
+        "critical": [0, 60]
+      },
+      "description": "Clean Code by Robert C. Martin, industry best practices"
+    },
+    "avg_cbo": {
+      "min": 0,
+      "max": 5,
+      "type": "average",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 15
       },
       "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
     },
-    "lackOfCohesionOfMethods": {
-      "perClass": {
-        "min": 0,
-        "max": 0.5,
-        "type": "average",
-        "severity": {
-          "warning": 0.5,
-          "high": 0.75,
-          "critical": 1
-        }
+    "avg_lcom": {
+      "min": 0,
+      "max": 0.5,
+      "type": "average",
+      "severity": {
+        "warning": 0.5,
+        "high": 0.75,
+        "critical": 1
       },
       "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
     },
-    "responseForClass": {
-      "perClass": {
-        "min": 0,
-        "max": 20,
-        "type": "total",
-        "severity": {
-          "warning": 20,
-          "high": 35,
-          "critical": 50
-        }
+    "avg_rfc": {
+      "min": 0,
+      "max": 20,
+      "type": "total",
+      "severity": {
+        "warning": 20,
+        "high": 35,
+        "critical": 50
       },
       "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
     },
-    "depthOfInheritance": {
-      "perClass": {
-        "min": 2,
-        "max": 4,
-        "type": "value",
-        "severity": {
-          "warning": [0, 6],
-          "high": [0, 8],
-          "critical": [0, 10]
-        }
+    "max_inheritance_depth": {
+      "min": 2,
+      "max": 4,
+      "type": "total",
+      "severity": {
+        "warning": [0, 6],
+        "high": [0, 8],
+        "critical": [0, 10]
       },
       "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
     },
-    "numberOfChildren": {
-      "perClass": {
-        "min": 0,
-        "max": 5,
-        "type": "total",
-        "severity": {
-          "warning": 5,
-          "high": 8,
-          "critical": 12
-        }
+    "avg_children": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 8,
+        "critical": 12
       },
       "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
     },
-    "halstead": {
-      "vocabulary": {
-        "min": 20,
-        "max": 100,
-        "type": "total",
-        "severity": {
-          "warning": 100,
-          "high": 150,
-          "critical": 200
-        }
-      },
-      "length": {
-        "min": 50,
-        "max": 300,
-        "type": "total",
-        "severity": {
-          "warning": 300,
-          "high": 500,
-          "critical": 1000
-        }
-      },
-      "volume": {
-        "min": 0,
-        "max": 1000,
-        "type": "total",
-        "severity": {
-          "warning": 1000,
-          "high": 5000,
-          "critical": 10000
-        }
-      },
-      "difficulty": {
-        "min": 0,
-        "max": 50,
-        "type": "average",
-        "severity": {
-          "warning": 50,
-          "high": 75,
-          "critical": 100
-        }
-      },
-      "effort": {
-        "min": 0,
-        "max": 50000,
-        "type": "total",
-        "severity": {
-          "warning": 50000,
-          "high": 100000,
-          "critical": 200000
-        }
+    "halstead_vocabulary": {
+      "min": 20,
+      "max": 100,
+      "type": "total",
+      "severity": {
+        "warning": 100,
+        "high": 150,
+        "critical": 200
       },
       "description": "Halstead Complexity Measures (1977)"
     },
-    "maintainability": {
-      "perModule": {
-        "min": 85,
-        "max": 100,
-        "type": "average",
-        "severity": {
-          "warning": 65,
-          "high": 50,
-          "critical": 20
-        },
-        "higherIsBetter": true
+    "halstead_length": {
+      "min": 50,
+      "max": 300,
+      "type": "total",
+      "severity": {
+        "warning": 300,
+        "high": 500,
+        "critical": 1000
       },
+      "description": "Halstead Complexity Measures (1977)"
+    },
+    "halstead_volume": {
+      "min": 0,
+      "max": 1000,
+      "type": "total",
+      "severity": {
+        "warning": 1000,
+        "high": 5000,
+        "critical": 10000
+      },
+      "description": "Halstead Complexity Measures (1977)"
+    },
+    "halstead_difficulty": {
+      "min": 0,
+      "max": 50,
+      "type": "average",
+      "severity": {
+        "warning": 50,
+        "high": 75,
+        "critical": 100
+      },
+      "description": "Halstead Complexity Measures (1977)"
+    },
+    "halstead_effort": {
+      "min": 0,
+      "max": 50000,
+      "type": "total",
+      "severity": {
+        "warning": 50000,
+        "high": 100000,
+        "critical": 200000
+      },
+      "description": "Halstead Complexity Measures (1977)"
+    },
+    "maintainability_index": {
+      "min": 85,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 65,
+        "high": 50,
+        "critical": 20
+      },
+      "higherIsBetter": true,
       "description": "Maintainability Index formula (Oman & Hagemeister, 1992)"
     },
-    "nestingDepth": {
-      "perMethod": {
-        "min": 0,
-        "max": 3,
-        "type": "average",
-        "severity": {
-          "warning": 3,
-          "high": 5,
-          "critical": 8
-        }
+    "avg_nesting_depth": {
+      "min": 0,
+      "max": 3,
+      "type": "average",
+      "severity": {
+        "warning": 3,
+        "high": 5,
+        "critical": 8
       },
       "description": "Clean Code by Robert C. Martin"
     },
-    "deadCode": {
-      "unusedMethods": {
-        "min": 0,
-        "max": 0,
-        "type": "total",
-        "severity": {
-          "warning": 1,
-          "high": 5,
-          "critical": 10
-        }
-      },
-      "percentUnusedMethods": {
-        "min": 0,
-        "max": 0,
-        "type": "percentage",
-        "severity": {
-          "warning": 1,
-          "high": 5,
-          "critical": 10
-        }
+    "dead_methods": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 5,
+        "critical": 10
       },
       "description": "Clean Code by Robert C. Martin"
     },
-    "codeDuplication": {
-      "ratio": {
-        "min": 0,
-        "max": 5,
-        "type": "percentage",
-        "severity": {
-          "warning": 5,
-          "high": 10,
-          "critical": 20
-        }
+    "percent_dead_methods": {
+      "min": 0,
+      "max": 0,
+      "type": "percentage",
+      "severity": {
+        "warning": 1,
+        "high": 5,
+        "critical": 10
+      },
+      "description": "Clean Code by Robert C. Martin"
+    },
+    "duplication_ratio": {
+      "min": 0,
+      "max": 5,
+      "type": "percentage",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 20
       },
       "description": "Clean Code by Robert C. Martin, industry best practices"
     },
-    "apiSurface": {
-      "perClass": {
-        "min": 0,
-        "max": 10,
-        "type": "average",
-        "severity": {
-          "warning": 10,
-          "high": 15,
-          "critical": 25
-        }
+    "api_surface_area_per_class": {
+      "min": 0,
+      "max": 10,
+      "type": "average",
+      "severity": {
+        "warning": 10,
+        "high": 15,
+        "critical": 25
       },
       "description": "Clean Code by Robert C. Martin, industry best practices"
     },
-    "codeChurn": {
-      "percentage": {
-        "min": 0,
-        "max": 10,
-        "type": "percentage",
-        "severity": {
-          "warning": 10,
-          "high": 20,
-          "critical": 40
-        }
+    "code_churn": {
+      "min": 0,
+      "max": 10,
+      "type": "percentage",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 40
       },
       "description": "Industry best practices"
+    },
+    "total_api_surface_area": {
+      "min": 10,
+      "max": 100,
+      "type": "total",
+      "severity": {
+        "warning": 100,
+        "high": 150,
+        "critical": 250
+      },
+      "description": "Industry best practices for API design"
+    },
+    "max_cbo": {
+      "min": 0,
+      "max": 15,
+      "type": "total",
+      "severity": {
+        "warning": 15,
+        "high": 20,
+        "critical": 30
+      },
+      "description": "Maximum coupling between objects"
+    },
+    "lines_added": {
+      "min": 0,
+      "max": 200,
+      "type": "total",
+      "severity": {
+        "warning": 200,
+        "high": 500,
+        "critical": 1000
+      },
+      "description": "Lines of code added in a given time period"
+    },
+    "comment_lines": {
+      "min": 20,
+      "max": 100,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 5,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Total number of comment lines"
+    },
+    "total_lines": {
+      "min": 100,
+      "max": 1000,
+      "type": "total",
+      "severity": {
+        "warning": 1000,
+        "high": 2000,
+        "critical": 5000
+      },
+      "description": "Total lines in codebase including comments and blank lines"
+    },
+    "max_cyclomatic_complexity": {
+      "min": 1,
+      "max": 15,
+      "type": "total",
+      "severity": {
+        "warning": 15,
+        "high": 25,
+        "critical": 40
+      },
+      "description": "Maximum cyclomatic complexity of any single method"
+    },
+    "duplicated_lines": {
+      "min": 0,
+      "max": 50,
+      "type": "total",
+      "severity": {
+        "warning": 50,
+        "high": 100,
+        "critical": 200
+      },
+      "description": "Total number of duplicated lines"
+    },
+    "max_fan_in": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 15,
+        "critical": 25
+      },
+      "description": "Maximum number of calls to a method"
+    },
+    "avg_fan_in": {
+      "min": 0,
+      "max": 5,
+      "type": "average",
+      "severity": {
+        "warning": 5,
+        "high": 8,
+        "critical": 12
+      },
+      "description": "Average number of calls to methods"
+    },
+    "max_fan_out": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 15,
+        "critical": 25
+      },
+      "description": "Maximum number of calls from a method"
+    },
+    "avg_fan_out": {
+      "min": 0,
+      "max": 5,
+      "type": "average",
+      "severity": {
+        "warning": 5,
+        "high": 8,
+        "critical": 12
+      },
+      "description": "Average number of calls from methods"
+    },
+    "max_children": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 15,
+        "critical": 20
+      },
+      "description": "Maximum number of child classes"
+    },
+    "max_lcom": {
+      "min": 0,
+      "max": 0.7,
+      "type": "total",
+      "severity": {
+        "warning": 0.7,
+        "high": 0.85,
+        "critical": 1
+      },
+      "description": "Maximum lack of cohesion of methods"
+    },
+    "sloc": {
+      "min": 150,
+      "max": 350,
+      "type": "total",
+      "severity": {
+        "warning": 350,
+        "high": 500,
+        "critical": 800
+      },
+      "description": "Source lines of code (excluding comments and blank lines)"
+    },
+    "blank_lines": {
+      "min": 20,
+      "max": 100,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 5,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Blank lines for readability"
+    },
+    "max_method_length": {
+      "min": 1,
+      "max": 30,
+      "type": "total",
+      "severity": {
+        "warning": 30,
+        "high": 50,
+        "critical": 100
+      },
+      "description": "Maximum length of any method"
+    },
+    "min_method_length": {
+      "min": 2,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 0,
+        "critical": 0
+      },
+      "description": "Minimum meaningful method length"
+    },
+    "method_length_per_class": {
+      "min": 50,
+      "max": 200,
+      "type": "total",
+      "severity": {
+        "warning": 200,
+        "high": 300,
+        "critical": 500
+      },
+      "description": "Total method length per class"
+    },
+    "max_nesting_depth": {
+      "min": 0,
+      "max": 4,
+      "type": "total",
+      "severity": {
+        "warning": 4,
+        "high": 6,
+        "critical": 10
+      },
+      "description": "Maximum nesting depth"
+    },
+    "max_rfc": {
+      "min": 0,
+      "max": 50,
+      "type": "total",
+      "severity": {
+        "warning": 50,
+        "high": 75,
+        "critical": 100
+      },
+      "description": "Maximum response for class"
     }
   },
   "weights": {
-    "cyclomaticComplexity": 10,
-    "linesOfCode": 8,
-    "couplingBetweenObjects": 9,
-    "lackOfCohesionOfMethods": 8,
-    "responseForClass": 7,
-    "depthOfInheritance": 5,
-    "numberOfChildren": 4,
-    "halstead": 6,
-    "maintainability": 10,
-    "nestingDepth": 7,
-    "deadCode": 9,
-    "codeDuplication": 9,
-    "apiSurface": 6,
-    "codeChurn": 5
+    "avg_cyclomatic_complexity": 10,
+    "loc": 8,
+    "avg_cbo": 9,
+    "avg_lcom": 8,
+    "avg_rfc": 7,
+    "max_inheritance_depth": 5,
+    "avg_children": 4,
+    "halstead_vocabulary": 1,
+    "halstead_length": 1,
+    "halstead_volume": 1,
+    "halstead_difficulty": 1,
+    "halstead_effort": 2,
+    "maintainability_index": 10,
+    "avg_nesting_depth": 7,
+    "dead_methods": 9,
+    "percent_dead_methods": 9,
+    "duplication_ratio": 9,
+    "api_surface_area_per_class": 6,
+    "code_churn": 5,
+    "max_cbo": 8,
+    "max_fan_in": 6,
+    "avg_fan_in": 5,
+    "max_fan_out": 6,
+    "avg_fan_out": 5,
+    "max_method_length": 7,
+    "sloc": 8
   }
 }

@@ -1,4 +1,4 @@
-from code_analysis.extractors.metrics_extractor.api_surface import calculate_api_surface_area_metrics
+from code_analysis.extractors.metrics_extractors.api_surface import calculate_api_surface_area_metrics
 
 def test_api_surface_area_methods_and_properties():
     code = '''

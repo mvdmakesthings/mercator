@@ -12,7 +12,7 @@ from code_analysis.models import (
     FieldInfo
 )
 from code_analysis.ast_parser import get_ast_parser
-from code_analysis.extractors.metrics_extractor.metrics_calculator import calculate_metrics
+from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
 from code_analysis.detectors.code_smells import detect_code_smells
 from code_analysis.extractors.dependency_csharp import CSharpDependencyExtractor
 

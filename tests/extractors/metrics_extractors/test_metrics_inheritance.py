@@ -1,4 +1,4 @@
-from code_analysis.extractors.metrics_extractor.metrics_calculator import calculate_metrics
+from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
 
 def test_dit_and_noc_simple():
     code = '''

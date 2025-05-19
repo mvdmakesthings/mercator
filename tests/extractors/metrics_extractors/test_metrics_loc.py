@@ -1,4 +1,4 @@
-from code_analysis.extractors.metrics_extractor.loc import calculate_loc_metrics
+from code_analysis.extractors.metrics_extractors.loc import calculate_loc_metrics
 
 def test_loc_basic():
     code = '''

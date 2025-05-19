@@ -1,4 +1,4 @@
-from code_analysis.extractors.metrics_extractor.cyclomatic import calculate_cyclomatic_complexity_metrics
+from code_analysis.extractors.metrics_extractors.cyclomatic import calculate_cyclomatic_complexity_metrics
 
 def test_cyclomatic_simple():
     code = '''

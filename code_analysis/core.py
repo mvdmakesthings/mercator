@@ -150,10 +150,36 @@ def evaluate_metrics(metrics: Dict[str, Any], config: Dict[str, Any]) -> Dict[st
     for metric, value in metrics.items():
         if metric in config["metrics"]:
             threshold = config["metrics"][metric]
-            if threshold["type"] == "total" or threshold["type"] == "average":
+            metric_type = threshold.get("type", "total")
+            
+            # Check if higher values are better for this metric
+            higher_is_better = threshold.get("higherIsBetter", False)
+            
+            if metric_type in ("total", "average", "value"):
                 min_val = threshold["min"]
                 max_val = threshold["max"]
-                results[metric] = "pass" if min_val <= value <= max_val else "fail"
+                
+                if higher_is_better:
+                    results[metric] = "pass" if value >= min_val else "fail"
+                else:
+                    results[metric] = "pass" if min_val <= value <= max_val else "fail"
+                    
+            elif metric_type == "percentage":
+                min_val = threshold["min"]
+                max_val = threshold["max"]
+                
+                # Check how severity is defined for this metric
+                if "severity" in threshold and isinstance(threshold["severity"].get("warning"), list):
+                    # Handle range-based severity thresholds [min, max]
+                    warning_range = threshold["severity"].get("warning", [min_val, max_val])
+                    results[metric] = "pass" if warning_range[0] <= value <= warning_range[1] else "fail"
+                else:
+                    # Handle simple min/max thresholds
+                    if higher_is_better:
+                        results[metric] = "pass" if value >= min_val else "fail"
+                    else:
+                        results[metric] = "pass" if min_val <= value <= max_val else "fail"
+    
     return results
 
 def create_analysis_summary(
@@ -209,21 +235,28 @@ def calculate_metrics_summary(results: List[FileAnalysisResult]) -> Dict[str, Di
         Dictionary containing metric totals and averages
     """
     metrics_totals = {}
-    metrics_counts = 0
+    metrics_counts = {}  # Track count for each metric separately
 
     for result in results:
         if hasattr(result, 'metrics') and isinstance(result.metrics, dict):
             for k, v in result.metrics.items():
                 if isinstance(v, (int, float)):
                     metrics_totals.setdefault(k, 0)
+                    metrics_counts.setdefault(k, 0)
                     metrics_totals[k] += v
-            metrics_counts += 1
+                    metrics_counts[k] += 1
 
-    summary = {"totals": {}, "averages": {}}
-    if metrics_counts > 0:
-        for k, v in metrics_totals.items():
-            avg = v / metrics_counts
+    summary = {"totals": {}, "averages": {}, "percentages": {}}
+    
+    # Calculate averages based on per-metric counts
+    for k, v in metrics_totals.items():
+        if metrics_counts[k] > 0:
+            avg = v / metrics_counts[k]
             summary["totals"][k] = v
             summary["averages"][k] = avg
+            
+            # Add percentage calculations where applicable
+            if k.startswith("percent_") or k.endswith("_ratio") or k == "comment_density":
+                summary["percentages"][k] = avg
 
     return summary
