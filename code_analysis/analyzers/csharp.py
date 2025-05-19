@@ -36,7 +36,7 @@ class CSharpAnalyzer(BaseAnalyzer):
         functions = self.extract_functions(root)
         dep_objs = CSharpDependencyExtractor(self.code).extract()
         file_metrics = calculate_metrics(self.code)
-        file_code_smells = detect_code_smells(self.code)
+        file_code_smells = detect_code_smells(self.code, language="csharp")
         for cls in classes:
             for method in cls.methods:
                 method.metrics = calculate_metrics(method.signature)

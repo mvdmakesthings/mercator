@@ -35,6 +35,9 @@ def calculate_metrics(code: str):
     Also computes Halstead, inheritance, CBO, and LCOM metrics.
     Returns a dictionary of metrics.
     """
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("Invalid input: 'code' must be a non-empty string.")
+    
     class_names = _get_class_names(code)
     metrics = {}
     metrics.update(calculate_inheritance_metrics(code))
