@@ -11,8 +11,8 @@ import sys
 import argparse
 import time
 import logging
-from code_analysis.config import settings
-from code_analysis.core import analyze_files, create_analysis_summary
+from code_analysis.config import settings as config_settings  # Renamed to avoid conflict
+from code_analysis.core import analyze_files, create_analysis_summary, display_metrics_summary
 from code_analysis.utils.streaming import estimate_repository_size
 from code_analysis.utils.logging_utils import get_logger, get_cli_logger
 
@@ -99,8 +99,8 @@ def main():
     results, errors = analyze_files(
         directory=args.directory,
         language=args.language,
-        output_dir=settings.ANALYSIS_OUTPUT_DIR,
-        max_workers=settings.MAX_WORKERS,
+        output_dir=config_settings.ANALYSIS_OUTPUT_DIR,  # Use renamed import
+        max_workers=config_settings.MAX_WORKERS,  # Use renamed import
         chunk_size=args.chunk_size,
         progress_callback=callback
     )
@@ -115,7 +115,7 @@ def main():
         cli_logger.info("")  # New line after progress bar
 
     # Create and save summary
-    output_path = os.path.join(settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")
+    output_path = os.path.join(config_settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")  # Use renamed import
 
     summary = create_analysis_summary(
         results=results,
@@ -139,18 +139,8 @@ def main():
     else:
         cli_logger.info("No errors.")
 
-    # Print metrics summary
-    cli_logger.info("\n===== Metrics Summary =====")
-    if summary.metrics_summary["totals"]:
-        for k in summary.metrics_summary["totals"]:
-            status = summary.evaluation.get(k, "N/A")
-            cli_logger.info("%s: total=%s, avg=%.2f, status=%s", 
-                            k, 
-                            summary.metrics_summary['totals'][k], 
-                            summary.metrics_summary['averages'][k],
-                            status)
-    else:
-        cli_logger.info("No metrics found.")
+    # Print weighted health score and metrics summary
+    cli_logger.info("\n" + display_metrics_summary(summary.codebase_metrics, detailed=True))
 
 if __name__ == "__main__":
     main()

@@ -9,7 +9,7 @@
         "high": 20,
         "critical": 50
       },
-      "description": "McCabe's Cyclomatic Complexity (1976), Clean Code by Robert C. Martin"
+      "description": "The average cyclomatic complexity of all methods, indicating code complexity and testability."
     },
     "cyclomatic_complexity_per_class": {
       "min": 1,
@@ -20,7 +20,7 @@
         "high": 75,
         "critical": 100
       },
-      "description": "McCabe's Cyclomatic Complexity (1976), Clean Code by Robert C. Martin"
+      "description": "The total cyclomatic complexity summed across all classes in the codebase."
     },
     "avg_method_length": {
       "min": 5,
@@ -31,7 +31,7 @@
         "high": 30,
         "critical": 50
       },
-      "description": "Clean Code by Robert C. Martin, industry best practices"
+      "description": "The average number of lines per method, reflecting method size and readability."
     },
     "loc": {
       "min": 200,
@@ -42,7 +42,7 @@
         "high": 600,
         "critical": 1000
       },
-      "description": "Clean Code by Robert C. Martin, industry best practices"
+      "description": "The total number of lines of code, including all code, comments, and blank lines."
     },
     "comment_density": {
       "min": 20,
@@ -53,7 +53,7 @@
         "high": [10, 50],
         "critical": [0, 60]
       },
-      "description": "Clean Code by Robert C. Martin, industry best practices"
+      "description": "The percentage of lines that are comments, indicating code documentation coverage."
     },
     "avg_cbo": {
       "min": 0,
@@ -64,7 +64,7 @@
         "high": 10,
         "critical": 15
       },
-      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+      "description": "The average coupling between objects (CBO) across all classes, measuring inter-class dependencies."
     },
     "avg_lcom": {
       "min": 0,
@@ -75,7 +75,7 @@
         "high": 0.75,
         "critical": 1
       },
-      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+      "description": "The average lack of cohesion of methods (LCOM) across all classes, indicating class cohesion."
     },
     "avg_rfc": {
       "min": 0,
@@ -86,7 +86,7 @@
         "high": 35,
         "critical": 50
       },
-      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+      "description": "The average response for a class (RFC), representing the number of methods that can be executed in response to a message."
     },
     "max_inheritance_depth": {
       "min": 2,
@@ -97,7 +97,7 @@
         "high": [0, 8],
         "critical": [0, 10]
       },
-      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+      "description": "The maximum inheritance depth found in the codebase, showing the deepest class hierarchy."
     },
     "avg_children": {
       "min": 0,
@@ -108,7 +108,7 @@
         "high": 8,
         "critical": 12
       },
-      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+      "description": "The average number of immediate subclasses per class, indicating inheritance breadth."
     },
     "halstead_vocabulary": {
       "min": 20,
@@ -119,7 +119,7 @@
         "high": 150,
         "critical": 200
       },
-      "description": "Halstead Complexity Measures (1977)"
+      "description": "The number of unique operators and operands in the code, as measured by Halstead metrics."
     },
     "halstead_length": {
       "min": 50,
@@ -130,7 +130,7 @@
         "high": 500,
         "critical": 1000
       },
-      "description": "Halstead Complexity Measures (1977)"
+      "description": "The total number of operators and operands in the code, as measured by Halstead metrics."
     },
     "halstead_volume": {
       "min": 0,
@@ -141,7 +141,7 @@
         "high": 5000,
         "critical": 10000
       },
-      "description": "Halstead Complexity Measures (1977)"
+      "description": "The size of the implementation in bits, calculated using Halstead's volume metric."
     },
     "halstead_difficulty": {
       "min": 0,
@@ -152,7 +152,7 @@
         "high": 75,
         "critical": 100
       },
-      "description": "Halstead Complexity Measures (1977)"
+      "description": "The difficulty of understanding or writing the code, as measured by Halstead's difficulty metric."
     },
     "halstead_effort": {
       "min": 0,
@@ -163,7 +163,7 @@
         "high": 100000,
         "critical": 200000
       },
-      "description": "Halstead Complexity Measures (1977)"
+      "description": "The estimated effort required to implement or maintain the code, based on Halstead metrics."
     },
     "maintainability_index": {
       "min": 85,
@@ -175,7 +175,7 @@
         "critical": 20
       },
       "higherIsBetter": true,
-      "description": "Maintainability Index formula (Oman & Hagemeister, 1992)"
+      "description": "A composite index indicating how maintainable the code is, with higher values being better."
     },
     "avg_nesting_depth": {
       "min": 0,
@@ -186,7 +186,7 @@
         "high": 5,
         "critical": 8
       },
-      "description": "Clean Code by Robert C. Martin"
+      "description": "The average nesting depth of code blocks, reflecting code complexity and readability."
     },
     "dead_methods": {
       "min": 0,
@@ -197,7 +197,7 @@
         "high": 5,
         "critical": 10
       },
-      "description": "Clean Code by Robert C. Martin"
+      "description": "The total number of methods that are never called (dead code) in the codebase."
     },
     "percent_dead_methods": {
       "min": 0,
@@ -208,7 +208,7 @@
         "high": 5,
         "critical": 10
       },
-      "description": "Clean Code by Robert C. Martin"
+      "description": "The percentage of methods in the codebase that are never called (dead code)."
     },
     "duplication_ratio": {
       "min": 0,
@@ -219,7 +219,7 @@
         "high": 10,
         "critical": 20
       },
-      "description": "Clean Code by Robert C. Martin, industry best practices"
+      "description": "The percentage of code that is duplicated, indicating code redundancy."
     },
     "api_surface_area_per_class": {
       "min": 0,
@@ -230,7 +230,7 @@
         "high": 15,
         "critical": 25
       },
-      "description": "Clean Code by Robert C. Martin, industry best practices"
+      "description": "The average number of public methods, fields, and properties per class (API surface area)."
     },
     "code_churn": {
       "min": 0,
@@ -241,7 +241,7 @@
         "high": 20,
         "critical": 40
       },
-      "description": "Industry best practices"
+      "description": "The percentage of code that has changed recently, indicating code volatility."
     },
     "total_api_surface_area": {
       "min": 10,
@@ -252,7 +252,7 @@
         "high": 150,
         "critical": 250
       },
-      "description": "Industry best practices for API design"
+      "description": "The total number of public methods, fields, and properties in the codebase (API surface area)."
     },
     "max_cbo": {
       "min": 0,
@@ -263,7 +263,7 @@
         "high": 20,
         "critical": 30
       },
-      "description": "Maximum coupling between objects"
+      "description": "The highest coupling between objects (CBO) value found in any class."
     },
     "lines_added": {
       "min": 0,
@@ -274,7 +274,7 @@
         "high": 500,
         "critical": 1000
       },
-      "description": "Lines of code added in a given time period"
+      "description": "The total number of lines of code added in a given time period."
     },
     "comment_lines": {
       "min": 20,
@@ -286,7 +286,7 @@
         "critical": 0
       },
       "higherIsBetter": true,
-      "description": "Total number of comment lines"
+      "description": "The total number of lines that are comments in the codebase."
     },
     "total_lines": {
       "min": 100,
@@ -297,7 +297,7 @@
         "high": 2000,
         "critical": 5000
       },
-      "description": "Total lines in codebase including comments and blank lines"
+      "description": "The total number of lines in the codebase, including code, comments, and blank lines."
     },
     "max_cyclomatic_complexity": {
       "min": 1,
@@ -308,7 +308,7 @@
         "high": 25,
         "critical": 40
       },
-      "description": "Maximum cyclomatic complexity of any single method"
+      "description": "The highest cyclomatic complexity value found in any single method."
     },
     "duplicated_lines": {
       "min": 0,
@@ -319,7 +319,7 @@
         "high": 100,
         "critical": 200
       },
-      "description": "Total number of duplicated lines"
+      "description": "The total number of lines that are duplicated in the codebase."
     },
     "max_fan_in": {
       "min": 0,
@@ -330,7 +330,7 @@
         "high": 15,
         "critical": 25
       },
-      "description": "Maximum number of calls to a method"
+      "description": "The maximum number of calls to any single method (fan-in)."
     },
     "avg_fan_in": {
       "min": 0,
@@ -341,7 +341,7 @@
         "high": 8,
         "critical": 12
       },
-      "description": "Average number of calls to methods"
+      "description": "The average number of calls to methods (fan-in) across the codebase."
     },
     "max_fan_out": {
       "min": 0,
@@ -352,7 +352,7 @@
         "high": 15,
         "critical": 25
       },
-      "description": "Maximum number of calls from a method"
+      "description": "The maximum number of calls from any single method (fan-out)."
     },
     "avg_fan_out": {
       "min": 0,
@@ -363,7 +363,7 @@
         "high": 8,
         "critical": 12
       },
-      "description": "Average number of calls from methods"
+      "description": "The average number of calls from methods (fan-out) across the codebase."
     },
     "max_children": {
       "min": 0,
@@ -374,7 +374,7 @@
         "high": 15,
         "critical": 20
       },
-      "description": "Maximum number of child classes"
+      "description": "The maximum number of immediate subclasses (children) of any class."
     },
     "max_lcom": {
       "min": 0,
@@ -385,7 +385,7 @@
         "high": 0.85,
         "critical": 1
       },
-      "description": "Maximum lack of cohesion of methods"
+      "description": "The highest lack of cohesion of methods (LCOM) value found in any class."
     },
     "sloc": {
       "min": 150,
@@ -396,7 +396,7 @@
         "high": 500,
         "critical": 800
       },
-      "description": "Source lines of code (excluding comments and blank lines)"
+      "description": "The total number of source lines of code, excluding comments and blank lines."
     },
     "blank_lines": {
       "min": 20,
@@ -408,7 +408,7 @@
         "critical": 0
       },
       "higherIsBetter": true,
-      "description": "Blank lines for readability"
+      "description": "The total number of blank lines in the codebase, indicating code separation and readability."
     },
     "max_method_length": {
       "min": 1,
@@ -419,7 +419,7 @@
         "high": 50,
         "critical": 100
       },
-      "description": "Maximum length of any method"
+      "description": "The length in lines of the longest method in the codebase."
     },
     "min_method_length": {
       "min": 2,
@@ -430,7 +430,7 @@
         "high": 0,
         "critical": 0
       },
-      "description": "Minimum meaningful method length"
+      "description": "The length in lines of the shortest meaningful method in the codebase."
     },
     "method_length_per_class": {
       "min": 50,
@@ -441,7 +441,7 @@
         "high": 300,
         "critical": 500
       },
-      "description": "Total method length per class"
+      "description": "The total number of method lines per class, indicating class size."
     },
     "max_nesting_depth": {
       "min": 0,
@@ -452,7 +452,7 @@
         "high": 6,
         "critical": 10
       },
-      "description": "Maximum nesting depth"
+      "description": "The maximum nesting depth of code blocks in the codebase."
     },
     "max_rfc": {
       "min": 0,
@@ -463,7 +463,7 @@
         "high": 75,
         "critical": 100
       },
-      "description": "Maximum response for class"
+      "description": "The highest response for a class (RFC) value found in any class."
     }
   },
   "weights": {

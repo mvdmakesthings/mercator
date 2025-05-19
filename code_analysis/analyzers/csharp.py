@@ -35,6 +35,8 @@ class CSharpAnalyzer(BaseAnalyzer):
         classes = self.extract_classes(root)
         functions = self.extract_functions(root)
         dep_objs = CSharpDependencyExtractor(self.code).extract()
+        # Convert Dependency objects to strings for FileAnalysisResult
+        dep_strings = [str(dep.name) for dep in dep_objs]
         file_metrics = calculate_metrics(self.code)
         file_code_smells = detect_code_smells(self.code, language="csharp")
         for cls in classes:
@@ -47,7 +49,7 @@ class CSharpAnalyzer(BaseAnalyzer):
             language="csharp",
             classes=classes,
             functions=functions,
-            dependencies=dep_objs,
+            dependencies=dep_strings,
             metrics=file_metrics,
             code_smells=file_code_smells,
             errors=[]

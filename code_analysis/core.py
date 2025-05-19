@@ -6,15 +6,17 @@ This module provides a programmatic API for running code analysis from other Pyt
 import os
 import json
 import logging
-from typing import List, Optional, Tuple, Dict, Callable, Any
+from typing import List, Optional, Tuple, Callable, Dict, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from code_analysis.registry import AnalyzerRegistry
 from code_analysis.models import FileAnalysisResult, AnalysisSummary
 from code_analysis.utils.streaming import (
-    stream_process_file, 
+    stream_process_file,
     chunked_file_list,
     estimate_repository_size
 )
+from code_analysis.config import settings
+from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_codebase_metrics
 
 def detect_language(filepath: str) -> str:
     """
@@ -75,7 +77,8 @@ def analyze_file(filepath: str, output_dir: Optional[str] = None, use_streaming:
                 json.dump(result.model_dump(), out_f, indent=2)
         return result
     except (OSError, UnicodeDecodeError, TypeError) as e:
-        logging.error("Failed to analyze %s: %s", filepath, e)
+        import traceback
+        logging.error("Failed to analyze %s: %s\n%s", filepath, e, traceback.format_exc())
         return None
 
 def analyze_files(
@@ -135,53 +138,6 @@ def analyze_files(
 
     return results, errors
 
-def evaluate_metrics(metrics: Dict[str, Any], config: Dict[str, Any]) -> Dict[str, str]:
-    """
-    Evaluate metrics against thresholds defined in the configuration.
-
-    Args:
-        metrics: Calculated metrics.
-        config: Configuration with thresholds.
-
-    Returns:
-        Dictionary with pass/fail status for each metric.
-    """
-    results = {}
-    for metric, value in metrics.items():
-        if metric in config["metrics"]:
-            threshold = config["metrics"][metric]
-            metric_type = threshold.get("type", "total")
-            
-            # Check if higher values are better for this metric
-            higher_is_better = threshold.get("higherIsBetter", False)
-            
-            if metric_type in ("total", "average", "value"):
-                min_val = threshold["min"]
-                max_val = threshold["max"]
-                
-                if higher_is_better:
-                    results[metric] = "pass" if value >= min_val else "fail"
-                else:
-                    results[metric] = "pass" if min_val <= value <= max_val else "fail"
-                    
-            elif metric_type == "percentage":
-                min_val = threshold["min"]
-                max_val = threshold["max"]
-                
-                # Check how severity is defined for this metric
-                if "severity" in threshold and isinstance(threshold["severity"].get("warning"), list):
-                    # Handle range-based severity thresholds [min, max]
-                    warning_range = threshold["severity"].get("warning", [min_val, max_val])
-                    results[metric] = "pass" if warning_range[0] <= value <= warning_range[1] else "fail"
-                else:
-                    # Handle simple min/max thresholds
-                    if higher_is_better:
-                        results[metric] = "pass" if value >= min_val else "fail"
-                    else:
-                        results[metric] = "pass" if min_val <= value <= max_val else "fail"
-    
-    return results
-
 def create_analysis_summary(
     results: List[FileAnalysisResult], 
     errors: List[str], 
@@ -190,6 +146,7 @@ def create_analysis_summary(
 ) -> AnalysisSummary:
     """
     Create an AnalysisSummary object from analysis results and optionally write to disk.
+    Includes aggregated codebase-level metrics.
 
     Args:
         results: List of FileAnalysisResult objects
@@ -200,20 +157,25 @@ def create_analysis_summary(
     Returns:
         AnalysisSummary object
     """
-    metrics_summary = calculate_metrics_summary(results)
-
-    # Load configuration and evaluate metrics
-    from code_analysis.config import settings
-    config = settings.load_metrics_config()
-    evaluation = evaluate_metrics(metrics_summary["averages"], config)
-
+    # Extract metrics from each file analysis result for aggregation
+    file_metrics_list = []
+    for result in results:
+        if hasattr(result, 'metrics') and result.metrics:
+            file_metrics = result.metrics.copy()
+            file_metrics['filepath'] = result.filepath
+            file_metrics_list.append(file_metrics)
+    
+    # Calculate codebase-level metrics if there are file metrics
+    codebase_metrics = {}
+    if file_metrics_list:
+        codebase_metrics = calculate_codebase_metrics(file_metrics_list)
+    
     summary = AnalysisSummary(
         analyzed_files=len(results),
         failed_files=len(errors),
         errors=errors,
         results=results,
-        metrics_summary=metrics_summary,
-        evaluation=evaluation  # Add evaluation results
+        codebase_metrics=codebase_metrics
     )
 
     if output_path:
@@ -224,39 +186,181 @@ def create_analysis_summary(
 
     return summary
 
-def calculate_metrics_summary(results: List[FileAnalysisResult]) -> Dict[str, Dict[str, float]]:
+def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = False) -> str:
     """
-    Calculate metrics totals and averages from analysis results.
-
-    Args:
-        results: List of FileAnalysisResult objects
-
-    Returns:
-        Dictionary containing metric totals and averages
-    """
-    metrics_totals = {}
-    metrics_counts = {}  # Track count for each metric separately
-
-    for result in results:
-        if hasattr(result, 'metrics') and isinstance(result.metrics, dict):
-            for k, v in result.metrics.items():
-                if isinstance(v, (int, float)):
-                    metrics_totals.setdefault(k, 0)
-                    metrics_counts.setdefault(k, 0)
-                    metrics_totals[k] += v
-                    metrics_counts[k] += 1
-
-    summary = {"totals": {}, "averages": {}, "percentages": {}}
+    Create a human-readable summary of codebase metrics with thresholds and status.
     
-    # Calculate averages based on per-metric counts
-    for k, v in metrics_totals.items():
-        if metrics_counts[k] > 0:
-            avg = v / metrics_counts[k]
-            summary["totals"][k] = v
-            summary["averages"][k] = avg
-            
-            # Add percentage calculations where applicable
-            if k.startswith("percent_") or k.endswith("_ratio") or k == "comment_density":
-                summary["percentages"][k] = avg
+    Args:
+        codebase_metrics: Dictionary of codebase-level metrics
+        detailed: Whether to include detailed information about all metrics
+        
+    Returns:
+        String containing the formatted summary
+    """
+    if not codebase_metrics:
+        return "No codebase metrics available."
+    
+    try:
+        metrics_config = settings.load_metrics_config()["metrics"]
+        weights = settings.load_metrics_config().get("weights", {})
+    except Exception as e:
+        metrics_config = {}
+        weights = {}
+        logging.warning("Failed to load metrics configuration: %s", e)
+    
+    # Helper to format values and thresholds for display
+    def _fmt_metric_value(val, metric_type):
+        if metric_type == "percentage":
+            if isinstance(val, (int, float)):
+                return f"{val:.0f}%" if val > 1 else f"{val*100:.0f}%"
+            if isinstance(val, (list, tuple)):
+                return [f"{v:.0f}%" if v > 1 else f"{v*100:.0f}%" for v in val]
+        return val
+    
+    # Format overall health score
+    summary_lines = []
+    
+    if "overall_codebase_health" in codebase_metrics:
+        health_score = codebase_metrics["overall_codebase_health"] * 100  # Convert to percentage
+        summary_lines.append(f"Overall Codebase Health: {health_score:.1f}%")
+    
+    summary_lines.append(f"Files Analyzed: {codebase_metrics.get('files_analyzed', 0)}")
+    summary_lines.append("")
+    
+    # Group metrics by their evaluation status
+    metric_groups = {
+        "critical": [],
+        "high": [],
+        "warning": [],
+        "normal": [],
+        "unknown": []
+    }
+    
+    # Collect metrics with their details
+    for metric_name, value in sorted(codebase_metrics.items()):
+        # Skip special keys and derived metrics
+        if (metric_name in ["files_analyzed", "file_metrics", "overall_codebase_health"] or
+            any(metric_name.endswith(suffix) for suffix in ["_min", "_max", "_avg", "_total"]) or
+            metric_name.endswith("_evaluation")):
+            continue
+        
+        # Get evaluation results if available
+        eval_key = f"{metric_name}_evaluation"
+        evaluation = codebase_metrics.get(eval_key, {"severity": "unknown"})
+        severity = evaluation.get("severity", "unknown")
+        
+        # Gather metric details
+        metric_info = {
+            "name": metric_name,
+            "value": value,
+            "severity": severity,
+            "config": metrics_config.get(metric_name, {}),
+            "evaluation": evaluation
+        }
+        
+        # Group by severity
+        if severity in metric_groups:
+            metric_groups[severity].append(metric_info)
+    
+    # Format metrics by severity group
+    for severity, metrics in [
+        ("critical", metric_groups["critical"]), 
+        ("high", metric_groups["high"]), 
+        ("warning", metric_groups["warning"])
+    ]:
+        if metrics:
+            summary_lines.append(f"\n{severity.upper()} ISSUES:")
+            for metric in metrics:
+                config = metric["config"]
+                higher_is_better = config.get("higherIsBetter", False)
+                metric_type = config.get("type", "")
+                threshold_val = config.get("severity", {}).get(severity, 0)
+                threshold = _fmt_metric_value(threshold_val, metric_type)
+                if higher_is_better:
+                    comparison = "below"
+                else:
+                    comparison = "above"
+                threshold_info = (
+                    f"{threshold}" if not isinstance(threshold, (list, tuple))
+                    else f"outside [{threshold[0]}, {threshold[1]}]"
+                )
+                value = metric["value"]
+                value_disp = _fmt_metric_value(value, metric_type) if metric_type == "percentage" else f"{value:.2f}"
+                summary_lines.append(
+                    f"  • {metric['name']}: {value_disp} "
+                    f"({comparison} threshold {threshold_info}) - {config.get('description', '')}"
+                )
+    
+    if detailed:
+        # Add all metrics in normal state
+        if metric_groups["normal"]:
+            summary_lines.append("\nNORMAL METRICS:")
+            for metric in metric_groups["normal"]:
+                config = metric["config"]
+                description = config.get("description", "")
+                min_val = config.get("min", "N/A")
+                max_val = config.get("max", "N/A")
+                metric_type = config.get("type", "")
+                min_disp = _fmt_metric_value(min_val, metric_type)
+                max_disp = _fmt_metric_value(max_val, metric_type)
+                bounds = f"(acceptable range: {min_disp} - {max_disp})"
+                value = metric["value"]
+                value_disp = _fmt_metric_value(value, metric_type) if metric_type == "percentage" else f"{value:.2f}"
+                summary_lines.append(
+                    f"  • {metric['name']}: {value_disp} {bounds}"
+                )
+    
+    # Add file-level summary if available
+    if "file_metrics" in codebase_metrics and detailed:
+        worst_files = []
+        for file_metric in codebase_metrics["file_metrics"]:
+            if "overall_code_health" in file_metric and "filepath" in file_metric:
+                worst_files.append((
+                    file_metric["filepath"], 
+                    file_metric["overall_code_health"]
+                ))
+        
+        if worst_files:
+            # Sort by health score (lowest first)
+            worst_files.sort(key=lambda x: x[1])
+            summary_lines.append("\nFILES NEEDING MOST ATTENTION:")
+            for filepath, health in worst_files[:5]:  # Show top 5 worst files
+                health_percent = health * 100
+                summary_lines.append(f"  • {filepath}: {health_percent:.1f}% health score")
+    
+    return "\n".join(summary_lines)
 
-    return summary
+def analyze_and_display(
+    directory: str = ".",
+    language: Optional[str] = None,
+    output_dir: Optional[str] = None,
+    output_path: Optional[str] = None,
+    detailed: bool = False
+) -> str:
+    """
+    Analyze a codebase and return a human-readable summary of the results.
+    
+    Args:
+        directory: Root directory to search for files
+        language: Optional filter to only analyze files of a specific language
+        output_dir: Optional directory to write individual file analysis results
+        output_path: Optional path to write summary to disk
+        detailed: Whether to show detailed metrics information
+        
+    Returns:
+        String containing the formatted summary
+    """
+    results, errors = analyze_files(
+        directory=directory,
+        language=language,
+        output_dir=output_dir,
+        max_workers=settings.MAX_WORKERS
+    )
+    
+    summary = create_analysis_summary(
+        results=results,
+        errors=errors,
+        output_path=output_path
+    )
+    
+    return display_metrics_summary(summary.codebase_metrics, detailed)
