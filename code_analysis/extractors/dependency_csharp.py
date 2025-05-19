@@ -3,14 +3,14 @@ Dependency extractor for C# using Tree-sitter AST.
 Extracts using directives, base classes/interfaces, and fully qualified type references.
 """
 # pylint: disable=line-too-long
-from code_analysis.ast_parser import ASTParser
+from code_analysis.ast_parser import get_ast_parser
 from code_analysis.models import Dependency
 
 class CSharpDependencyExtractor:
     """Extracts dependencies from C# source code using Tree-Sitter ASTs."""
     def __init__(self, code: str):
         self.code = code
-        self.parser = ASTParser("csharp")
+        self.parser = get_ast_parser("csharp")
         self.tree = self.parser.parse(code)
         self.dependencies = set()
 

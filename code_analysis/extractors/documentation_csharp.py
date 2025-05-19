@@ -3,14 +3,14 @@ Documentation extractor for C# using Tree-sitter AST.
 Extracts doc comments for classes, methods, and fields.
 """
 # pylint: disable=line-too-long
-from code_analysis.ast_parser import ASTParser
+from code_analysis.ast_parser import get_ast_parser
 from code_analysis.models import Documentation
 
 class DocumentationExtractorCSharp:
     """Extracts documentation comments from C# source code using Tree-Sitter ASTs."""
     def __init__(self, code: str):
         self.code = code
-        self.parser = ASTParser("csharp")
+        self.parser = get_ast_parser("csharp")
         self.tree = self.parser.parse(code)
 
     def extract(self):

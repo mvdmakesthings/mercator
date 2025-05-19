@@ -17,6 +17,18 @@ LANGUAGE_OBJECTS = {
     "ruby": Language(tsruby.language())
 }
 
+# Singleton cache for ASTParser instances
+_AST_PARSER_CACHE = {}
+
+def get_ast_parser(language: str) -> 'ASTParser':
+    """
+    Get a shared ASTParser instance for the given language.
+    Ensures only one parser per language is created and reused.
+    """
+    if language not in _AST_PARSER_CACHE:
+        _AST_PARSER_CACHE[language] = ASTParser(language)
+    return _AST_PARSER_CACHE[language]
+
 class ASTParser:
     """
     Wrapper for Tree-Sitter parser for supported languages.
