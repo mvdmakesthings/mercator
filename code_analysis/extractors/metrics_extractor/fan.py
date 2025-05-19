@@ -15,6 +15,9 @@ Fan-out: Number of functions called by a given function.
 See: Henry & Kafura, 1981.
 """
 import re
+import logging
+
+logger = logging.getLogger(__name__)
 
 def calculate_fan_in_out_metrics(code: str, class_names):
     """
@@ -32,7 +35,7 @@ def calculate_fan_in_out_metrics(code: str, class_names):
         method_pattern = re.compile(r'(?:void|int|float|double|var|bool|char|String|\w+)\s+(\w+)\s*\([^)]*\)\s*\{([\s\S]*?)\}', re.DOTALL)
         for mname, mbody in method_pattern.findall(body):
             method_defs[f"{cls}.{mname}"] = mbody
-    print("[DEBUG] method_defs:", method_defs)
+    logger.debug("method_defs: %s", method_defs)
     # Build call graph
     call_graph = {m: set() for m in method_defs}
     for m, mbody in method_defs.items():
@@ -43,9 +46,9 @@ def calculate_fan_in_out_metrics(code: str, class_names):
                 if target.endswith(f'.{call}'):
                     call_graph[m].add(target)
                     matched = True
-            # Debug: print unmatched calls
+            # Debug unmatched calls
             if not matched:
-                print(f"[DEBUG] No match for call '{call}' in method '{m}'")
+                logger.debug("No match for call '%s' in method '%s'", call, m)
     # Fan-in/fan-out
     fan_in = {m: 0 for m in method_defs}
     for callers in call_graph.values():

@@ -186,14 +186,36 @@ Configuration is managed via environment variables (see `code_analysis/config.py
 
 - `ANALYSIS_OUTPUT_DIR`: Output directory for results (default: `analysis_results`)
 - `MAX_WORKERS`: Number of parallel workers (default: 4)
-- `LOG_LEVEL`: Logging level (default: `INFO`)
+- `LOG_LEVEL`: Logging level (default: `WARNING`)
 - `CACHE_ANALYSIS`: Skip already-analyzed files (default: `True`)
 
 Set environment variables in your shell or `.env` file:
 ```zsh
 export ANALYSIS_OUTPUT_DIR=custom_results
 export MAX_WORKERS=8
+export LOG_LEVEL=INFO
 ```
+
+### Logging
+
+The toolkit uses Python's logging system:
+
+- By default, only warnings and errors are displayed in the console
+- Command output and analysis summaries are always shown regardless of log level
+- Use the `-v` flag to increase verbosity levels:
+  ```zsh
+  poetry run analyze /path/to/repo -v       # INFO level (basic process info)
+  poetry run analyze /path/to/repo -vv      # DEBUG level (detailed diagnostics)
+  poetry run analyze /path/to/repo -vvv     # All messages
+  ```
+- Use the `--log-file` option to enable detailed logging to a file:
+  ```zsh
+  poetry run analyze /path/to/repo --log-file=analysis.log
+  ```
+- Set the `LOG_LEVEL` environment variable as an alternative to the `-v` flag:
+  ```zsh
+  LOG_LEVEL=DEBUG poetry run analyze /path/to/repo
+  ```
 
 ---
 

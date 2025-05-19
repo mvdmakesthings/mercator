@@ -4,13 +4,17 @@ Core programmatic API for Mercator code analysis toolkit.
 This module provides a programmatic API for running code analysis from other Python projects.
 """
 import os
-import glob
 import json
 import logging
-from typing import List, Optional, Tuple, Dict
+from typing import List, Optional, Tuple, Dict, Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from code_analysis.registry import AnalyzerRegistry
 from code_analysis.models import FileAnalysisResult, AnalysisSummary
+from code_analysis.utils.streaming import (
+    stream_process_file, 
+    chunked_file_list,
+    estimate_repository_size
+)
 
 def detect_language(filepath: str) -> str:
     """
@@ -30,13 +34,14 @@ def detect_language(filepath: str) -> str:
         return "ruby"
     return "unknown"
 
-def analyze_file(filepath: str, output_dir: Optional[str] = None) -> Optional[FileAnalysisResult]:
+def analyze_file(filepath: str, output_dir: Optional[str] = None, use_streaming: bool = True) -> Optional[FileAnalysisResult]:
     """
     Analyze a single file using the appropriate analyzer.
     
     Args:
         filepath: Path to the file to analyze
         output_dir: Optional directory to write individual file analysis results
+        use_streaming: Whether to use streaming I/O for large files
         
     Returns:
         FileAnalysisResult object or None if analysis fails
@@ -46,11 +51,22 @@ def analyze_file(filepath: str, output_dir: Optional[str] = None) -> Optional[Fi
     if analyzer_cls is None:
         logging.error("No analyzer registered for language: %s (%s)", language, filepath)
         return None
+    
+    # Create a new analyzer for each file instead of pooling complete analyzers
+    # This avoids issues with required constructor parameters
     try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            code = f.read()
-        analyzer = analyzer_cls(filepath, code)
-        result = analyzer.analyze()
+        if use_streaming and os.path.getsize(filepath) > 1024 * 1024:  # Use streaming for files > 1MB
+            def process_content(content):
+                analyzer = analyzer_cls(filepath, content)
+                return analyzer.analyze()
+            
+            result = stream_process_file(filepath, process_content)
+        else:
+            with open(filepath, "r", encoding="utf-8") as f:
+                code = f.read()
+            analyzer = analyzer_cls(filepath, code)
+            result = analyzer.analyze()
+        
         # Persist result to disk if output directory is specified
         if output_dir:
             os.makedirs(output_dir, exist_ok=True)
@@ -66,7 +82,9 @@ def analyze_files(
     directory: str = ".",
     language: Optional[str] = None,
     output_dir: Optional[str] = None,
-    max_workers: int = 4
+    max_workers: int = 4,
+    chunk_size: int = 100,
+    progress_callback: Optional[Callable[[int, int], None]] = None
 ) -> Tuple[List[FileAnalysisResult], List[str]]:
     """
     Analyze all supported files in the given directory.
@@ -76,6 +94,8 @@ def analyze_files(
         language: Optional filter to only analyze files of a specific language
         output_dir: Optional directory to write individual file analysis results
         max_workers: Number of parallel analysis workers
+        chunk_size: Number of files to process in each chunk
+        progress_callback: Optional callback function for reporting progress
         
     Returns:
         Tuple containing (list of FileAnalysisResult objects, list of error messages)
@@ -83,26 +103,35 @@ def analyze_files(
     results = []
     errors = []
     patterns = ["**/*.py", "**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.cs", "**/*.rb"]
-    files = []
-    for pattern in patterns:
-        files.extend(glob.glob(os.path.join(directory, pattern), recursive=True))
-    # Only keep files for which an analyzer is registered
-    files = [f for f in files if AnalyzerRegistry.get_analyzer(detect_language(f)) is not None]
-    if language:
-        files = [f for f in files if detect_language(f) == language]
 
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = {executor.submit(analyze_file, f, output_dir): f for f in files}
-        for future in as_completed(futures):
-            try:
-                result = future.result()
-                if result:
-                    results.append(result)
-                else:
-                    errors.append(f"Analysis failed for {futures[future]}")
-            except (OSError, UnicodeDecodeError, TypeError) as e:
-                logging.error("Failed to analyze %s: %s", futures[future], e)
-                errors.append(str(e))
+    # Estimate total repository size for progress reporting
+    file_count, _ = estimate_repository_size(directory)
+    completed_files = 0
+
+    # Process files in chunks to reduce memory usage for large repositories
+    for file_chunk in chunked_file_list(directory, patterns, chunk_size=chunk_size):
+        # Only keep files for which an analyzer is registered
+        files = [f for f in file_chunk if AnalyzerRegistry.get_analyzer(detect_language(f)) is not None]
+        if language:
+            files = [f for f in files if detect_language(f) == language]
+        
+        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+            futures = {executor.submit(analyze_file, f, output_dir): f for f in files}
+            for future in as_completed(futures):
+                try:
+                    result = future.result()
+                    if result:
+                        results.append(result)
+                    else:
+                        errors.append(f"Analysis failed for {futures[future]}")
+                except (OSError, UnicodeDecodeError, TypeError) as e:
+                    logging.error("Failed to analyze %s: %s", futures[future], e)
+                    errors.append(str(e))
+                
+                # Update progress
+                completed_files += 1
+                if progress_callback:
+                    progress_callback(completed_files, file_count)
 
     return results, errors
 

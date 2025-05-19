@@ -7,9 +7,42 @@ to be used both as a standalone script and as an importable module.
 """
 # pylint: disable=line-too-long
 import os
+import sys
 import argparse
+import time
+import logging
 from code_analysis.config import settings
 from code_analysis.core import analyze_files, create_analysis_summary
+from code_analysis.utils.streaming import estimate_repository_size
+from code_analysis.utils.logging_utils import get_logger, get_cli_logger
+
+logger = get_logger(__name__)
+cli_logger = get_cli_logger()
+
+try:
+    from tqdm import tqdm
+    HAS_TQDM = True
+except ImportError:
+    HAS_TQDM = False
+
+def format_progress_bar(current, total, bar_length=50):
+    """
+    Format a simple ASCII progress bar.
+    Used when tqdm is not available.
+    """
+    percent = float(current) * 100 / total
+    arrow = '-' * int(percent / 100 * bar_length - 1) + '>'
+    spaces = ' ' * (bar_length - len(arrow))
+    return f"[{arrow}{spaces}] {percent:.1f}% ({current}/{total})"
+
+def progress_callback(progress_bar, current, total):
+    """Progress callback that updates the progress bar."""
+    if HAS_TQDM:
+        progress_bar.update(1)
+    else:
+        # Simple progress output for terminals without tqdm
+        sys.stdout.write('\r' + format_progress_bar(current, total))
+        sys.stdout.flush()
 
 def main():
     """
@@ -18,17 +51,69 @@ def main():
     parser = argparse.ArgumentParser(description="Mercator Code Analysis Toolkit")
     parser.add_argument("--language", type=str, default=None, help="Only analyze files of this language (e.g. csharp, python)")
     parser.add_argument("--output-format", type=str, default="json", help="Output format: json (default)")
+    parser.add_argument("--chunk-size", type=int, default=100, help="Number of files to process in each chunk")
+    parser.add_argument("--no-progress", action="store_true", help="Disable progress bar")
+    parser.add_argument("--log-file", type=str, help="Path to log file for detailed logging")
+    parser.add_argument("-v", "--verbose", action="count", default=0, 
+                      help="Increase verbosity (can be used multiple times: -v, -vv, -vvv)")
     parser.add_argument("directory", type=str, nargs="?", default=".", help="Directory to analyze (default: current directory)")
     args = parser.parse_args()
+    
+    # Set verbosity level based on -v flag
+    if args.verbose > 0:
+        # Map verbosity levels: -v → INFO, -vv → DEBUG, -vvv → NOTSET (all messages)
+        verbosity_levels = [logging.INFO, logging.DEBUG, 0]  # 0 is NOTSET (all messages)
+        # Use min to ensure we don't go out of bounds if user specifies -vvvv...
+        verbosity_level = verbosity_levels[min(args.verbose - 1, len(verbosity_levels) - 1)]
+        # Override the root logger level
+        logging.getLogger().setLevel(verbosity_level)
+        logger.info("Verbosity level set to %s", logging.getLevelName(verbosity_level))
+    
+    # Set up file logging if requested
+    if args.log_file:
+        from code_analysis.utils.logging_utils import configure_file_logger
+        configure_file_logger("code_analysis", args.log_file, level="DEBUG")
+        logger.info("Detailed logging enabled to %s", args.log_file)
 
-    # Run analysis (tqdm will be used in a future enhancement)
+    # Estimate repository size
+    logger.info("Scanning repository...")
+    file_count, total_size = estimate_repository_size(args.directory)
+    logger.info("Found %d files to analyze (%.1f MB)", file_count, total_size / (1024*1024))
+    
+    # Setup progress tracking
+    progress_bar = None
+    if HAS_TQDM and not args.no_progress:
+        from tqdm import tqdm
+        progress_bar = tqdm(total=file_count, desc="Analyzing files", unit="file")
+        callback = lambda current, total: progress_callback(progress_bar, current, total)
+    elif not args.no_progress:
+        logger.info("Analysis progress:")
+        callback = lambda current, total: progress_callback(None, current, total) 
+    else:
+        callback = None
+    
+    # Start timer
+    start_time = time.time()
+    
+    # Run analysis
     results, errors = analyze_files(
         directory=args.directory,
         language=args.language,
         output_dir=settings.ANALYSIS_OUTPUT_DIR,
-        max_workers=settings.MAX_WORKERS
+        max_workers=settings.MAX_WORKERS,
+        chunk_size=args.chunk_size,
+        progress_callback=callback
     )
-
+    
+    # Calculate elapsed time
+    elapsed = time.time() - start_time
+    
+    # Close progress bar if using tqdm
+    if progress_bar:
+        progress_bar.close()
+    elif not args.no_progress:
+        cli_logger.info("")  # New line after progress bar
+    
     # Create and save summary
     output_path = os.path.join(settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")
 
@@ -40,23 +125,30 @@ def main():
     )
 
     # Print summary to console
-    print("\n===== Analysis Summary =====")
-    print(f"Analyzed files: {summary.analyzed_files}")
-    print(f"Failed files: {summary.failed_files}")
+    cli_logger.info("\n===== Analysis Summary =====")
+    cli_logger.info("Analyzed files: %d", summary.analyzed_files)
+    cli_logger.info("Failed files: %d", summary.failed_files)
+    cli_logger.info("Total time: %.2f seconds (%.1f files/sec)", elapsed, summary.analyzed_files / elapsed)
+    
     if summary.errors:
-        print("Errors:")
-        for err in summary.errors:
-            print(f"  - {err}")
+        cli_logger.info("Errors:")
+        for err in summary.errors[:10]:  # Only show first 10 errors
+            cli_logger.info("  - %s", err)
+        if len(summary.errors) > 10:
+            cli_logger.info("  ... and %d more errors", len(summary.errors) - 10)
     else:
-        print("No errors.")
+        cli_logger.info("No errors.")
 
     # Print metrics summary
-    print("\n===== Metrics Summary =====")
+    cli_logger.info("\n===== Metrics Summary =====")
     if summary.metrics_summary["totals"]:
         for k in summary.metrics_summary["totals"]:
-            print(f"{k}: total={summary.metrics_summary['totals'][k]}, avg={summary.metrics_summary['averages'][k]:.2f}")
+            cli_logger.info("%s: total=%s, avg=%.2f", 
+                         k, 
+                         summary.metrics_summary['totals'][k], 
+                         summary.metrics_summary['averages'][k])
     else:
-        print("No metrics found.")
+        cli_logger.info("No metrics found.")
 
 if __name__ == "__main__":
     main()

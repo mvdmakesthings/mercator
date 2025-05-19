@@ -3,8 +3,12 @@ Dependency extractor for C# using Tree-sitter AST.
 Extracts using directives, base classes/interfaces, and fully qualified type references.
 """
 # pylint: disable=line-too-long
+import logging
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.models import Dependency
+from code_analysis.utils.logging_utils import get_logger
+
+logger = get_logger(__name__)
 
 class CSharpDependencyExtractor:
     """Extracts dependencies from C# source code using Tree-Sitter ASTs."""
@@ -30,18 +34,18 @@ class CSharpDependencyExtractor:
                 return get_text(node)
             return None
         def walk(node):
-            # Debug: print node type and text
-            print(f"NODE: {node.type} TEXT: {get_text(node)}")
+            # Debug: log node type and text
+            logger.debug("NODE: %s TEXT: %s", node.type, get_text(node))
             # Using directives
             if node.type == "using_directive":
-                print(f"USING_DIRECTIVE: {get_text(node)}")
+                logger.debug("USING_DIRECTIVE: %s", get_text(node))
                 for child in node.children:
-                    print(f"  CHILD: {child.type} TEXT: {get_text(child)}")
+                    logger.debug("  CHILD: %s TEXT: %s", child.type, get_text(child))
                     if child.type == "identifier":
                         self.dependencies.add((get_text(child), "using"))
                     elif child.type == "qualified_name":
                         name = get_qualified_name(child)
-                        print(f"    QUALIFIED_NAME: {name}")
+                        logger.debug("    QUALIFIED_NAME: %s", name)
                         if name:
                             self.dependencies.add((name, "using"))
             # Base classes/interfaces

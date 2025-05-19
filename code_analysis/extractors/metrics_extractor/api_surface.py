@@ -10,6 +10,9 @@ intentional is a key principle of good software design.
 """
 
 import re
+import logging
+
+logger = logging.getLogger(__name__)
 
 def calculate_api_surface_area_metrics(code: str, class_names):
     """
@@ -47,11 +50,11 @@ def calculate_api_surface_area_metrics(code: str, class_names):
         public_properties = set(property_pattern.findall(body))
         # Union all public API members (avoid double-counting)
         api_members = public_methods | public_fields | public_properties
-        # Debug: print what is being counted
-        print(f"[DEBUG] {cls} public_methods: {public_methods}")
-        print(f"[DEBUG] {cls} public_fields: {public_fields}")
-        print(f"[DEBUG] {cls} public_properties: {public_properties}")
-        print(f"[DEBUG] {cls} api_members: {api_members}")
+        # Debug: log what is being counted
+        logger.debug("%s public_methods: %s", cls, public_methods)
+        logger.debug("%s public_fields: %s", cls, public_fields)
+        logger.debug("%s public_properties: %s", cls, public_properties)
+        logger.debug("%s api_members: %s", cls, api_members)
         api_count = len(api_members)
         api_surface[cls] = api_count
         total_api += api_count
