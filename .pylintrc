@@ -1,0 +1,6 @@
+[MASTER]
+# ...existing code...
+
+# Ignore code_samples directory
+ignore=code_samples
+# ...existing code...
