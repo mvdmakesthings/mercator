@@ -2,11 +2,43 @@
 Test for AnalyzerRegistry registration and retrieval.
 """
 
+import pytest
 from code_analysis.registry import AnalyzerRegistry
+from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.analyzers.csharp import CSharpAnalyzer
+from code_analysis.models import FileAnalysisResult
 
 def test_registry_returns_correct_analyzer():
     """
     Ensure the registry returns the correct analyzer for each language.
     """
     assert AnalyzerRegistry.get_analyzer("csharp") is CSharpAnalyzer
+
+def test_registry_returns_none_for_unknown_language():
+    """
+    Ensure the registry returns None for unknown languages.
+    """
+    assert AnalyzerRegistry.get_analyzer("unknown_language") is None
+
+def test_analyzer_registration():
+    """
+    Test that a new analyzer can be registered correctly.
+    """
+    # Create a test analyzer class
+    class TestAnalyzer(BaseAnalyzer):
+        def analyze(self) -> FileAnalysisResult:
+            return FileAnalysisResult(
+                filepath="test_file.ext",
+                language="test_language",
+                metrics={},
+                issues=[]
+            )
+
+    # Register the test analyzer
+    AnalyzerRegistry.register("test_language", TestAnalyzer)
+    
+    # Verify it was registered correctly
+    assert AnalyzerRegistry.get_analyzer("test_language") is TestAnalyzer
+    
+    # Clean up after test
+    del AnalyzerRegistry.analyzers["test_language"]

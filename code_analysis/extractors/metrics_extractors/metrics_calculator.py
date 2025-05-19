@@ -19,7 +19,6 @@ from code_analysis.extractors.metrics_extractors.halstead import calculate_halst
 from code_analysis.extractors.metrics_extractors.inheritance import calculate_inheritance_metrics
 from code_analysis.extractors.metrics_extractors.cbo import calculate_cbo_metrics
 from code_analysis.extractors.metrics_extractors.lcom import calculate_lcom_metrics
-from code_analysis.extractors.metrics_extractors.churn import calculate_code_churn_metrics
 from code_analysis.extractors.metrics_extractors.maintainability_index import calculate_maintainability_index
 
 def _get_class_names(code: str):

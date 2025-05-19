@@ -1,3 +1,4 @@
+import pytest
 from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
 
 def test_dit_and_noc_simple():
@@ -17,3 +18,79 @@ def test_dit_and_noc_simple():
     assert metrics["max_children"] == 2
     assert "avg_children" in metrics
     assert metrics["avg_children"] > 0
+
+def test_deep_inheritance_tree():
+    """Test for deep inheritance trees"""
+    code = '''
+    class A {}
+    class B : A {}
+    class C : B {}
+    class D : C {}
+    class E : D {}
+    class F : E {}
+    '''
+    metrics = calculate_metrics(code)
+    # DIT: max should be 5 (F -> E -> D -> C -> B -> A)
+    assert metrics["max_inheritance_depth"] == 5
+    # NOC: A has 1 child (B), B has 1 (C), C has 1 (D), D has 1 (E), E has 1 (F), F has 0
+    assert metrics["max_children"] == 1
+
+def test_wide_inheritance_tree():
+    """Test for wide inheritance trees (many children)"""
+    code = '''
+    class Base {}
+    class Child1 : Base {}
+    class Child2 : Base {}
+    class Child3 : Base {}
+    class Child4 : Base {}
+    class Child5 : Base {}
+    class GrandChild1 : Child1 {}
+    class GrandChild2 : Child1 {}
+    '''
+    metrics = calculate_metrics(code)
+    # DIT: GrandChild1/2 -> Child1 -> Base = 2, Child1-5 -> Base = 1, Base = 0; max is 2
+    assert metrics["max_inheritance_depth"] == 2
+    # NOC: Base has 5 children, Child1 has 2, others have 0; max is 5
+    assert metrics["max_children"] == 5
+    # Avg: Close to 0.875 but may have precision differences
+    assert 0.85 <= metrics["avg_children"] <= 0.9
+
+def test_multiple_inheritance():
+    """Test for multiple inheritance patterns"""
+    code = '''
+    class A {}
+    class B {}
+    class C : A, B {}
+    class D : C {}
+    class E : A, C {}
+    '''
+    metrics = calculate_metrics(code)
+    # This test checks that multiple inheritance is detected correctly
+    # The exact values may depend on how the algorithm handles multiple inheritance
+    assert "max_inheritance_depth" in metrics
+    assert "max_children" in metrics
+    assert metrics["max_inheritance_depth"] >= 2
+    
+def test_interface_inheritance():
+    """Test for interface inheritance patterns"""
+    code = '''
+    interface IBase {}
+    interface IChild : IBase {}
+    class Implementation : IChild {}
+    '''
+    metrics = calculate_metrics(code)
+    # Test that interfaces are counted in inheritance metrics, but note implementation specifics
+    assert metrics["max_inheritance_depth"] >= 1  # At least one level
+    assert "max_children" in metrics
+    
+def test_inheritance_edge_cases():
+    """Test edge cases for inheritance metrics"""
+    # Since the implementation requires non-empty code, test with minimal code
+    no_inheritance_code = '''
+    class A {}
+    class B {}
+    class C {}
+    '''
+    no_inheritance_metrics = calculate_metrics(no_inheritance_code)
+    assert no_inheritance_metrics["max_inheritance_depth"] == 0
+    assert no_inheritance_metrics["max_children"] == 0

@@ -23,6 +23,26 @@ def test_detect_code_smells_runs(language):
     smells = detect_code_smells(code, language)
     assert isinstance(smells, list)
 
+def test_detect_code_smells_no_language():
+    """Test that detect_code_smells raises ValueError when no language is provided"""
+    with pytest.raises(ValueError):
+        detect_code_smells("some code", "")
+
+def test_detect_code_smells_empty_code():
+    """Test that detect_code_smells handles empty code"""
+    smells = detect_code_smells("", "python")
+    assert isinstance(smells, list)
+    # The implementation detects "No script entry point found" for empty code
+    assert len(smells) == 1
+    assert "No script entry point found" in smells[0]
+
+def test_detect_code_smells_invalid_language():
+    """Test that detect_code_smells handles unsupported languages gracefully"""
+    # Implementation accepts unknown languages but returns empty list
+    smells = detect_code_smells("some code", "unsupported_language")
+    assert isinstance(smells, list)
+    assert "unknown language" in str(smells).lower() or len(smells) == 0
+
 # --- C# ---
 def test_csharp_smells():
     code = load_sample("csharp")
@@ -114,3 +134,23 @@ def test_ruby_smells():
     code_with_todo = code + "\n# TODO: refactor"
     smells3 = detect_code_smells(code_with_todo, "ruby")
     assert any("TODO" in s for s in smells3)
+
+def test_combined_smells():
+    """Test that detect_code_smells identifies multiple smells in the same code"""
+    code = '''
+    public class BadCode {
+        void Method() {
+            // TODO: Fix this
+            goto label;
+            #region Bad Practice
+            var x = 5;
+            #endregion
+            label:;
+        }
+    }
+    '''
+    smells = detect_code_smells(code, "csharp")
+    assert len(smells) >= 3  # Should detect TODO, goto, and #region
+    assert any("TODO" in s for s in smells)
+    assert any("goto" in s for s in smells)
+    assert any("#region" in s for s in smells)

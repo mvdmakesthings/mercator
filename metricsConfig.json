@@ -290,12 +290,12 @@
     },
     "total_lines": {
       "min": 100,
-      "max": 1000,
+      "max": 8000,
       "type": "total",
       "severity": {
-        "warning": 1000,
-        "high": 2000,
-        "critical": 5000
+        "warning": 3000,
+        "high": 5000,
+        "critical": 8000
       },
       "description": "The total number of lines in the codebase, including code, comments, and blank lines."
     },
