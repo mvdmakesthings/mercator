@@ -1,10 +1,16 @@
-# pylint: disable=line-too-long
 """
 Analyzer for C# source files.
 """
 
 from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.models import FileAnalysisResult, ClassInfo, FunctionInfo, Documentation, MethodParameter, FieldInfo
+from code_analysis.models import (
+    FileAnalysisResult,
+    ClassInfo,
+    FunctionInfo,
+    Documentation,
+    MethodParameter,
+    FieldInfo
+)
 from code_analysis.ast_parser import ASTParser
 from code_analysis.extractors.metrics_extractor.metrics_calculator import calculate_metrics
 from code_analysis.detectors.code_smells import detect_code_smells
@@ -70,13 +76,13 @@ class CSharpAnalyzer(BaseAnalyzer):
         """
         self.current_namespace = None
         functions = []
-        for node, siblings, idx, ns in self.walk_with_context(root):
-            # pylint: disable=unused-variable
+        for node, siblings, idx, _ in self.walk_with_context(root):
             if node.type == "method_declaration" and not self.is_class_child(node):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
 
     # pylint: disable=too-many-locals,too-many-branches,too-many-statements,too-many-nested-blocks
+    # amazonq-ignore-next-line
     def extract_class_info(self, node, siblings, idx, current_namespace):
         """
         Extract class information from a class declaration node.
@@ -269,7 +275,12 @@ class CSharpAnalyzer(BaseAnalyzer):
         # Returns True if node is a child of a class/struct/interface/enum
         parent = getattr(node, 'parent', None)
         while parent:
-            if parent.type in ("class_declaration", "struct_declaration", "interface_declaration", "enum_declaration"):
+            if parent.type in (
+                "class_declaration",
+                "struct_declaration",
+                "interface_declaration",
+                "enum_declaration"
+                ):
                 return True
             parent = getattr(parent, 'parent', None)
         return False

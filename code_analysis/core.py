@@ -40,7 +40,6 @@ def analyze_files(
             os.makedirs(output_dir, exist_ok=True)
             output_file = os.path.join(output_dir, os.path.basename(filepath) + ".json")
             with open(output_file, "w", encoding="utf-8") as out_f:
-                import json
                 out_f.write(result.model_dump_json(indent=2))
         return result
     with ThreadPoolExecutor(max_workers=max_workers) as executor:

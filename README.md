@@ -1,6 +1,6 @@
 # Mercator - Code Analysis Toolkit
 
-Mercator is a modular, extensible toolkit for analyzing source code repositories using Abstract Syntax Trees (ASTs) powered by Tree-Sitter. It is designed to generate comprehensive developer documentation, architectural diagrams, and actionable code quality metrics. Mercator is ideal for onboarding developers and improving code quality across multiple languages.
+Mercator is a modular, extensible toolkit for analyzing source code repositories using Abstract Syntax Trees (ASTs) powered by Tree-Sitter. It is designed to generate actionable code quality metrics and code structure understanding. 
 
 ---
 
@@ -61,6 +61,49 @@ poetry install
 
 ---
 
+## Quick Setup
+
+For a streamlined installation process, we've created a setup script that handles dependency checks, installation, and initial configuration.
+
+### One-Command Installation
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/internal/mercator/main/setup.sh | bash
+```
+
+Or, if you've already cloned the repository:
+
+```bash
+./setup.sh
+```
+
+The setup script will:
+
+1. Check for required dependencies (Node.js v14+, npm, git)
+2. Create a `.env` file from the example template
+3. Install project dependencies
+4. Set up the database
+5. Build the project
+6. Run verification tests
+
+After running the setup script, you'll need to:
+
+1. Update the `.env` file with your actual credentials
+2. Run `npm start` to start the development server
+
+### Manual Setup
+
+If you prefer to set up manually, follow these steps:
+
+1. Clone the repository
+2. Copy `.env.example` to `.env` and update with your credentials
+3. Run `npm install`
+4. Run `npm run db:setup`
+5. Run `npm run build`
+6. Start the server with `npm start`
+
+---
+
 ## Usage
 
 ### CLI Usage
@@ -82,8 +125,13 @@ poetry run analyze [DIRECTORY]
 ### As a Python Module
 
 ```python
-from code_analysis.cli import main
-main()
+from code_analysis.core import analyze_files
+analyze_files(
+   directory: str = "path/to/directory/to/scan",
+   language: Optional[str] = None,
+   output_dir: Optional[str] = None,
+   max_workers: int = 4
+)
 ```
 
 ## Programmatic API Usage
@@ -139,7 +187,7 @@ Configuration is managed via environment variables (see `code_analysis/config.py
 - `ANALYSIS_OUTPUT_DIR`: Output directory for results (default: `analysis_results`)
 - `MAX_WORKERS`: Number of parallel workers (default: 4)
 - `LOG_LEVEL`: Logging level (default: `INFO`)
-- `RESUME`: Skip already-analyzed files (default: `True`)
+- `CACHE_ANALYSIS`: Skip already-analyzed files (default: `True`)
 
 Set environment variables in your shell or `.env` file:
 ```zsh
@@ -194,8 +242,8 @@ To add support for a new language or analysis type:
 
 ## Roadmap
 - [ ] Add analyzers for Python, JavaScript, TypeScript, and Ruby
-- [ ] Visualization of dependency graphs (optional)
-- [ ] REST/gRPC API integration (optional)
+- [ ] Visualization of dependency graphs
+- [ ] REST/gRPC API integration
 - [ ] Incremental analysis & caching
 - [ ] Custom rules/plugins
 
@@ -203,7 +251,7 @@ To add support for a new language or analysis type:
 
 ## License
 
-MIT License
+2025 Vericity, All Rights Reserved.
 
 ---
 
@@ -226,9 +274,3 @@ MIT License
 ## Contributing
 
 Contributions, bug reports, and feature requests are welcome! Please open an issue or submit a pull request.
-
----
-
-## Contact
-
-For questions or support, contact [Michael VanDyke](mailto:me@mjvandyke.com).

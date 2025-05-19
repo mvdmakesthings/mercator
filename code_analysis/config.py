@@ -19,7 +19,7 @@ class Settings:
     ANALYSIS_OUTPUT_DIR = get_env("ANALYSIS_OUTPUT_DIR", "analysis_results")
     MAX_WORKERS = get_env("MAX_WORKERS", 4, int)
     LOG_LEVEL = get_env("LOG_LEVEL", "INFO")
-    RESUME = get_env("RESUME", "True").lower() in ("true", "1", "yes")
+    CACHE_ANALYSIS = get_env("CACHE_ANALYSIS", "True").lower() in ("true", "1", "yes")
 
     def as_dict(self):
         """Return settings as a dictionary."""
@@ -27,7 +27,7 @@ class Settings:
             "ANALYSIS_OUTPUT_DIR": self.ANALYSIS_OUTPUT_DIR,
             "MAX_WORKERS": self.MAX_WORKERS,
             "LOG_LEVEL": self.LOG_LEVEL,
-            "RESUME": self.RESUME,
+            "CACHE_ANALYSIS": self.CACHE_ANALYSIS,
         }
 
 settings = Settings()

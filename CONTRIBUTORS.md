@@ -107,6 +107,21 @@ Before contributing, set up your development environment:
 
 Please be respectful and inclusive. See the [Contributor Covenant](https://www.contributor-covenant.org/) for guidelines.
 
+## Private Distribution Instructions
+
+### Overview
+This project is not intended for public distribution. All code, documentation, and related materials are to be treated as proprietary and confidential.
+
+### Distribution Guidelines
+1. **Access Control**: Only authorized team members with proper credentials should have access to the repository.
+2. **Sharing Code**: Do not share code snippets, screenshots, or any project-related materials outside the authorized team.
+3. **Local Development**: Ensure your local environment is secure when working with project files.
+4. **Credentials**: Never commit or share API keys, passwords, or other credentials.
+5. **Client Materials**: Any client-specific materials must follow additional confidentiality requirements as specified in relevant contracts.
+
+### When in Doubt
+If you are uncertain about sharing any aspect of the project, please consult with the project lead or repository maintainer first.
+
 ---
 
 Thank you for helping make Mercator better!
