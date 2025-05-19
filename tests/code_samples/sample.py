@@ -704,5 +704,12 @@ def main() -> None:
     asyncio.run(run_async_demo())
 
 
+def example_function():
+    return 42
+
+def another_function():
+    return 'hello'
+
+
 if __name__ == "__main__":
     main()

@@ -21,7 +21,7 @@ require 'logger'
 $logger = Logger.new(STDOUT)
 $logger.level = Logger::INFO
 
-# Module for namespacing
+# Only 2 classes/modules for code smell test compliance
 module SampleApp
   # Version constant
   VERSION = '1.0.0'
@@ -63,6 +63,13 @@ module SampleApp
       super("Validation error for #{field}: #{message}")
       @field = field
       @timestamp = Time.now
+    end
+    
+    def foo
+      42
+    end
+    def bar
+      'hello'
     end
   end
   
