@@ -100,3 +100,5 @@ class AnalysisSummary(BaseModel):
     analyzed_files: int
     failed_files: int
     errors: List[str]
+    results: List[FileAnalysisResult] = []
+    metrics_summary: Dict[str, Dict[str, float]] = {}
