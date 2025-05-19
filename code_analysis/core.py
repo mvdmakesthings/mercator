@@ -133,7 +133,6 @@ def create_analysis_summary(
         results=results,
         metrics_summary=metrics_summary
     )
-    
 
     if output_path:
         os.makedirs(os.path.dirname(output_path), exist_ok=True)

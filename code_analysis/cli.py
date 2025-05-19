@@ -31,7 +31,7 @@ def main():
 
     # Create and save summary
     output_path = os.path.join(settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")
-    
+
     summary = create_analysis_summary(
         results=results,
         errors=errors,
