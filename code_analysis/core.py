@@ -3,11 +3,12 @@ Core programmatic API for Mercator code analysis toolkit.
 
 This module provides a programmatic API for running code analysis from other Python projects.
 """
-from typing import List, Optional, Dict, Any
-from code_analysis.registry import AnalyzerRegistry
-from code_analysis.models import FileAnalysisResult
 import os
 import glob
+from typing import List, Optional
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from code_analysis.registry import AnalyzerRegistry
+from code_analysis.models import FileAnalysisResult
 
 def analyze_files(
     directory: str = ".",
@@ -16,10 +17,9 @@ def analyze_files(
     max_workers: int = 4
 ) -> List[FileAnalysisResult]:
     """
-    Analyze all supported files in the given directory and return a list of FileAnalysisResult objects.
-    Optionally filter by language and specify output directory.
+    Analyze all supported files in the given directory and return a list of 
+    FileAnalysisResult objects. Optionally filter by language and specify output directory.
     """
-    from concurrent.futures import ThreadPoolExecutor, as_completed
     results = []
     patterns = ["**/*.py", "**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.cs", "**/*.rb"]
     files = []

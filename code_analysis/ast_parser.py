@@ -8,7 +8,6 @@ import tree_sitter_javascript as tsjavascript
 import tree_sitter_c_sharp as tscsharp
 import tree_sitter_ruby as tsruby
 
-LIB_PATH = 'build/my-languages.so'
 LANGUAGE_OBJECTS = {
     "python": Language(tspython.language()),
     "javascript": Language(tsjavascript.language()),

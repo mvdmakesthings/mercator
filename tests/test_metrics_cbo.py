@@ -1,4 +1,4 @@
-from code_analysis.metrics_extractor.metrics_calculator import calculate_metrics
+from code_analysis.extractors.metrics_extractor.metrics_calculator import calculate_metrics
 
 def test_coupling_between_objects():
     code = '''

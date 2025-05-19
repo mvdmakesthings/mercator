@@ -1,5 +1,5 @@
 import pytest
-from code_analysis.metrics_extractor.nesting_depth import calculate_nesting_depth
+from code_analysis.extractors.metrics_extractor.nesting_depth import calculate_nesting_depth
 
 def test_nesting_depth_simple():
     code = '''

@@ -1,4 +1,4 @@
-from code_analysis.metrics_extractor.dead_code import calculate_dead_code_metrics
+from code_analysis.extractors.metrics_extractor.dead_code import calculate_dead_code_metrics
 
 def test_dead_code_detects_unused():
     code = '''
