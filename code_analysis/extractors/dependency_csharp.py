@@ -3,7 +3,6 @@ Dependency extractor for C# using Tree-sitter AST.
 Extracts using directives, base classes/interfaces, and fully qualified type references.
 """
 # pylint: disable=line-too-long
-import logging
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.models import Dependency
 from code_analysis.utils.logging_utils import get_logger

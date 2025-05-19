@@ -22,28 +22,28 @@ class RegexProfiler:
     Profile and optimize regex operations.
     Tracks execution time and provides insights on slow regex patterns.
     """
-    
+
     def __init__(self):
         self.profiling_data = {}
         self.enabled = False
-    
+
     def enable(self):
         """Enable profiling."""
         self.enabled = True
-    
+
     def disable(self):
         """Disable profiling."""
         self.enabled = False
-    
+
     def profile_regex(self, pattern: str, text: str, operation: str = "findall"):
         """
         Profile a regex operation and record its execution time.
-        
+
         Args:
             pattern: The regex pattern
             text: The text to search
             operation: The regex operation (findall, search, match, etc.)
-        
+
         Returns:
             The result of the regex operation and the time taken
         """
@@ -59,13 +59,13 @@ class RegexProfiler:
                 return re.split(pattern, text)
             else:
                 raise ValueError(f"Unsupported regex operation: {operation}")
-        
+
         # Compile the pattern for better performance
         compiled_pattern = re.compile(pattern)
-        
+
         # Profile the operation
         start_time = time.time()
-        
+
         if operation == "findall":
             result = compiled_pattern.findall(text)
         elif operation == "search":
@@ -76,10 +76,10 @@ class RegexProfiler:
             result = compiled_pattern.split(text)
         else:
             raise ValueError(f"Unsupported regex operation: {operation}")
-        
+
         end_time = time.time()
         execution_time = end_time - start_time
-        
+
         # Record profiling data
         pattern_key = f"{pattern}:{operation}"
         if pattern_key not in self.profiling_data:
@@ -93,7 +93,7 @@ class RegexProfiler:
                 "min_time": float('inf'),
                 "text_lengths": []
             }
-        
+
         data = self.profiling_data[pattern_key]
         data["calls"] += 1
         data["total_time"] += execution_time
@@ -101,31 +101,31 @@ class RegexProfiler:
         data["max_time"] = max(data["max_time"], execution_time)
         data["min_time"] = min(data["min_time"], execution_time)
         data["text_lengths"].append(len(text))
-        
+
         return result
-    
+
     def get_profiling_report(self) -> List[Dict[str, Any]]:
         """
         Get a report of profiled regex operations.
-        
+
         Returns:
             List of dictionaries with profiling data, sorted by total execution time
         """
         report = list(self.profiling_data.values())
         report.sort(key=lambda x: x["total_time"], reverse=True)
         return report
-    
+
     def print_report(self):
         """Print profiling report to the console."""
         report = self.get_profiling_report()
-        
+
         if not report:
             logger.info("No regex operations profiled.")
             return
-        
+
         logger.info("===== Regex Profiling Report =====")
         logger.info("Total patterns profiled: %d", len(report))
-        
+
         for i, data in enumerate(report[:10]):  # Show top 10 slowest patterns
             logger.info("%d. Pattern: %s", i+1, data['pattern'])
             logger.info("   Operation: %s", data['operation'])
@@ -136,42 +136,42 @@ class RegexProfiler:
             avg_text_length = sum(data['text_lengths']) / len(data['text_lengths'])
             logger.info("   Avg text length: %.1f chars", avg_text_length)
             logger.info("")
-    
+
     def reset(self):
         """Reset profiling data."""
         self.profiling_data = {}
-    
+
     def get_optimized_pattern(self, pattern: str) -> str:
         """
         Try to optimize a regex pattern.
-        
+
         Args:
             pattern: The regex pattern to optimize
-            
+
         Returns:
             An optimized version of the pattern if possible, otherwise the original
         """
         # Check for common inefficient patterns
         optimized = pattern
-        
+
         # 1. Replace unnecessary wildcards
         if '.*.*' in optimized:
             optimized = optimized.replace('.*.*', '.*')
-        
+
         # 2. Use non-capturing groups where appropriate
         if '(' in optimized and not all('?:' in group for group in re.findall(r'\([^?]', optimized)):
             # Replace capturing groups with non-capturing groups if they're not used for extraction
             optimized = re.sub(r'\((?!\?:)', '(?:', optimized)
-        
+
         # 3. Optimize character classes
         if '\\w\\w\\w' in optimized:
             optimized = optimized.replace('\\w\\w\\w', '\\w{3}')
-        
+
         # 4. Use possessive quantifiers for better performance
         # Note: This is only beneficial in certain cases and may change behavior
         # if '.*' in optimized and not '.*+' in optimized:
         #     optimized = optimized.replace('.*', '.*+')
-        
+
         return optimized
 
 # Global profiler instance
@@ -180,10 +180,10 @@ profiler = RegexProfiler()
 def profile_function(func):
     """
     Decorator to profile a function using cProfile.
-    
+
     Args:
         func: The function to profile
-        
+
     Returns:
         Wrapped function with profiling
     """
@@ -193,15 +193,15 @@ def profile_function(func):
         pr.enable()
         result = func(*args, **kwargs)
         pr.disable()
-        
+
         s = io.StringIO()
         ps = pstats.Stats(pr, stream=s).sort_stats('cumulative')
         # Print stats to the string IO buffer
         ps.print_stats(20)  # Top 20 functions by cumulative time
-        
+
         logger.info("Profiling results for %s:", func.__name__)
         logger.info(s.getvalue())
-        
+
         return result
-    
+
     return wrapper

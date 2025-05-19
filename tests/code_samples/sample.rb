@@ -25,7 +25,7 @@ $logger.level = Logger::INFO
 module SampleApp
   # Version constant
   VERSION = '1.0.0'
-  
+
   # Configuration constants
   CONFIG = {
     api_url: 'https://api.example.com/v1',
@@ -33,29 +33,29 @@ module SampleApp
     timeout_sec: 5,
     cache_enabled: true
   }.freeze
-  
+
   # Enum-like module using symbols
   module Status
     PENDING = :pending
     PROCESSING = :processing
     COMPLETED = :completed
     FAILED = :failed
-    
+
     # Get all statuses
     def self.all
       [PENDING, PROCESSING, COMPLETED, FAILED]
     end
-    
+
     # Check if a status is valid
     def self.valid?(status)
       all.include?(status)
     end
   end
-  
+
   # Custom validation error class
   class ValidationError < StandardError
     attr_reader :field, :timestamp
-    
+
     # Create a new validation error
     # @param field [String] The field that failed validation
     # @param message [String] Error message
@@ -64,7 +64,7 @@ module SampleApp
       @field = field
       @timestamp = Time.now
     end
-    
+
     def foo
       42
     end
@@ -72,7 +72,7 @@ module SampleApp
       'hello'
     end
   end
-  
+
   # Module for utility functions
   module Utils
     # Validates an email address
@@ -82,21 +82,21 @@ module SampleApp
       email_regex = /\A[\w+\-.]+@[a-z\d\-]+(\.[a-z\d\-]+)*\.[a-z]+\z/i
       email.is_a?(String) && email_regex.match?(email)
     end
-    
+
     # Generate a random ID
     # @param length [Integer] Length of the ID
     # @return [String] Random ID
     def self.generate_id(length = 8)
       SecureRandom.alphanumeric(length)
     end
-    
+
     # Format a date
     # @param date [Date, Time] Date to format
     # @param format [Symbol] Format type: :iso, :short, :long
     # @return [String] Formatted date
     def self.format_date(date, format = :iso)
       raise ValidationError.new('date', 'Must be a Date or Time') unless date.is_a?(Date) || date.is_a?(Time)
-      
+
       case format
       when :iso
         date.is_a?(Time) ? date.iso8601 : date.iso8601
@@ -108,7 +108,7 @@ module SampleApp
         date.to_s
       end
     end
-    
+
     # Deep clone an object
     # @param obj [Object] Object to clone
     # @return [Object] Cloned object
@@ -129,11 +129,11 @@ module SampleApp
       end
     end
   end
-  
+
   # Address class - simple data structure
   class Address
     attr_accessor :street, :city, :state, :zip_code, :country, :is_primary
-    
+
     # Create a new address
     # @param street [String] Street address
     # @param city [String] City name
@@ -149,13 +149,13 @@ module SampleApp
       @country = country
       @is_primary = is_primary
     end
-    
+
     # Return a formatted address string
     # @return [String] Formatted address
     def formatted
       "#{@street}, #{@city}, #{@state} #{@zip_code}"
     end
-    
+
     # Convert to a hash for serialization
     # @return [Hash] Hash representation
     def to_h
@@ -168,7 +168,7 @@ module SampleApp
         is_primary: @is_primary
       }
     end
-    
+
     # Create from a hash
     # @param hash [Hash] Hash with address data
     # @return [Address] New address
@@ -182,7 +182,7 @@ module SampleApp
         is_primary: hash[:is_primary] || hash['is_primary'] || false
       )
     end
-    
+
     # Compare addresses for equality
     # @param other [Address] Other address
     # @return [Boolean] True if equal
@@ -194,7 +194,7 @@ module SampleApp
         @zip_code == other.zip_code
     end
   end
-  
+
   # Module for serialization behavior
   module Serializable
     # Convert to hash
@@ -202,13 +202,13 @@ module SampleApp
     def to_h
       raise NotImplementedError, 'Serializable objects must implement to_h'
     end
-    
+
     # Convert to JSON
     # @return [String] JSON string
     def to_json(options = nil)
       to_h.to_json(options)
     end
-    
+
     # Create from hash
     # @param hash [Hash] Hash with object data
     # @return [Object] New object
@@ -216,14 +216,14 @@ module SampleApp
       raise NotImplementedError, 'Serializable objects must implement self.from_h'
     end
   end
-  
+
   # Base class for people
   class Person
     include Serializable
-    
+
     attr_reader :created_at
     attr_accessor :first_name, :last_name, :addresses
-    
+
     # Create a new person
     # @param first_name [String] First name
     # @param last_name [String] Last name
@@ -232,7 +232,7 @@ module SampleApp
     # @param addresses [Array<Address>] List of addresses
     def initialize(first_name, last_name, age, email: nil, addresses: [])
       validate_constructor_args(first_name, last_name, age)
-      
+
       @first_name = first_name
       @last_name = last_name
       @age = age
@@ -240,78 +240,78 @@ module SampleApp
       @addresses = addresses
       @metadata = {}
       @created_at = Time.now
-      
+
       validate_email if @email
     end
-    
+
     # Age getter
     # @return [Integer] Age
     def age
       @age
     end
-    
+
     # Age setter with validation
     # @param value [Integer] New age
     def age=(value)
       if !value.is_a?(Integer) || value < 0 || value > 120
         raise ValidationError.new('age', 'Age must be an integer between 0 and 120')
       end
-      
+
       @age = value
     end
-    
+
     # Email getter
     # @return [String, nil] Email
     def email
       @email
     end
-    
+
     # Email setter with validation
     # @param value [String, nil] New email
     def email=(value)
       @email = value
       validate_email if @email
     end
-    
+
     # Get full name
     # @return [String] Full name
     def full_name
       "#{@first_name} #{@last_name}"
     end
-    
+
     # Get primary address
     # @return [Address, nil] Primary address or first address
     def primary_address
       primary = @addresses.find(&:is_primary)
       primary || @addresses.first
     end
-    
+
     # Add an address
     # @param address [Address] Address to add
     def add_address(address)
       raise ValidationError.new('address', 'Must be an Address') unless address.is_a?(Address)
-      
+
       if address.is_primary
         @addresses.each { |addr| addr.is_primary = false }
       end
-      
+
       @addresses << address
     end
-    
+
     # Get metadata value
     # @param key [String, Symbol] Metadata key
     # @return [Object, nil] Metadata value
     def get_metadata(key)
       @metadata[key.to_s]
     end
-    
+
     # Set metadata value
     # @param key [String, Symbol] Metadata key
     # @param value [Object] Metadata value
     def set_metadata(key, value)
       @metadata[key.to_s] = value
     end
-    
+
     # Convert to hash
     # @return [Hash] Hash representation
     def to_h
@@ -326,7 +326,7 @@ module SampleApp
         created_at: @created_at.iso8601
       }
     end
-    
+
     # Create from hash
     # @param hash [Hash] Hash with person data
     # @return [Person] New person
@@ -334,7 +334,7 @@ module SampleApp
       addresses = (hash[:addresses] || hash['addresses'] || []).map do |addr|
         Address.from_h(addr)
       end
-      
+
       person = new(
         hash[:first_name] || hash['first_name'],
         hash[:last_name] || hash['last_name'],
@@ -342,22 +342,22 @@ module SampleApp
         email: hash[:email] || hash['email'],
         addresses: addresses
       )
-      
+
       if hash[:metadata] || hash['metadata']
         metadata = hash[:metadata] || hash['metadata']
         metadata.each { |k, v| person.set_metadata(k, v) }
       end
-      
+
       if hash[:created_at] || hash['created_at']
         person.instance_variable_set(
           :@created_at,
           Time.parse(hash[:created_at] || hash['created_at'])
         )
       end
-      
+
       person
     end
-    
+
     # Compare for equality
     # @param other [Person] Other person
     # @return [Boolean] True if equal
@@ -368,15 +368,15 @@ module SampleApp
         @age == other.age &&
         @email == other.email
     end
-    
+
     # String representation
     # @return [String] String representation
     def to_s
       "Person(#{full_name}, #{@age})"
     end
-    
+
     private
-    
+
     # Validate constructor arguments
     # @param first_name [String] First name
     # @param last_name [String] Last name
@@ -385,16 +385,16 @@ module SampleApp
       if !first_name.is_a?(String) || first_name.strip.empty?
         raise ValidationError.new('first_name', 'First name is required')
       end
-      
+
       if !last_name.is_a?(String) || last_name.strip.empty?
         raise ValidationError.new('last_name', 'Last name is required')
       end
-      
+
       if !age.is_a?(Integer) || age < 0 || age > 120
         raise ValidationError.new('age', 'Age must be an integer between 0 and 120')
       end
     end
-    
+
     # Validate email
     def validate_email
       unless Utils.valid_email?(@email)
@@ -402,12 +402,12 @@ module SampleApp
       end
     end
   end
-  
+
   # Employee class extending Person
   class Employee < Person
     attr_reader :employee_id, :hire_date
     attr_accessor :department
-    
+
     # Create a new employee
     # @param first_name [String] First name
     # @param last_name [String] Last name
@@ -419,31 +419,31 @@ module SampleApp
     # @param addresses [Array<Address>] List of addresses
     def initialize(first_name, last_name, age, employee_id, department, salary, email: nil, addresses: [])
       super(first_name, last_name, age, email: email, addresses: addresses)
-      
+
       validate_employee_args(employee_id, department, salary)
-      
+
       @employee_id = employee_id
       @department = department
       @salary = salary
       @hire_date = Time.now
     end
-    
+
     # Salary getter
     # @return [Numeric] Salary
     def salary
       @salary
     end
-    
+
     # Salary setter with validation
     # @param value [Numeric] New salary
     def salary=(value)
       if !value.is_a?(Numeric) || value < 0
         raise ValidationError.new('salary', 'Salary must be a positive number')
       end
-      
+
       @salary = value
     end
-    
+
     # Give a raise
     # @param amount [Numeric] Amount to increase
     # @return [Numeric] New salary
@@ -451,16 +451,16 @@ module SampleApp
       if !amount.is_a?(Numeric) || amount < 0
         raise ValidationError.new('amount', 'Raise amount must be positive')
       end
-      
+
       @salary += amount
     end
-    
+
     # Calculate years of service
     # @return [Float] Years with the company
     def years_of_service
       (Time.now - @hire_date) / (60 * 60 * 24 * 365.25)
     end
-    
+
     # Calculate bonus (complex algorithm with high cyclomatic complexity)
     # @param performance_rating [Float] Rating from 1-5
     # @return [Numeric] Bonus amount
@@ -471,10 +471,10 @@ module SampleApp
          performance_rating > 5.0
         raise ValidationError.new('performance_rating', 'Rating must be between 1 and 5')
       end
-      
+
       # Complex logic with conditional branches (high cyclomatic complexity)
       bonus_percentage = 0.0
-      
+
       # Base on performance rating
       if performance_rating < 2.0
         # Poor performance, no bonus
@@ -492,9 +492,9 @@ module SampleApp
         # Exceptional performance
         bonus_percentage = 0.1
       end
-      
+
       # Additional factors
-      
+
       # Department-specific adjustments
       case @department
       when 'Sales'
@@ -504,7 +504,7 @@ module SampleApp
       when 'Executive'
         bonus_percentage += 0.05
       end
-      
+
       # Tenure adjustments
       years = years_of_service
       if years < 1.0
@@ -517,18 +517,18 @@ module SampleApp
         # Long-term loyalty bonus
         bonus_percentage += 0.04
       end
-      
+
       # Salary level adjustments (inversely proportional)
       if @salary > 150000
         bonus_percentage *= 0.85 # Reduced percentage for high earners
       elsif @salary < 50000
         bonus_percentage *= 1.1 # Increased percentage for lower earners
       end
-      
+
       # Calculate and return the final bonus amount
       (@salary * bonus_percentage).round
     end
-    
+
     # Convert to hash
     # @return [Hash] Hash representation
     def to_h
@@ -540,7 +540,7 @@ module SampleApp
         hire_date: @hire_date.iso8601
       )
     end
-    
+
     # Create from hash
     # @param hash [Hash] Hash with employee data
     # @return [Employee] New employee
@@ -548,7 +548,7 @@ module SampleApp
       addresses = (hash[:addresses] || hash['addresses'] || []).map do |addr|
         Address.from_h(addr)
       end
-      
+
       employee = new(
         hash[:first_name] || hash['first_name'],
         hash[:last_name] || hash['last_name'],
@@ -559,31 +559,31 @@ module SampleApp
         email: hash[:email] || hash['email'],
         addresses: addresses
       )
-      
+
       if hash[:metadata] || hash['metadata']
         metadata = hash[:metadata] || hash['metadata']
         metadata.each { |k, v| employee.set_metadata(k, v) }
       end
-      
+
       if hash[:created_at] || hash['created_at']
         employee.instance_variable_set(
           :@created_at,
           Time.parse(hash[:created_at] || hash['created_at'])
         )
       end
-      
+
       if hash[:hire_date] || hash['hire_date']
         employee.instance_variable_set(
           :@hire_date,
           Time.parse(hash[:hire_date] || hash['hire_date'])
         )
       end
-      
+
       employee
     end
-    
+
     private
-    
+
     # Validate employee constructor arguments
     # @param employee_id [String] Employee ID
     # @param department [String] Department
@@ -592,17 +592,17 @@ module SampleApp
       if !employee_id.is_a?(String) || employee_id.strip.empty?
         raise ValidationError.new('employee_id', 'Employee ID is required')
       end
-      
+
       if !department.is_a?(String) || department.strip.empty?
         raise ValidationError.new('department', 'Department is required')
       end
-      
+
       if !salary.is_a?(Numeric) || salary < 0
         raise ValidationError.new('salary', 'Salary must be a positive number')
       end
     end
   end
-  
+
   # Repository pattern for managing collections of people
   class PersonRepository
     # Create a new repository
@@ -610,58 +610,58 @@ module SampleApp
       @people = {}
       @listeners = []
     end
-    
+
     # Add a person
     # @param person [Person] Person to add
     # @return [String] Generated ID
     def add(person)
       raise ValidationError.new('person', 'Must be a Person') unless person.is_a?(Person)
-      
+
       id = Utils.generate_id
       @people[id] = person
-      
+
       notify_listeners(:add, id: id, person: person)
-      
+
       id
     end
-    
+
     # Get a person by ID
     # @param id [String] Person ID
     # @return [Person, nil] Person or nil if not found
     def get_by_id(id)
       @people[id]
     end
-    
+
     # Update a person
     # @param id [String] Person ID
     # @param person [Person] Updated person
     # @return [Boolean] True if updated successfully
     def update(id, person)
       raise ValidationError.new('person', 'Must be a Person') unless person.is_a?(Person)
-      
+
       return false unless @people.key?(id)
-      
+
       @people[id] = person
-      
+
       notify_listeners(:update, id: id, person: person)
-      
+
       true
     end
-    
+
     # Remove a person
     # @param id [String] Person ID
     # @return [Boolean] True if removed successfully
     def remove(id)
       person = @people[id]
       return false unless person
-      
+
       @people.delete(id)
-      
+
       notify_listeners(:remove, id: id, person: person)
-      
+
       true
     end
-    
+
     # Find people matching criteria
     # @yield [person] Block to filter people
     # @yieldparam person [Person] Person to check
@@ -673,7 +673,7 @@ module SampleApp
       end
       results
     end
-    
+
     # Find people by name
     # @param name [String] Name to search for
     # @return [Array<Hash>] Matching people with their IDs
@@ -683,7 +683,7 @@ module SampleApp
         person.full_name.downcase.include?(search_name)
       end
     end
-    
+
     # Find people within an age range
     # @param min_age [Integer] Minimum age
     # @param max_age [Integer] Maximum age
@@ -693,31 +693,31 @@ module SampleApp
         person.age >= min_age && person.age <= max_age
       end
     end
-    
+
     # Get all employees
     # @return [Array<Hash>] Employees with their IDs
     def all_employees
       find { |person| person.is_a?(Employee) }
     end
-    
+
     # Add a change listener
     # @param listener [Proc] Callback proc
     def add_change_listener(&listener)
       raise ValidationError.new('listener', 'Must provide a block') unless block_given?
       @listeners << listener
     end
-    
+
     # Remove a change listener
     # @param listener [Proc] Callback proc to remove
     # @return [Boolean] True if removed successfully
     def remove_change_listener(listener)
       idx = @listeners.index(listener)
       return false unless idx
-      
+
       @listeners.delete_at(idx)
       true
     end
-    
+
     # Get statistics
     # @return [Hash] Statistics about people
     def stats
@@ -740,20 +740,20 @@ module SampleApp
         oldest_age: 0,
         youngest_age: Float::INFINITY
       }
-      
+
       if @people.empty?
         stats[:youngest_age] = 0
         return stats
       end
-      
+
       total_age = 0
-      
+
       @people.each_value do |person|
         # Age statistics
         total_age += person.age
         stats[:oldest_age] = [stats[:oldest_age], person.age].max
         stats[:youngest_age] = [stats[:youngest_age], person.age].min
-        
+
         # Age demographic groups
         if person.age < 18
           stats[:demographics][:age_groups][:minor] += 1
@@ -766,25 +766,25 @@ module SampleApp
         else
           stats[:demographics][:age_groups][:senior] += 1
         end
-        
+
         # Employee statistics
         if person.is_a?(Employee)
           stats[:demographics][:employees][:count] += 1
-          
+
           # Count by department
           dept = person.department
           stats[:demographics][:employees][:by_department][dept] ||= 0
           stats[:demographics][:employees][:by_department][dept] += 1
         end
       end
-      
+
       stats[:average_age] = total_age.to_f / @people.size
-      
+
       stats
     end
-    
+
     private
-    
+
     # Notify listeners of changes
     # @param event_type [Symbol] Event type (:add, :update, :remove)
     # @param data [Hash] Event data
@@ -798,17 +798,17 @@ module SampleApp
       end
     end
   end
-  
+
   # Function to log method calls (higher-order function)
   # @param method_name [Symbol] Method name
   # @param level [Symbol] Log level (:info, :debug, etc.)
   # @return [Proc] Decorator proc
   def self.log_method(method_name, level = :info)
     original_method = instance_method(method_name)
-    
+
     define_method(method_name) do |*args, &block|
       $logger.send(level, "Calling #{method_name} with #{args.length} args")
-      
+
       begin
         result = original_method.bind(self).call(*args, &block)
         $logger.send(level, "#{method_name} completed successfully")
@@ -819,7 +819,7 @@ module SampleApp
       end
     end
   end
-  
+
   # Module for the observer pattern
   module Observable
     # Callbacks for observability
@@ -829,21 +829,21 @@ module SampleApp
         def initialize_observable
           @observers = []
         end
-        
+
         # Add an observer
         # @param observer [Object] Observer object
         def add_observer(observer)
           @observers ||= []
           @observers << observer
         end
-        
+
         # Remove an observer
         # @param observer [Object] Observer to remove
         def remove_observer(observer)
           @observers ||= []
           @observers.delete(observer)
         end
-        
+
         # Notify observers of an event
         # @param event [Symbol] Event name
         # @param data [Hash] Event data
@@ -856,13 +856,13 @@ module SampleApp
       end
     end
   end
-  
+
   # Processor for data operations
   class DataProcessor
     include Observable
-    
+
     attr_reader :name, :options
-    
+
     # Create a new processor
     # @param name [String] Processor name
     # @param options [Hash] Configuration options
@@ -872,21 +872,21 @@ module SampleApp
         max_retries: CONFIG[:max_retries],
         timeout_sec: CONFIG[:timeout_sec]
       }.merge(options)
-      
+
       @processed_items = 0
       @processing_times = []
-      
+
       initialize_observable
     end
-    
+
     # Get average processing time
     # @return [Float, nil] Average time or nil if no data
     def average_processing_time
       return nil if @processing_times.empty?
-      
+
       @processing_times.sum / @processing_times.size.to_f
     end
-    
+
     # Process a single item with retry logic
     # @param item [Object] Item to process
     # @param options [Hash] Processing options
@@ -894,35 +894,35 @@ module SampleApp
     def process_item(item, options = {})
       max_retries = options[:max_retries] || @options[:max_retries]
       last_error = nil
-      
+
       # Try processing with retries
       (1..max_retries).each do |attempt|
         $logger.info("Processing attempt #{attempt} for #{item}")
-        
+
         # Track processing time
         start_time = Time.now
-        
+
         begin
           # Apply timeout to the processing
           Timeout.timeout(@options[:timeout_sec]) do
             result = do_processing(item, options)
-            
+
             # Record processing time
             end_time = Time.now
             @processing_times << (end_time - start_time)
-            
+
             # Increment processed counter
             @processed_items += 1
-            
+
             # Notify observers
             notify_observers(:item_processed, { item: item, result: result })
-            
+
             return result
           end
         rescue => e
           $logger.warn("Attempt #{attempt} failed: #{e.message}")
           last_error = e
-          
+
           # Don't wait on the last attempt
           if attempt < max_retries
             # Exponential backoff
@@ -931,24 +931,24 @@ module SampleApp
           end
         end
       end
-      
+
       # If we get here, all retries failed
       notify_observers(:processing_failed, { item: item, error: last_error })
-      
+
       { success: false, error: last_error.message, timestamp: Time.now.iso8601 }
     end
-    
+
     # Process a batch of items
     # @param items [Array] Items to process
     # @param options [Hash] Processing options
     # @return [Array] Processing results
     def process_batch(items, options = {})
       raise ValidationError.new('items', 'Must be an array') unless items.is_a?(Array)
-      
+
       concurrency = options[:concurrency] || 1
       results = []
       errors = []
-      
+
       if concurrency <= 1
         # Sequential processing
         items.each_with_index do |item, index|
@@ -973,7 +973,7 @@ module SampleApp
           end
         end
       end
-      
+
       # Return the combined results
       { 
         success: errors.empty?,
@@ -982,9 +982,9 @@ module SampleApp
         timestamp: Time.now.iso8601
       }
     end
-    
+
     protected
-    
+
     # Internal processing method
     # @param item [Object] Item to process
     # @param options [Hash] Processing options
@@ -994,7 +994,7 @@ module SampleApp
       { success: true, data: item, timestamp: Time.now.iso8601 }
     end
   end
-  
+
   # Person processor specialization
   class PersonProcessor < DataProcessor
     # Create a new person processor
@@ -1002,19 +1002,19 @@ module SampleApp
     def initialize(options = {})
       super('PersonProcessor', options)
     end
-    
+
     protected
-    
+
     # Process a person
     # @param person [Person] Person to process
     # @param options [Hash] Processing options
     # @return [Hash] Processed data
     def do_processing(person, options)
       raise ValidationError.new('person', 'Must be a Person') unless person.is_a?(Person)
-      
+
       # Simulate processing delay
       sleep(0.05)
-      
+
       result = {
         success: true,
         data: {
@@ -1026,12 +1026,12 @@ module SampleApp
         },
         timestamp: Time.now.iso8601
       }
-      
+
       # Add address if available
       if person.primary_address
         result[:data][:address] = person.primary_address.formatted
       end
-      
+
       # Additional processing for employees
       if person.is_a?(Employee)
         result[:data][:employee_info] = {
@@ -1042,10 +1042,10 @@ module SampleApp
           projected_bonus: person.calculate_bonus
         }
       end
-      
+
       result
     end
-    
+
     # Assign employees to teams based on skills and capacity
     # @param employees [Array<Employee>] Employees to assign
     # @param teams [Array<Hash>] Teams with capacity and requirements
@@ -1053,18 +1053,18 @@ module SampleApp
     def assign_to_teams(employees, teams)
       raise ValidationError.new('employees', 'Must be an array') unless employees.is_a?(Array)
       raise ValidationError.new('teams', 'Must be an array') unless teams.is_a?(Array)
-      
+
       # Validate employees
       employees.each do |emp|
         unless emp.is_a?(Employee)
           raise ValidationError.new('employee', 'Must be an Employee')
         end
       end
-      
+
       # Complex algorithm with high cyclomatic complexity
       assignments = {}
       unassigned = []
-      
+
       # Initialize team assignments
       teams.each do |team|
         assignments[team[:id]] = {
@@ -1073,15 +1073,15 @@ module SampleApp
           remaining_capacity: team[:capacity] || 0
         }
       end
-      
+
       # First pass: assign employees with exact department match
       employees.each do |emp|
         assigned = false
-        
+
         teams.each do |team|
           # Skip teams at capacity
           next if assignments[team[:id]][:remaining_capacity] <= 0
-          
+
           # Exact department match is a priority
           if team[:department] == emp.department
             assignments[team[:id]][:members] << {
@@ -1093,23 +1093,23 @@ module SampleApp
             break
           end
         end
-        
+
         unassigned << emp unless assigned
       end
-      
+
       # Second pass: assign remaining employees based on other criteria
       still_unassigned = []
       unassigned.each do |emp|
         best_team_id = nil
         best_score = -1
-        
+
         teams.each do |team|
           # Skip teams at capacity
           next if assignments[team[:id]][:remaining_capacity] <= 0
-          
+
           # Calculate a score for this employee-team match
           score = 0
-          
+
           # Experience bonus
           years_of_service = emp.years_of_service
           if years_of_service > 5
@@ -1117,7 +1117,7 @@ module SampleApp
           elsif years_of_service > 2
             score += 1
           end
-          
+
           # Bonus for similar departments (using simple string matching)
           if team[:department] && emp.department
             if team[:department].include?(emp.department) || 
@@ -1125,14 +1125,14 @@ module SampleApp
               score += 1
             end
           end
-          
+
           # Update best match if this is better
           if score > best_score
             best_score = score
             best_team_id = team[:id]
           end
         end
-        
+
         # Assign to best team if found, otherwise mark as unassigned
         if best_team_id
           assignments[best_team_id][:members] << {
@@ -1147,14 +1147,14 @@ module SampleApp
           }
         end
       end
-      
+
       {
         assignments: assignments,
         unassigned: still_unassigned
       }
     end
   end
-  
+
   # Observer class example
   class Logger
     # Update method for the observer pattern
@@ -1171,7 +1171,7 @@ module SampleApp
       end
     end
   end
-  
+
   # Metaprogramming example - define dynamic finder methods
   class DynamicMethods
     # Define methods for field accessors
@@ -1188,7 +1188,7 @@ module SampleApp
         end
       end
     end
-    
+
     # Define shorthand counter methods
     # @param klass [Class] Class to modify
     def self.define_counters(klass)
@@ -1196,32 +1196,32 @@ module SampleApp
         define_method(:count_all) do
           @people.size
         end
-        
+
         define_method(:count_employees) do
           @people.values.count { |p| p.is_a?(Employee) }
         end
-        
+
         define_method(:count_by_age_group) do |min_age, max_age|
           @people.values.count { |p| p.age >= min_age && p.age <= max_age }
         end
       end
     end
   end
-  
+
   # Apply dynamic methods to PersonRepository
   DynamicMethods.define_finders(PersonRepository, [:first_name, :last_name, :age])
   DynamicMethods.define_counters(PersonRepository)
-  
+
   # Run sample code
   def self.run_example
     # Create repository
     repo = PersonRepository.new
-    
+
     # Add change listener
     repo.add_change_listener do |event, data|
       $logger.info("Person #{event} event: #{data[:id]}")
     end
-    
+
     # Create addresses
     address1 = Address.new(
       '123 Main St',
@@ -1230,14 +1230,14 @@ module SampleApp
       '12345',
       is_primary: true
     )
-    
+
     address2 = Address.new(
       '456 Oak Ave',
       'Othertown',
       'NY',
       '67890'
     )
-    
+
     begin
       # Create a regular person
       john = Person.new(
@@ -1247,7 +1247,7 @@ module SampleApp
         email: 'john.doe@example.com'
       )
       john.add_address(address1)
-      
+
       # Create an employee
       jane = Employee.new(
         'Jane',
@@ -1259,35 +1259,35 @@ module SampleApp
         email: 'jane.smith@example.com'
       )
       jane.add_address(address2)
-      
+
       # Add to repository
       john_id = repo.add(john)
       jane_id = repo.add(jane)
-      
+
       $logger.info("Added people with IDs: #{john_id}, #{jane_id}")
-      
+
       # Find by name
       results = repo.find_by_name('Smith')
       $logger.info("Found people: #{results.size}")
-      
+
       # Get stats
       stats = repo.stats
       $logger.info("Repository stats: #{stats}")
-      
+
       # Process people
       processor = PersonProcessor.new
       observer = Logger.new
       processor.add_observer(observer)
-      
+
       # Process people
       all_people = []
       repo.find { |_| true }.each do |item|
         all_people << item[:person]
       end
-      
+
       results = processor.process_batch(all_people, concurrency: 2)
       $logger.info("Processed results: #{results[:results].size}")
-      
+
     rescue => e
       $logger.error("Error in example: #{e.message}")
       puts e.backtrace

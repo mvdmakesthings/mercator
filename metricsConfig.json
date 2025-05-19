@@ -1,0 +1,283 @@
+{
+  "metrics": {
+    "cyclomaticComplexity": {
+      "perMethod": {
+        "min": 1,
+        "max": 10,
+        "type": "average",
+        "severity": {
+          "warning": 10,
+          "high": 20,
+          "critical": 50
+        }
+      },
+      "perClass": {
+        "min": 1,
+        "max": 50,
+        "type": "total",
+        "severity": {
+          "warning": 50,
+          "high": 75,
+          "critical": 100
+        }
+      },
+      "description": "McCabe's Cyclomatic Complexity (1976), Clean Code by Robert C. Martin"
+    },
+    "linesOfCode": {
+      "perMethod": {
+        "min": 5,
+        "max": 20,
+        "type": "average",
+        "severity": {
+          "warning": 20,
+          "high": 30,
+          "critical": 50
+        }
+      },
+      "perClass": {
+        "min": 200,
+        "max": 400,
+        "type": "total",
+        "severity": {
+          "warning": 400,
+          "high": 600,
+          "critical": 1000
+        }
+      },
+      "commentDensity": {
+        "min": 20,
+        "max": 40,
+        "type": "percentage",
+        "severity": {
+          "warning": [15, 45],
+          "high": [10, 50],
+          "critical": [0, 60]
+        }
+      },
+      "description": "Clean Code by Robert C. Martin, industry best practices"
+    },
+    "couplingBetweenObjects": {
+      "perClass": {
+        "min": 0,
+        "max": 5,
+        "type": "average",
+        "severity": {
+          "warning": 5,
+          "high": 10,
+          "critical": 15
+        }
+      },
+      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+    },
+    "lackOfCohesionOfMethods": {
+      "perClass": {
+        "min": 0,
+        "max": 0.5,
+        "type": "average",
+        "severity": {
+          "warning": 0.5,
+          "high": 0.75,
+          "critical": 1
+        }
+      },
+      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+    },
+    "responseForClass": {
+      "perClass": {
+        "min": 0,
+        "max": 20,
+        "type": "total",
+        "severity": {
+          "warning": 20,
+          "high": 35,
+          "critical": 50
+        }
+      },
+      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+    },
+    "depthOfInheritance": {
+      "perClass": {
+        "min": 2,
+        "max": 4,
+        "type": "value",
+        "severity": {
+          "warning": [0, 6],
+          "high": [0, 8],
+          "critical": [0, 10]
+        }
+      },
+      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+    },
+    "numberOfChildren": {
+      "perClass": {
+        "min": 0,
+        "max": 5,
+        "type": "total",
+        "severity": {
+          "warning": 5,
+          "high": 8,
+          "critical": 12
+        }
+      },
+      "description": "Chidamber & Kemerer Object-Oriented Metrics (1994)"
+    },
+    "halstead": {
+      "vocabulary": {
+        "min": 20,
+        "max": 100,
+        "type": "total",
+        "severity": {
+          "warning": 100,
+          "high": 150,
+          "critical": 200
+        }
+      },
+      "length": {
+        "min": 50,
+        "max": 300,
+        "type": "total",
+        "severity": {
+          "warning": 300,
+          "high": 500,
+          "critical": 1000
+        }
+      },
+      "volume": {
+        "min": 0,
+        "max": 1000,
+        "type": "total",
+        "severity": {
+          "warning": 1000,
+          "high": 5000,
+          "critical": 10000
+        }
+      },
+      "difficulty": {
+        "min": 0,
+        "max": 50,
+        "type": "average",
+        "severity": {
+          "warning": 50,
+          "high": 75,
+          "critical": 100
+        }
+      },
+      "effort": {
+        "min": 0,
+        "max": 50000,
+        "type": "total",
+        "severity": {
+          "warning": 50000,
+          "high": 100000,
+          "critical": 200000
+        }
+      },
+      "description": "Halstead Complexity Measures (1977)"
+    },
+    "maintainability": {
+      "perModule": {
+        "min": 85,
+        "max": 100,
+        "type": "average",
+        "severity": {
+          "warning": 65,
+          "high": 50,
+          "critical": 20
+        },
+        "higherIsBetter": true
+      },
+      "description": "Maintainability Index formula (Oman & Hagemeister, 1992)"
+    },
+    "nestingDepth": {
+      "perMethod": {
+        "min": 0,
+        "max": 3,
+        "type": "average",
+        "severity": {
+          "warning": 3,
+          "high": 5,
+          "critical": 8
+        }
+      },
+      "description": "Clean Code by Robert C. Martin"
+    },
+    "deadCode": {
+      "unusedMethods": {
+        "min": 0,
+        "max": 0,
+        "type": "total",
+        "severity": {
+          "warning": 1,
+          "high": 5,
+          "critical": 10
+        }
+      },
+      "percentUnusedMethods": {
+        "min": 0,
+        "max": 0,
+        "type": "percentage",
+        "severity": {
+          "warning": 1,
+          "high": 5,
+          "critical": 10
+        }
+      },
+      "description": "Clean Code by Robert C. Martin"
+    },
+    "codeDuplication": {
+      "ratio": {
+        "min": 0,
+        "max": 5,
+        "type": "percentage",
+        "severity": {
+          "warning": 5,
+          "high": 10,
+          "critical": 20
+        }
+      },
+      "description": "Clean Code by Robert C. Martin, industry best practices"
+    },
+    "apiSurface": {
+      "perClass": {
+        "min": 0,
+        "max": 10,
+        "type": "average",
+        "severity": {
+          "warning": 10,
+          "high": 15,
+          "critical": 25
+        }
+      },
+      "description": "Clean Code by Robert C. Martin, industry best practices"
+    },
+    "codeChurn": {
+      "percentage": {
+        "min": 0,
+        "max": 10,
+        "type": "percentage",
+        "severity": {
+          "warning": 10,
+          "high": 20,
+          "critical": 40
+        }
+      },
+      "description": "Industry best practices"
+    }
+  },
+  "weights": {
+    "cyclomaticComplexity": 10,
+    "linesOfCode": 8,
+    "couplingBetweenObjects": 9,
+    "lackOfCohesionOfMethods": 8,
+    "responseForClass": 7,
+    "depthOfInheritance": 5,
+    "numberOfChildren": 4,
+    "halstead": 6,
+    "maintainability": 10,
+    "nestingDepth": 7,
+    "deadCode": 9,
+    "codeDuplication": 9,
+    "apiSurface": 6,
+    "codeChurn": 5
+  }
+}

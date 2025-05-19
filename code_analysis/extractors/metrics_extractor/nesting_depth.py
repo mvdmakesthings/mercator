@@ -29,7 +29,7 @@ def calculate_nesting_depth(code: str, class_names):
         method_pattern = re.compile(r'(?:void|int|float|double|var|bool|char|String|\w+)\s+(\w+)\s*\([^)]*\)\s*\{([\s\S]*?)\}', re.DOTALL)
         for _, mbody in method_pattern.findall(body):
             method_bodies.append(mbody)
-    
+
     def get_max_depth(code):
         # Remove strings and comments for robustness
         code = re.sub(r'//.*', '', code)
@@ -50,7 +50,7 @@ def calculate_nesting_depth(code: str, class_names):
             if current_depth < 0:
                 current_depth = 0
         return max_depth
-    
+
     depths = [get_max_depth(mbody) for mbody in method_bodies]
     max_nesting = max(depths) if depths else 0
     avg_nesting = sum(depths) / len(depths) if depths else 0

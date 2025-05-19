@@ -90,7 +90,7 @@ namespace Demo {
             }
 
             _logger?.Log($"Processing item with options: {options?.ToString() ?? "default"}");
-            
+
             try {
                 _counter++;
                 // Complex processing logic with multiple branches
@@ -102,10 +102,10 @@ namespace Demo {
                         FastProcessing = true,
                         Recursive = false
                     });
-                    
+
                     // Do something with intermediateResult
                     _logger?.Log($"Intermediate result produced");
-                    
+
                     return default; // Simplified for demo
                 }
                 else {
@@ -200,11 +200,11 @@ namespace Demo {
             _logger?.Log("Performing slow processing");
             // Simulate complex processing with mathematical operations
             var result = default(TResult);
-            
+
             // Use static import
             var randomValue = Sin(PI / 4) * Cos(PI / 3);
             _logger?.Log($"Calculated random value: {randomValue}");
-            
+
             return result;
         }
 
@@ -246,7 +246,7 @@ namespace Demo {
                     _items.Clear();
                     _logger?.Log("Foo instance disposed");
                 }
-                
+
                 // Free unmanaged resources
                 _disposed = true;
             }
@@ -260,13 +260,13 @@ namespace Demo {
         public class ProcessOptions {
             /// <summary>Whether to use the fast processing algorithm</summary>
             public bool FastProcessing { get; set; }
-            
+
             /// <summary>Whether to use recursive processing</summary>
             public bool Recursive { get; set; }
-            
+
             /// <summary>Maximum recursion depth to prevent stack overflow</summary>
             public int MaxRecursionDepth { get; set; } = 3;
-            
+
             /// <summary>Returns a string representation of the options</summary>
             public override string ToString() {
                 return $"FastProcessing={FastProcessing}, Recursive={Recursive}, MaxDepth={MaxRecursionDepth}";

@@ -58,7 +58,7 @@ def main():
                       help="Increase verbosity (can be used multiple times: -v, -vv, -vvv)")
     parser.add_argument("directory", type=str, nargs="?", default=".", help="Directory to analyze (default: current directory)")
     args = parser.parse_args()
-    
+
     # Set verbosity level based on -v flag
     if args.verbose > 0:
         # Map verbosity levels: -v → INFO, -vv → DEBUG, -vvv → NOTSET (all messages)
@@ -68,7 +68,7 @@ def main():
         # Override the root logger level
         logging.getLogger().setLevel(verbosity_level)
         logger.info("Verbosity level set to %s", logging.getLevelName(verbosity_level))
-    
+
     # Set up file logging if requested
     if args.log_file:
         from code_analysis.utils.logging_utils import configure_file_logger
@@ -79,7 +79,7 @@ def main():
     logger.info("Scanning repository...")
     file_count, total_size = estimate_repository_size(args.directory)
     logger.info("Found %d files to analyze (%.1f MB)", file_count, total_size / (1024*1024))
-    
+
     # Setup progress tracking
     progress_bar = None
     if HAS_TQDM and not args.no_progress:
@@ -91,10 +91,10 @@ def main():
         callback = lambda current, total: progress_callback(None, current, total) 
     else:
         callback = None
-    
+
     # Start timer
     start_time = time.time()
-    
+
     # Run analysis
     results, errors = analyze_files(
         directory=args.directory,
@@ -104,16 +104,16 @@ def main():
         chunk_size=args.chunk_size,
         progress_callback=callback
     )
-    
+
     # Calculate elapsed time
     elapsed = time.time() - start_time
-    
+
     # Close progress bar if using tqdm
     if progress_bar:
         progress_bar.close()
     elif not args.no_progress:
         cli_logger.info("")  # New line after progress bar
-    
+
     # Create and save summary
     output_path = os.path.join(settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")
 
@@ -129,7 +129,7 @@ def main():
     cli_logger.info("Analyzed files: %d", summary.analyzed_files)
     cli_logger.info("Failed files: %d", summary.failed_files)
     cli_logger.info("Total time: %.2f seconds (%.1f files/sec)", elapsed, summary.analyzed_files / elapsed)
-    
+
     if summary.errors:
         cli_logger.info("Errors:")
         for err in summary.errors[:10]:  # Only show first 10 errors
@@ -143,10 +143,12 @@ def main():
     cli_logger.info("\n===== Metrics Summary =====")
     if summary.metrics_summary["totals"]:
         for k in summary.metrics_summary["totals"]:
-            cli_logger.info("%s: total=%s, avg=%.2f", 
-                         k, 
-                         summary.metrics_summary['totals'][k], 
-                         summary.metrics_summary['averages'][k])
+            status = summary.evaluation.get(k, "N/A")
+            cli_logger.info("%s: total=%s, avg=%.2f, status=%s", 
+                            k, 
+                            summary.metrics_summary['totals'][k], 
+                            summary.metrics_summary['averages'][k],
+                            status)
     else:
         cli_logger.info("No metrics found.")
 

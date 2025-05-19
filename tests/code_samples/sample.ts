@@ -77,18 +77,18 @@ export const DEFAULT_CONFIG: AppConfig = Object.freeze({
  */
 export class Logger {
   private prefix: string;
-  
+
   constructor(prefix: string) {
     this.prefix = prefix;
   }
-  
+
   /**
    * Log a message with the specified level
    */
   public log(level: LogLevel, message: string, data?: any): void {
     const timestamp = new Date().toISOString();
     const logMessage = `[${timestamp}] [${level}] ${this.prefix}: ${message}`;
-    
+
     switch (level) {
       case LogLevel.DEBUG:
         console.debug(logMessage);
@@ -109,23 +109,23 @@ export class Logger {
         break;
     }
   }
-  
+
   public debug(message: string, data?: any): void {
     this.log(LogLevel.DEBUG, message, data);
   }
-  
+
   public info(message: string, data?: any): void {
     this.log(LogLevel.INFO, message, data);
   }
-  
+
   public warn(message: string, data?: any): void {
     this.log(LogLevel.WARNING, message, data);
   }
-  
+
   public error(message: string, data?: any): void {
     this.log(LogLevel.ERROR, message, data);
   }
-  
+
   public critical(message: string, data?: any): void {
     this.log(LogLevel.CRITICAL, message, data);
   }
@@ -160,16 +160,16 @@ export interface IEntityService<T, TId> {
  */
 export abstract class ApplicationError extends Error {
   public readonly timestamp: Date;
-  
+
   constructor(message: string) {
     super(message);
     this.name = this.constructor.name;
     this.timestamp = new Date();
-    
+
     // Properly maintain prototype chain for ES5
     Object.setPrototypeOf(this, ApplicationError.prototype);
   }
-  
+
   /**
    * Get a formatted error message with timestamp
    */
@@ -184,7 +184,7 @@ export abstract class ApplicationError extends Error {
 export class ValidationError extends ApplicationError {
   constructor(public readonly field: string, message: string) {
     super(`Validation error for ${field}: ${message}`);
-    
+
     // Properly maintain prototype chain for ES5
     Object.setPrototypeOf(this, ValidationError.prototype);
   }
@@ -197,26 +197,26 @@ export abstract class Entity<T> implements ISerializable<T> {
   /** Unique identifier */
   public id: string;
   private _createdAt: Date = new Date();
-  
+
   constructor(id: string) {
     this.id = id;
   }
-  
+
   /** Get creation date */
   get createdAt(): Date {
     return new Date(this._createdAt.getTime());
   }
-  
+
   /**
    * Convert to plain object for serialization
    */
   public abstract toJSON(): T;
-  
+
   /**
    * Validate entity state
    */
   public abstract validate(): boolean;
-  
+
   /**
    * Create a deep clone of this entity
    */
@@ -233,7 +233,7 @@ export class Person extends Entity<PersonData> {
   private _birthDate?: Date;
   private _addresses: Address[] = [];
   private _metadata: Map<string, unknown> = new Map();
-  
+
   /**
    * Create a new Person instance
    * 
@@ -253,18 +253,18 @@ export class Person extends Entity<PersonData> {
     }
   ) {
     super(id);
-    
+
     if (!firstName || firstName.trim() === '') {
       throw new ValidationError('firstName', 'First name cannot be empty');
     }
-    
+
     if (!lastName || lastName.trim() === '') {
       throw new ValidationError('lastName', 'Last name cannot be empty');
     }
-    
+
     this._firstName = firstName;
     this._lastName = lastName;
-    
+
     if (options) {
       if (options.email) {
         if (!this.isValidEmail(options.email)) {
@@ -272,25 +272,25 @@ export class Person extends Entity<PersonData> {
         }
         this._email = options.email;
       }
-      
+
       if (options.birthDate) {
         if (options.birthDate > new Date()) {
           throw new ValidationError('birthDate', 'Birth date cannot be in the future');
         }
         this._birthDate = options.birthDate;
       }
-      
+
       if (options.addresses) {
         options.addresses.forEach(address => this.addAddress(address));
       }
     }
   }
-  
+
   /** Get person's first name */
   get firstName(): string {
     return this._firstName;
   }
-  
+
   /** Set person's first name */
   set firstName(value: string) {
     if (!value || value.trim() === '') {
@@ -298,12 +298,12 @@ export class Person extends Entity<PersonData> {
     }
     this._firstName = value;
   }
-  
+
   /** Get person's last name */
   get lastName(): string {
     return this._lastName;
   }
-  
+
   /** Set person's last name */
   set lastName(value: string) {
     if (!value || value.trim() === '') {
@@ -311,17 +311,17 @@ export class Person extends Entity<PersonData> {
     }
     this._lastName = value;
   }
-  
+
   /** Get person's full name */
   get fullName(): string {
     return `${this._firstName} ${this._lastName}`;
   }
-  
+
   /** Get person's email */
   get email(): string | undefined {
     return this._email;
   }
-  
+
   /** Set person's email */
   set email(value: string | undefined) {
     if (value && !this.isValidEmail(value)) {
@@ -329,12 +329,12 @@ export class Person extends Entity<PersonData> {
     }
     this._email = value;
   }
-  
+
   /** Get person's birth date */
   get birthDate(): Date | undefined {
     return this._birthDate ? new Date(this._birthDate.getTime()) : undefined;
   }
-  
+
   /** Set person's birth date */
   set birthDate(value: Date | undefined) {
     if (value && value > new Date()) {
@@ -342,34 +342,34 @@ export class Person extends Entity<PersonData> {
     }
     this._birthDate = value ? new Date(value.getTime()) : undefined;
   }
-  
+
   /** Get person's age based on birth date */
   get age(): number | undefined {
     if (!this._birthDate) return undefined;
-    
+
     const today = new Date();
     let age = today.getFullYear() - this._birthDate.getFullYear();
     const m = today.getMonth() - this._birthDate.getMonth();
-    
+
     if (m < 0 || (m === 0 && today.getDate() < this._birthDate.getDate())) {
       age--;
     }
-    
+
     return age;
   }
-  
+
   /** Get person's addresses */
   get addresses(): ReadonlyArray<Address> {
     return [...this._addresses];
   }
-  
+
   /**
    * Get the primary address if one exists
    */
   get primaryAddress(): Address | undefined {
     return this._addresses.find(address => address.isPrimary);
   }
-  
+
   /**
    * Add a new address
    * 
@@ -381,11 +381,11 @@ export class Person extends Entity<PersonData> {
     if (address.isPrimary) {
       this._addresses.forEach(a => a.isPrimary = false);
     }
-    
+
     this._addresses.push({ ...address });
     return this._addresses.length;
   }
-  
+
   /**
    * Remove an address by index
    * 
@@ -396,11 +396,11 @@ export class Person extends Entity<PersonData> {
     if (index < 0 || index >= this._addresses.length) {
       return false;
     }
-    
+
     this._addresses.splice(index, 1);
     return true;
   }
-  
+
   /**
    * Set metadata value
    * 
@@ -410,7 +410,7 @@ export class Person extends Entity<PersonData> {
   public setMetadata(key: string, value: unknown): void {
     this._metadata.set(key, value);
   }
-  
+
   /**
    * Get metadata value
    * 
@@ -420,7 +420,7 @@ export class Person extends Entity<PersonData> {
   public getMetadata<T>(key: string): T | undefined {
     return this._metadata.get(key) as T | undefined;
   }
-  
+
   /**
    * Remove metadata value
    * 
@@ -430,7 +430,7 @@ export class Person extends Entity<PersonData> {
   public removeMetadata(key: string): boolean {
     return this._metadata.delete(key);
   }
-  
+
   /**
    * Validate email format
    * 
@@ -442,7 +442,7 @@ export class Person extends Entity<PersonData> {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
   }
-  
+
   /**
    * Calculate complexity score based on person data completeness
    * This method has intentionally high cyclomatic complexity
@@ -451,11 +451,11 @@ export class Person extends Entity<PersonData> {
    */
   public calculateComplexityScore(): number {
     let score = 0;
-    
+
     // Basic info - 50 points
     if (this._firstName && this._firstName.length > 0) score += 25;
     if (this._lastName && this._lastName.length > 0) score += 25;
-    
+
     // Email - 20 points
     if (this._email) {
       if (this._email.includes('@gmail.com')) {
@@ -468,7 +468,7 @@ export class Person extends Entity<PersonData> {
         score += 10;
       }
     }
-    
+
     // Birth date - 10 points
     if (this._birthDate) {
       const age = this.age;
@@ -486,20 +486,20 @@ export class Person extends Entity<PersonData> {
         }
       }
     }
-    
+
     // Addresses - 20 points max
     if (this._addresses.length > 0) {
       const primaryAddresses = this._addresses.filter(a => a.isPrimary);
-      
+
       // Has primary address
       if (primaryAddresses.length > 0) {
         score += 5;
-        
+
         // Check primary address country
         const primaryAddress = primaryAddresses[0];
         if (primaryAddress.country === 'USA') {
           score += 5;
-          
+
           // Check state for USA addresses
           if (['CA', 'NY', 'TX'].includes(primaryAddress.state)) {
             score += 2;
@@ -514,7 +514,7 @@ export class Person extends Entity<PersonData> {
           score += 3;
         }
       }
-      
+
       // Additional points for number of addresses
       if (this._addresses.length === 1) {
         score += 5;
@@ -524,10 +524,10 @@ export class Person extends Entity<PersonData> {
         score += 10;
       }
     }
-    
+
     return Math.min(100, score);
   }
-  
+
   /**
    * Convert to plain object for serialization
    */
@@ -542,7 +542,7 @@ export class Person extends Entity<PersonData> {
       metadata: Object.fromEntries(this._metadata)
     };
   }
-  
+
   /**
    * Create a Person from plain data
    * 
@@ -559,22 +559,22 @@ export class Person extends Entity<PersonData> {
         birthDate: data.birthDate
       }
     );
-    
+
     // Add addresses if available
     if (data.addresses) {
       data.addresses.forEach(address => person.addAddress(address));
     }
-    
+
     // Add metadata if available
     if (data.metadata) {
       for (const [key, value] of Object.entries(data.metadata)) {
         person.setMetadata(key, value);
       }
     }
-    
+
     return person;
   }
-  
+
   /**
    * Validate person state
    */
@@ -583,24 +583,24 @@ export class Person extends Entity<PersonData> {
     if (!this._firstName || this._firstName.trim() === '') {
       return false;
     }
-    
+
     if (!this._lastName || this._lastName.trim() === '') {
       return false;
     }
-    
+
     // Email must be valid if provided
     if (this._email && !this.isValidEmail(this._email)) {
       return false;
     }
-    
+
     // Birth date must not be in the future
     if (this._birthDate && this._birthDate > new Date()) {
       return false;
     }
-    
+
     return true;
   }
-  
+
   /**
    * Create a deep clone of this person
    */
@@ -614,15 +614,15 @@ export class Person extends Entity<PersonData> {
         birthDate: this._birthDate ? new Date(this._birthDate.getTime()) : undefined
       }
     );
-    
+
     // Clone addresses
     this._addresses.forEach(address => person.addAddress({ ...address }));
-    
+
     // Clone metadata
     for (const [key, value] of this._metadata.entries()) {
       person.setMetadata(key, value);
     }
-    
+
     return person;
   }
 }
@@ -637,7 +637,7 @@ export class Employee extends Person {
   private _salary: number;
   private _hireDate: Date;
   private _isActive: boolean = true;
-  
+
   /**
    * Create a new Employee instance
    * 
@@ -663,44 +663,44 @@ export class Employee extends Person {
     }
   ) {
     super(id, firstName, lastName, options);
-    
+
     if (!employeeId || employeeId.trim() === '') {
       throw new ValidationError('employeeId', 'Employee ID cannot be empty');
     }
-    
+
     if (!options.department || options.department.trim() === '') {
       throw new ValidationError('department', 'Department cannot be empty');
     }
-    
+
     if (!options.position || options.position.trim() === '') {
       throw new ValidationError('position', 'Position cannot be empty');
     }
-    
+
     if (options.salary < 0) {
       throw new ValidationError('salary', 'Salary cannot be negative');
     }
-    
+
     if (options.hireDate > new Date()) {
       throw new ValidationError('hireDate', 'Hire date cannot be in the future');
     }
-    
+
     this._employeeId = employeeId;
     this._department = options.department;
     this._position = options.position;
     this._salary = options.salary;
     this._hireDate = new Date(options.hireDate.getTime());
   }
-  
+
   /** Get employee ID */
   get employeeId(): string {
     return this._employeeId;
   }
-  
+
   /** Get department */
   get department(): string {
     return this._department;
   }
-  
+
   /** Set department */
   set department(value: string) {
     if (!value || value.trim() === '') {
@@ -708,12 +708,12 @@ export class Employee extends Person {
     }
     this._department = value;
   }
-  
+
   /** Get position */
   get position(): string {
     return this._position;
   }
-  
+
   /** Set position */
   set position(value: string) {
     if (!value || value.trim() === '') {
@@ -721,12 +721,12 @@ export class Employee extends Person {
     }
     this._position = value;
   }
-  
+
   /** Get salary */
   get salary(): number {
     return this._salary;
   }
-  
+
   /** Set salary */
   set salary(value: number) {
     if (value < 0) {
@@ -734,35 +734,35 @@ export class Employee extends Person {
     }
     this._salary = value;
   }
-  
+
   /** Get hire date */
   get hireDate(): Date {
     return new Date(this._hireDate.getTime());
   }
-  
+
   /** Get years of service */
   get yearsOfService(): number {
     const today = new Date();
     let years = today.getFullYear() - this._hireDate.getFullYear();
     const m = today.getMonth() - this._hireDate.getMonth();
-    
+
     if (m < 0 || (m === 0 && today.getDate() < this._hireDate.getDate())) {
       years--;
     }
-    
+
     return years;
   }
-  
+
   /** Get active status */
   get isActive(): boolean {
     return this._isActive;
   }
-  
+
   /** Set active status */
   set isActive(value: boolean) {
     this._isActive = value;
   }
-  
+
   /**
    * Calculate years of service with decimal precision
    * 
@@ -771,16 +771,16 @@ export class Employee extends Person {
   public calculateYearsOfService(): number {
     const today = new Date();
     const hireDate = this._hireDate;
-    
+
     // Calculate the time difference in milliseconds
     const diffTime = Math.abs(today.getTime() - hireDate.getTime());
-    
+
     // Convert milliseconds to years (approximate)
     const diffYears = diffTime / (1000 * 60 * 60 * 24 * 365.25);
-    
+
     return diffYears;
   }
-  
+
   /**
    * Calculate salary adjustment based on performance and market rate
    * 
@@ -792,10 +792,10 @@ export class Employee extends Person {
     if (performanceRating < 1 || performanceRating > 10) {
       throw new ValidationError('performanceRating', 'Must be between 1 and 10');
     }
-    
+
     // Start with market adjustment
     let adjustmentPercentage = marketAdjustment / 100;
-    
+
     // Add performance-based adjustment
     if (performanceRating < 3) {
       // Below expectations - minimal or no increase
@@ -813,7 +813,7 @@ export class Employee extends Person {
       // Outstanding performance
       adjustmentPercentage += 0.08;
     }
-    
+
     // Tenure adjustments
     const years = this.calculateYearsOfService();
     if (years < 1) {
@@ -832,7 +832,7 @@ export class Employee extends Person {
       // Long-term employees
       adjustmentPercentage += 0.04;
     }
-    
+
     // Position-based adjustments
     if (this._position.includes('Senior')) {
       adjustmentPercentage += 0.01;
@@ -845,13 +845,13 @@ export class Employee extends Person {
     } else if (this._position.includes('VP') || this._position.includes('Chief')) {
       adjustmentPercentage += 0.05;
     }
-    
+
     // Calculate new salary
     const newSalary = this._salary * (1 + adjustmentPercentage);
-    
+
     return Math.round(newSalary * 100) / 100; // Round to two decimal places
   }
-  
+
   /**
    * Calculate bonus based on salary and years of service
    * 
@@ -863,18 +863,18 @@ export class Employee extends Person {
     if (performanceMultiplier < 0 || performanceMultiplier > 2) {
       throw new ValidationError('performanceMultiplier', 'Must be between 0 and 2');
     }
-    
+
     // Base bonus is 5% of salary per year of service, max 25%
     const basePercentage = Math.min(0.05 * this.yearsOfService, 0.25);
     const baseBonus = this._salary * basePercentage;
-    
+
     // Apply performance multiplier
     const finalBonus = baseBonus * performanceMultiplier;
-    
+
     // Cap bonus at 50% of salary
     return Math.min(finalBonus, this._salary * 0.5);
   }
-  
+
   /**
    * Convert to plain object for serialization
    */
@@ -888,7 +888,7 @@ export class Employee extends Person {
     yearsOfService: number;
   } {
     const baseData = super.toJSON();
-    
+
     return {
       ...baseData,
       employeeId: this._employeeId,
@@ -900,7 +900,7 @@ export class Employee extends Person {
       yearsOfService: this.yearsOfService
     };
   }
-  
+
   /**
    * Create an Employee from plain data
    * 
@@ -922,24 +922,24 @@ export class Employee extends Person {
         birthDate: data.birthDate
       }
     );
-    
+
     employee.isActive = data.isActive;
-    
+
     // Add addresses if available
     if (data.addresses) {
       data.addresses.forEach(address => employee.addAddress(address));
     }
-    
+
     // Add metadata if available
     if (data.metadata) {
       for (const [key, value] of Object.entries(data.metadata)) {
         employee.setMetadata(key, value);
       }
     }
-    
+
     return employee;
   }
-  
+
   /**
    * Validate employee state
    */
@@ -948,35 +948,35 @@ export class Employee extends Person {
     if (!super.validate()) {
       return false;
     }
-    
+
     // Employee ID is required
     if (!this._employeeId || this._employeeId.trim() === '') {
       return false;
     }
-    
+
     // Department is required
     if (!this._department || this._department.trim() === '') {
       return false;
     }
-    
+
     // Position is required
     if (!this._position || this._position.trim() === '') {
       return false;
     }
-    
+
     // Salary must be positive
     if (this._salary < 0) {
       return false;
     }
-    
+
     // Hire date must be in the past
     if (this._hireDate > new Date()) {
       return false;
     }
-    
+
     return true;
   }
-  
+
   /**
    * Create a deep clone of this employee
    */
@@ -995,17 +995,17 @@ export class Employee extends Person {
         birthDate: this.birthDate ? new Date(this.birthDate.getTime()) : undefined
       }
     );
-    
+
     employee.isActive = this._isActive;
-    
+
     // Clone addresses
     this.addresses.forEach(address => employee.addAddress({ ...address }));
-    
+
     // Clone metadata
     for (const [key, value] of Object.entries(this.toJSON().metadata || {})) {
       employee.setMetadata(key, value);
     }
-    
+
     return employee;
   }
 }
@@ -1015,7 +1015,7 @@ export class Employee extends Person {
  */
 export class PersonService implements IEntityService<Person, string> {
   private _persons: Map<string, Person> = new Map();
-  
+
   /**
    * Find a person by ID
    * 
@@ -1026,7 +1026,7 @@ export class PersonService implements IEntityService<Person, string> {
     const person = this._persons.get(id);
     return person ? Promise.resolve(person.clone()) : Promise.resolve(null);
   }
-  
+
   /**
    * Create a new person
    * 
@@ -1036,7 +1036,7 @@ export class PersonService implements IEntityService<Person, string> {
   public async create(entity: Omit<PersonData, 'id'>): Promise<Person> {
     // Generate a new ID
     const id = this.generateId();
-    
+
     // Create person with the data
     const person = new Person(
       id,
@@ -1047,30 +1047,30 @@ export class PersonService implements IEntityService<Person, string> {
         birthDate: entity.birthDate
       }
     );
-    
+
     // Add addresses if available
     if (entity.addresses) {
       entity.addresses.forEach(address => person.addAddress(address));
     }
-    
+
     // Add metadata if available
     if (entity.metadata) {
       for (const [key, value] of Object.entries(entity.metadata)) {
         person.setMetadata(key, value);
       }
     }
-    
+
     // Validate before saving
     if (!person.validate()) {
       throw new ValidationError('person', 'Invalid person data');
     }
-    
+
     // Save to internal storage
     this._persons.set(id, person);
-    
+
     return Promise.resolve(person.clone());
   }
-  
+
   /**
    * Update an existing person
    * 
@@ -1080,60 +1080,60 @@ export class PersonService implements IEntityService<Person, string> {
    */
   public async update(id: string, entity: Partial<PersonData>): Promise<Person> {
     const existingPerson = this._persons.get(id);
-    
+
     if (!existingPerson) {
       throw new Error(`Person with ID ${id} not found`);
     }
-    
+
     // Clone the person to avoid direct modifications
     const person = existingPerson.clone();
-    
+
     // Update fields if provided
     if (entity.firstName !== undefined) {
       person.firstName = entity.firstName;
     }
-    
+
     if (entity.lastName !== undefined) {
       person.lastName = entity.lastName;
     }
-    
+
     if (entity.email !== undefined) {
       person.email = entity.email;
     }
-    
+
     if (entity.birthDate !== undefined) {
       person.birthDate = entity.birthDate;
     }
-    
+
     // Update addresses if provided
     if (entity.addresses) {
       // Remove all existing addresses
       while (person.addresses.length > 0) {
         person.removeAddress(0);
       }
-      
+
       // Add new addresses
       entity.addresses.forEach(address => person.addAddress(address));
     }
-    
+
     // Update metadata if provided
     if (entity.metadata) {
       for (const [key, value] of Object.entries(entity.metadata)) {
         person.setMetadata(key, value);
       }
     }
-    
+
     // Validate after update
     if (!person.validate()) {
       throw new ValidationError('person', 'Invalid person data after update');
     }
-    
+
     // Save the updated person
     this._persons.set(id, person);
-    
+
     return Promise.resolve(person.clone());
   }
-  
+
   /**
    * Delete a person
    * 
@@ -1143,7 +1143,7 @@ export class PersonService implements IEntityService<Person, string> {
   public async delete(id: string): Promise<boolean> {
     return Promise.resolve(this._persons.delete(id));
   }
-  
+
   /**
    * Find persons by criteria
    * 
@@ -1158,38 +1158,38 @@ export class PersonService implements IEntityService<Person, string> {
     maxAge?: number;
   }): Promise<Person[]> {
     const results: Person[] = [];
-    
+
     for (const person of this._persons.values()) {
       let match = true;
-      
+
       if (criteria.firstName && !person.firstName.toLowerCase().includes(criteria.firstName.toLowerCase())) {
         match = false;
       }
-      
+
       if (criteria.lastName && !person.lastName.toLowerCase().includes(criteria.lastName.toLowerCase())) {
         match = false;
       }
-      
+
       if (criteria.email && (!person.email || person.email !== criteria.email)) {
         match = false;
       }
-      
+
       if (criteria.minAge !== undefined && (person.age === undefined || person.age < criteria.minAge)) {
         match = false;
       }
-      
+
       if (criteria.maxAge !== undefined && (person.age === undefined || person.age > criteria.maxAge)) {
         match = false;
       }
-      
+
       if (match) {
         results.push(person.clone());
       }
     }
-    
+
     return Promise.resolve(results);
   }
-  
+
   /**
    * Calculate age statistics for all persons
    * 
@@ -1216,21 +1216,21 @@ export class PersonService implements IEntityService<Person, string> {
         unknown: 0
       }
     };
-    
+
     let totalAge = 0;
     let personsWithAge = 0;
-    
+
     for (const person of this._persons.values()) {
       stats.count++;
-      
+
       if (person.age !== undefined) {
         personsWithAge++;
         totalAge += person.age;
-        
+
         // Track oldest and youngest
         stats.oldestAge = Math.max(stats.oldestAge, person.age);
         stats.youngestAge = Math.min(stats.youngestAge, person.age);
-        
+
         // Group by age range
         if (person.age < 18) {
           stats.ageGroups.under18++;
@@ -1247,14 +1247,14 @@ export class PersonService implements IEntityService<Person, string> {
         stats.ageGroups.unknown++;
       }
     }
-    
+
     // Calculate average age
     stats.avgAge = personsWithAge > 0 ? totalAge / personsWithAge : 0;
     stats.youngestAge = stats.youngestAge === Infinity ? 0 : stats.youngestAge;
-    
+
     return Promise.resolve(stats);
   }
-  
+
   /**
    * Generate a unique ID
    * 
@@ -1277,7 +1277,7 @@ export class PersonService implements IEntityService<Person, string> {
  */
 export function formatDate(date: Date, format: string = 'yyyy-MM-dd'): string {
   if (!date) return '';
-  
+
   // Simple date formatter with basic format codes
   const formatMap: Record<string, () => string | number> = {
     yyyy: () => date.getFullYear(),
@@ -1287,14 +1287,14 @@ export function formatDate(date: Date, format: string = 'yyyy-MM-dd'): string {
     mm: () => date.getMinutes().toString().padStart(2, '0'),
     ss: () => date.getSeconds().toString().padStart(2, '0'),
   };
-  
+
   let result = format;
-  
+
   // Replace each format code with its value
   for (const [code, fn] of Object.entries(formatMap)) {
     result = result.replace(code, fn().toString());
   }
-  
+
   return result;
 }
 
@@ -1308,15 +1308,15 @@ export function deepClone<T>(obj: T): T {
   if (obj === null || typeof obj !== 'object') {
     return obj;
   }
-  
+
   if (obj instanceof Date) {
     return new Date(obj.getTime()) as unknown as T;
   }
-  
+
   if (Array.isArray(obj)) {
     return obj.map(item => deepClone(item)) as unknown as T;
   }
-  
+
   if (obj instanceof Map) {
     const clone = new Map();
     for (const [key, value] of (obj as Map<any, any>).entries()) {
@@ -1324,7 +1324,7 @@ export function deepClone<T>(obj: T): T {
     }
     return clone as unknown as T;
   }
-  
+
   if (obj instanceof Set) {
     const clone = new Set();
     for (const value of (obj as Set<any>).values()) {
@@ -1332,12 +1332,12 @@ export function deepClone<T>(obj: T): T {
     }
     return clone as unknown as T;
   }
-  
+
   const clone: Record<string, any> = {};
   for (const [key, value] of Object.entries(obj as Record<string, any>)) {
     clone[key] = deepClone(value);
   }
-  
+
   return clone as T;
 }
 
@@ -1365,19 +1365,19 @@ export async function retry<T>(
   delayMs: number = 1000
 ): Promise<T> {
   let lastError: any;
-  
+
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       return await fn();
     } catch (err) {
       lastError = err;
-      
+
       if (attempt < retries) {
         await delay(delayMs);
       }
     }
   }
-  
+
   throw lastError;
 }
 
@@ -1386,7 +1386,7 @@ export async function retry<T>(
  */
 export class Repository<T extends { id: string }> {
   private items: Map<string, T> = new Map();
-  
+
   /**
    * Add an item to the repository
    * 
@@ -1397,7 +1397,7 @@ export class Repository<T extends { id: string }> {
     this.items.set(item.id, item);
     return item.id;
   }
-  
+
   /**
    * Get an item by ID
    * 
@@ -1407,7 +1407,7 @@ export class Repository<T extends { id: string }> {
   public get(id: string): T | undefined {
     return this.items.get(id);
   }
-  
+
   /**
    * Update an item
    * 
@@ -1419,11 +1419,11 @@ export class Repository<T extends { id: string }> {
     if (!this.items.has(id)) {
       return false;
     }
-    
+
     this.items.set(id, item);
     return true;
   }
-  
+
   /**
    * Remove an item
    * 
@@ -1433,7 +1433,7 @@ export class Repository<T extends { id: string }> {
   public remove(id: string): boolean {
     return this.items.delete(id);
   }
-  
+
   /**
    * Get all items
    * 
@@ -1442,7 +1442,7 @@ export class Repository<T extends { id: string }> {
   public getAll(): T[] {
     return Array.from(this.items.values());
   }
-  
+
   /**
    * Find items matching a predicate
    * 
@@ -1464,11 +1464,11 @@ export async function main(): Promise<void> {
   // Create a logger
   const logger = new Logger('Main');
   logger.info('Starting TypeScript demo');
-  
+
   try {
     // Create a person service
     const personService = new PersonService();
-    
+
     // Create a person
     const person = await personService.create({
       firstName: 'John',
@@ -1490,9 +1490,9 @@ export async function main(): Promise<void> {
         notes: 'Preferred customer'
       }
     });
-    
+
     logger.info('Created person', person.toJSON());
-    
+
     // Update the person
     await personService.update(person.id, {
       email: 'john.updated@example.com',
@@ -1515,14 +1515,14 @@ export async function main(): Promise<void> {
         }
       ]
     });
-    
+
     // Find the updated person
     const updated = await personService.findById(person.id);
     if (updated) {
       logger.info('Updated person', updated.toJSON());
       logger.info(`Complexity score: ${updated.calculateComplexityScore()}`);
     }
-    
+
     // Create employees
     const employee1 = new Employee(
       'emp-001',
@@ -1538,7 +1538,7 @@ export async function main(): Promise<void> {
         birthDate: new Date(1985, 6, 20)
       }
     );
-    
+
     employee1.addAddress({
       street: '555 Technology Dr',
       city: 'Mountain View',
@@ -1547,7 +1547,7 @@ export async function main(): Promise<void> {
       country: 'USA',
       isPrimary: true
     });
-    
+
     const employee2 = new Employee(
       'emp-002',
       'Bob',
@@ -1562,35 +1562,35 @@ export async function main(): Promise<void> {
         birthDate: new Date(1979, 3, 10)
       }
     );
-    
+
     // Add employees to service
     await personService.create({
       ...employee1.toJSON(),
       id: employee1.id
     } as any);
-    
+
     await personService.create({
       ...employee2.toJSON(),
       id: employee2.id
     } as any);
-    
+
     // Calculate some metrics
     logger.info('Employee 1 years of service', employee1.yearsOfService);
     logger.info('Employee 1 bonus', employee1.calculateBonus(1.5));
     logger.info('Employee 1 salary adjustment', 
       employee1.calculateSalaryAdjustment(8, 3.5));
-    
+
     // Find by criteria
     const adults = await personService.find({ minAge: 18 });
     logger.info(`Found ${adults.length} adults`);
-    
+
     // Calculate age statistics
     const ageStats = await personService.calculateAgeStatistics();
     logger.info('Age statistics', ageStats);
-    
+
     // Demonstrate utilities
     logger.info('Formatted date', formatDate(new Date(), 'yyyy-MM-dd HH:mm:ss'));
-    
+
     // Demonstrate async functionality with retry
     try {
       const result = await retry(async () => {
@@ -1601,35 +1601,35 @@ export async function main(): Promise<void> {
         }
         return 'Success!';
       }, 5, 500);
-      
+
       logger.info('Retry result', result);
     } catch (error) {
       logger.error('Retry failed', error);
     }
-    
+
     // Demonstrate repository pattern
     const repo = new Repository<Person>();
     const john = new Person('person-1', 'John', 'Smith', {
       email: 'john.smith@example.com',
       birthDate: new Date(1990, 5, 15)
     });
-    
+
     const jane = new Employee('person-2', 'Jane', 'Doe', 'E12345', {
       department: 'HR',
       position: 'Manager',
       salary: 95000,
       hireDate: new Date(2015, 2, 10)
     });
-    
+
     repo.add(john);
     repo.add(jane);
-    
+
     logger.info(`Repository has ${repo.getAll().length} items`);
-    
+
   } catch (error) {
     logger.error('An error occurred', error);
   }
-  
+
   logger.info('TypeScript demo completed');
 }
 

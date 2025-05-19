@@ -2,7 +2,8 @@
 Environment variable-based configuration using os.environ.
 """
 import os
-from typing import Any
+import json
+from typing import Any, Dict
 
 def get_env(key, default, cast_type: Any = str):
     """Get an environment variable and cast it to the given type."""
@@ -20,6 +21,7 @@ class Settings:
     MAX_WORKERS = get_env("MAX_WORKERS", 4, int)
     LOG_LEVEL = get_env("LOG_LEVEL", "WARNING")
     CACHE_ANALYSIS = get_env("CACHE_ANALYSIS", "True").lower() in ("true", "1", "yes")
+    METRICS_CONFIG_PATH = get_env("METRICS_CONFIG_PATH", os.path.join(os.path.dirname(os.path.dirname(__file__)), "metricsConfig.json"))
 
     def as_dict(self):
         """Return settings as a dictionary."""
@@ -28,6 +30,12 @@ class Settings:
             "MAX_WORKERS": self.MAX_WORKERS,
             "LOG_LEVEL": self.LOG_LEVEL,
             "CACHE_ANALYSIS": self.CACHE_ANALYSIS,
+            "METRICS_CONFIG_PATH": self.METRICS_CONFIG_PATH,
         }
+
+    def load_metrics_config(self) -> Dict[str, Any]:
+        """Load metrics configuration from the configured JSON file."""
+        with open(self.METRICS_CONFIG_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
 
 settings = Settings()

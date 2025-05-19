@@ -57,7 +57,7 @@ class ValidationError extends Error {
     this.name = 'ValidationError';
     this.field = field;
     this.timestamp = new Date();
-    
+
     // Capture stack trace
     if (Error.captureStackTrace) {
       Error.captureStackTrace(this, ValidationError);
@@ -79,7 +79,7 @@ const Utils = {
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     return typeof email === 'string' && emailRegex.test(email);
   },
-  
+
   /**
    * Deep clones an object
    * @param {Object} obj - Object to clone
@@ -89,15 +89,15 @@ const Utils = {
     if (obj === null || typeof obj !== 'object') {
       return obj;
     }
-    
+
     if (obj instanceof Date) {
       return new Date(obj.getTime());
     }
-    
+
     if (obj instanceof Array) {
       return obj.map(item => this.deepClone(item));
     }
-    
+
     if (obj instanceof Map) {
       const clonedMap = new Map();
       for (const [key, value] of obj.entries()) {
@@ -105,7 +105,7 @@ const Utils = {
       }
       return clonedMap;
     }
-    
+
     if (obj instanceof Set) {
       const clonedSet = new Set();
       for (const item of obj) {
@@ -113,17 +113,17 @@ const Utils = {
       }
       return clonedSet;
     }
-    
+
     const clonedObj = {};
     for (const key in obj) {
       if (Object.prototype.hasOwnProperty.call(obj, key)) {
         clonedObj[key] = this.deepClone(obj[key]);
       }
     }
-    
+
     return clonedObj;
   },
-  
+
   /**
    * Formats a date to a string
    * @param {Date} date - Date to format
@@ -134,7 +134,7 @@ const Utils = {
     if (!(date instanceof Date)) {
       throw new ValidationError('date', 'Must be a Date object');
     }
-    
+
     switch (format) {
       case 'ISO':
         return date.toISOString();
@@ -151,7 +151,7 @@ const Utils = {
         return date.toString();
     }
   },
-  
+
   /**
    * Generate a random ID
    * @param {number} [length=8] - Length of the ID
@@ -181,34 +181,34 @@ class Person {
    */
   constructor(firstName, lastName, age, options = {}) {
     this._validateConstructorArgs(firstName, lastName, age);
-    
+
     /** @type {string} */
     this._firstName = firstName;
-    
+
     /** @type {string} */
     this._lastName = lastName;
-    
+
     /** @type {number} */
     this._age = age;
-    
+
     /** @type {string|null} */
     this._email = options.email || null;
-    
+
     /** @type {Address[]} */
     this._addresses = options.addresses || [];
-    
+
     /** @type {Map<string, any>} */
     this._metadata = options.metadata || new Map();
-    
+
     /** @type {Date} */
     this._createdAt = new Date();
-    
+
     // Validate email if provided
     if (this._email !== null && !Utils.isValidEmail(this._email)) {
       throw new ValidationError('email', 'Invalid email format');
     }
   }
-  
+
   /**
    * Validate constructor arguments
    * @private
@@ -221,82 +221,82 @@ class Person {
     if (typeof firstName !== 'string' || firstName.trim() === '') {
       throw new ValidationError('firstName', 'First name is required');
     }
-    
+
     if (typeof lastName !== 'string' || lastName.trim() === '') {
       throw new ValidationError('lastName', 'Last name is required');
     }
-    
+
     if (typeof age !== 'number' || age < 0 || age > 120 || !Number.isInteger(age)) {
       throw new ValidationError('age', 'Age must be an integer between 0 and 120');
     }
   }
-  
+
   // Getters and setters for properties
-  
+
   /** @type {string} */
   get firstName() {
     return this._firstName;
   }
-  
+
   set firstName(value) {
     if (typeof value !== 'string' || value.trim() === '') {
       throw new ValidationError('firstName', 'First name is required');
     }
     this._firstName = value;
   }
-  
+
   /** @type {string} */
   get lastName() {
     return this._lastName;
   }
-  
+
   set lastName(value) {
     if (typeof value !== 'string' || value.trim() === '') {
       throw new ValidationError('lastName', 'Last name is required');
     }
     this._lastName = value;
   }
-  
+
   /** @type {number} */
   get age() {
     return this._age;
   }
-  
+
   set age(value) {
     if (typeof value !== 'number' || value < 0 || value > 120 || !Number.isInteger(value)) {
       throw new ValidationError('age', 'Age must be an integer between 0 and 120');
     }
     this._age = value;
   }
-  
+
   /** @type {string|null} */
   get email() {
     return this._email;
   }
-  
+
   set email(value) {
     if (value !== null && !Utils.isValidEmail(value)) {
       throw new ValidationError('email', 'Invalid email format');
     }
     this._email = value;
   }
-  
+
   /** @type {string} */
   get fullName() {
     return `${this._firstName} ${this._lastName}`;
   }
-  
+
   /** @type {Date} */
   get createdAt() {
     return new Date(this._createdAt);
   }
-  
+
   /** @type {Address|null} */
   get primaryAddress() {
     const primary = this._addresses.find(addr => addr.isPrimary);
     return primary || (this._addresses.length > 0 ? this._addresses[0] : null);
   }
-  
+
   /**
    * Adds an address to the person
    * @param {Address} address - Address to add
@@ -306,7 +306,7 @@ class Person {
     if (!address || typeof address !== 'object') {
       throw new ValidationError('address', 'Invalid address object');
     }
-    
+
     // Ensure required fields
     const requiredFields = ['street', 'city', 'state', 'zipCode'];
     for (const field of requiredFields) {
@@ -314,24 +314,24 @@ class Person {
         throw new ValidationError(field, `${field} is required for address`);
       }
     }
-    
+
     // Set defaults
     const newAddress = {
       ...address,
       country: address.country || 'USA',
       isPrimary: !!address.isPrimary
     };
-    
+
     // If this is primary, remove primary from others
     if (newAddress.isPrimary) {
       for (const addr of this._addresses) {
         addr.isPrimary = false;
       }
     }
-    
+
     this._addresses.push(newAddress);
   }
-  
+
   /**
    * Gets metadata value
    * @param {string} key - Metadata key
@@ -340,7 +340,7 @@ class Person {
   getMetadata(key) {
     return this._metadata.get(key);
   }
-  
+
   /**
    * Sets metadata value
    * @param {string} key - Metadata key
@@ -350,7 +350,7 @@ class Person {
   setMetadata(key, value) {
     this._metadata.set(key, value);
   }
-  
+
   /**
    * Convert the person to a plain object
    * @returns {Object} Plain object representation
@@ -360,7 +360,7 @@ class Person {
     this._metadata.forEach((value, key) => {
       metadata[key] = value;
     });
-    
+
     return {
       firstName: this._firstName,
       lastName: this._lastName,
@@ -372,7 +372,7 @@ class Person {
       createdAt: this._createdAt.toISOString()
     };
   }
-  
+
   /**
    * Create a Person instance from a plain object
    * @param {Object} data - Object with person data
@@ -382,26 +382,26 @@ class Person {
     if (!data || typeof data !== 'object') {
       throw new ValidationError('data', 'Invalid data format');
     }
-    
+
     const metadata = new Map();
     if (data.metadata && typeof data.metadata === 'object') {
       Object.entries(data.metadata).forEach(([key, value]) => {
         metadata.set(key, value);
       });
     }
-    
+
     const options = {
       email: data.email || null,
       addresses: Array.isArray(data.addresses) ? [...data.addresses] : [],
       metadata
     };
-    
+
     const person = new Person(data.firstName, data.lastName, data.age, options);
-    
+
     if (data.createdAt) {
       person._createdAt = new Date(data.createdAt);
     }
-    
+
     return person;
   }
 }
@@ -423,66 +423,66 @@ class Employee extends Person {
    */
   constructor(firstName, lastName, age, employeeId, department, salary, options = {}) {
     super(firstName, lastName, age, options);
-    
+
     if (typeof employeeId !== 'string' || !employeeId) {
       throw new ValidationError('employeeId', 'Employee ID is required');
     }
-    
+
     if (typeof department !== 'string' || !department) {
       throw new ValidationError('department', 'Department is required');
     }
-    
+
     if (typeof salary !== 'number' || salary < 0) {
       throw new ValidationError('salary', 'Salary must be a positive number');
     }
-    
+
     /** @type {string} */
     this._employeeId = employeeId;
-    
+
     /** @type {string} */
     this._department = department;
-    
+
     /** @type {number} */
     this._salary = salary;
-    
+
     /** @type {Date} */
     this._hireDate = new Date();
   }
-  
+
   /** @type {string} */
   get employeeId() {
     return this._employeeId;
   }
-  
+
   /** @type {string} */
   get department() {
     return this._department;
   }
-  
+
   set department(value) {
     if (typeof value !== 'string' || !value) {
       throw new ValidationError('department', 'Department is required');
     }
     this._department = value;
   }
-  
+
   /** @type {number} */
   get salary() {
     return this._salary;
   }
-  
+
   set salary(value) {
     if (typeof value !== 'number' || value < 0) {
       throw new ValidationError('salary', 'Salary must be a positive number');
     }
     this._salary = value;
   }
-  
+
   /** @type {Date} */
   get hireDate() {
     return new Date(this._hireDate);
   }
-  
+
   /**
    * Gives the employee a raise
    * @param {number} amount - Amount to increase salary
@@ -495,7 +495,7 @@ class Employee extends Person {
     this._salary += amount;
     return this._salary;
   }
-  
+
   /**
    * Calculate annual bonuses
    * @param {number} [performanceRating=3] - Rating from 1-5
@@ -508,10 +508,10 @@ class Employee extends Person {
         performanceRating > 5) {
       throw new ValidationError('performanceRating', 'Rating must be between 1 and 5');
     }
-    
+
     // Complex logic with conditional branches (high cyclomatic complexity)
     let bonusPercentage = 0;
-    
+
     // Base on performance rating
     if (performanceRating < 2) {
       // Poor performance, no bonus
@@ -529,7 +529,7 @@ class Employee extends Person {
       // Exceptional performance
       bonusPercentage = 0.1;
     }
-    
+
     // Additional factors
     // Department-specific adjustments
     if (this._department === 'Sales') {
@@ -539,7 +539,7 @@ class Employee extends Person {
     } else if (this._department === 'Executive') {
       bonusPercentage += 0.05;
     }
-    
+
     // Tenure adjustments
     const years = this.calculateYearsOfService();
     if (years < 1) {
@@ -552,18 +552,18 @@ class Employee extends Person {
       // Long-term loyalty bonus
       bonusPercentage += 0.04;
     }
-    
+
     // Salary level adjustments (inversely proportional)
     if (this._salary > 150000) {
       bonusPercentage *= 0.85; // Reduced percentage for high earners
     } else if (this._salary < 50000) {
       bonusPercentage *= 1.1; // Increased percentage for lower earners
     }
-    
+
     // Calculate and return the final bonus amount
     return Math.round(this._salary * bonusPercentage);
   }
-  
+
   /**
    * Calculate years of service
    * @returns {number} Years with the company
@@ -574,7 +574,7 @@ class Employee extends Person {
     const diffYears = diffTime / (1000 * 60 * 60 * 24 * 365.25);
     return diffYears;
   }
-  
+
   /**
    * Override toJSON to include employee-specific fields
    * @returns {Object} Plain object representation
@@ -587,7 +587,7 @@ class Employee extends Person {
     data.hireDate = this._hireDate.toISOString();
     return data;
   }
-  
+
   /**
    * Create an Employee instance from a plain object
    * @param {Object} data - Object with employee data
@@ -597,20 +597,20 @@ class Employee extends Person {
     if (!data || typeof data !== 'object') {
       throw new ValidationError('data', 'Invalid data format');
     }
-    
+
     const metadata = new Map();
     if (data.metadata && typeof data.metadata === 'object') {
       Object.entries(data.metadata).forEach(([key, value]) => {
         metadata.set(key, value);
       });
     }
-    
+
     const options = {
       email: data.email || null,
       addresses: Array.isArray(data.addresses) ? [...data.addresses] : [],
       metadata
     };
-    
+
     const employee = new Employee(
       data.firstName,
       data.lastName,
@@ -620,15 +620,15 @@ class Employee extends Person {
       data.salary,
       options
     );
-    
+
     if (data.createdAt) {
       employee._createdAt = new Date(data.createdAt);
     }
-    
+
     if (data.hireDate) {
       employee._hireDate = new Date(data.hireDate);
     }
-    
+
     return employee;
   }
 }
@@ -640,7 +640,7 @@ class Employee extends Person {
 class PersonRepository {
   /** @type {PersonRepository|null} */
   static _instance = null;
-  
+
   /**
    * Create a PersonRepository (or return the existing singleton instance)
    * @returns {PersonRepository} Repository instance
@@ -650,16 +650,16 @@ class PersonRepository {
     if (PersonRepository._instance) {
       return PersonRepository._instance;
     }
-    
+
     /** @type {Map<string, Person>} */
     this._people = new Map();
-    
+
     /** @type {Function[]} */
     this._listeners = [];
-    
+
     PersonRepository._instance = this;
   }
-  
+
   /**
    * Adds a person to the repository
    * @param {Person} person - Person to add
@@ -669,16 +669,16 @@ class PersonRepository {
     if (!(person instanceof Person)) {
       throw new ValidationError('person', 'Must be a Person instance');
     }
-    
+
     const id = Utils.generateId();
     this._people.set(id, person);
-    
+
     // Notify listeners
     this._notifyListeners('add', { id, person });
-    
+
     return id;
   }
-  
+
   /**
    * Gets a person by ID
    * @param {string} id - Person ID
@@ -687,7 +687,7 @@ class PersonRepository {
   getById(id) {
     return this._people.get(id);
   }
-  
+
   /**
    * Updates a person
    * @param {string} id - Person ID
@@ -698,19 +698,19 @@ class PersonRepository {
     if (!(person instanceof Person)) {
       throw new ValidationError('person', 'Must be a Person instance');
     }
-    
+
     if (!this._people.has(id)) {
       return false;
     }
-    
+
     this._people.set(id, person);
-    
+
     // Notify listeners
     this._notifyListeners('update', { id, person });
-    
+
     return true;
   }
-  
+
   /**
    * Removes a person
    * @param {string} id - Person ID
@@ -721,15 +721,15 @@ class PersonRepository {
     if (!person) {
       return false;
     }
-    
+
     this._people.delete(id);
-    
+
     // Notify listeners
     this._notifyListeners('remove', { id, person });
-    
+
     return true;
   }
-  
+
   /**
    * Finds people matching criteria
    * @param {Function} predicate - Filter function
@@ -744,7 +744,7 @@ class PersonRepository {
     }
     return results;
   }
-  
+
   /**
    * Finds people by name (first or last)
    * @param {string} name - Name to search for
@@ -757,7 +757,7 @@ class PersonRepository {
       return fullName.includes(searchName);
     });
   }
-  
+
   /**
    * Finds people within an age range
    * @param {number} minAge - Minimum age
@@ -767,7 +767,7 @@ class PersonRepository {
   findByAgeRange(minAge, maxAge) {
     return this.find(person => person.age >= minAge && person.age <= maxAge);
   }
-  
+
   /**
    * Gets all employees
    * @returns {Array<{id: string, person: Employee}>} Employees with their IDs
@@ -775,7 +775,7 @@ class PersonRepository {
   getAllEmployees() {
     return this.find(person => person instanceof Employee);
   }
-  
+
   /**
    * Adds a change listener
    * @param {Function} listener - Callback function
@@ -787,7 +787,7 @@ class PersonRepository {
     }
     this._listeners.push(listener);
   }
-  
+
   /**
    * Removes a change listener
    * @param {Function} listener - Callback function to remove
@@ -801,7 +801,7 @@ class PersonRepository {
     }
     return false;
   }
-  
+
   /**
    * Notifies listeners of changes
    * @private
@@ -818,7 +818,7 @@ class PersonRepository {
       }
     }
   }
-  
+
   /**
    * Gets statistical information about the people in the repository
    * @returns {Object} Statistics
@@ -843,20 +843,20 @@ class PersonRepository {
       oldestAge: 0,
       youngestAge: Infinity
     };
-    
+
     if (this._people.size === 0) {
       stats.youngestAge = 0;
       return stats;
     }
-    
+
     let totalAge = 0;
-    
+
     for (const person of this._people.values()) {
       // Age statistics
       totalAge += person.age;
       stats.oldestAge = Math.max(stats.oldestAge, person.age);
       stats.youngestAge = Math.min(stats.youngestAge, person.age);
-      
+
       // Age demographic groups
       if (person.age < 18) {
         stats.demographics.ageGroups.minor++;
@@ -869,11 +869,11 @@ class PersonRepository {
       } else {
         stats.demographics.ageGroups.senior++;
       }
-      
+
       // Employee statistics
       if (person instanceof Employee) {
         stats.demographics.employees.count++;
-        
+
         // Count by department
         const dept = person.department;
         if (!stats.demographics.employees.byDepartment[dept]) {
@@ -882,9 +882,9 @@ class PersonRepository {
         stats.demographics.employees.byDepartment[dept]++;
       }
     }
-    
+
     stats.averageAge = totalAge / this._people.size;
-    
+
     return stats;
   }
 }
@@ -909,7 +909,7 @@ class DataProcessor {
     this._processedItems = 0;
     this._processingTimes = [];
   }
-  
+
   /**
    * Get average processing time
    * @returns {number|null} Average time or null if no data
@@ -921,7 +921,7 @@ class DataProcessor {
     const sum = this._processingTimes.reduce((a, b) => a + b, 0);
     return sum / this._processingTimes.length;
   }
-  
+
   /**
    * Process a single item with retry logic
    * @param {any} item - Item to process
@@ -931,15 +931,15 @@ class DataProcessor {
   async processItem(item, options = {}) {
     const maxRetries = options.maxRetries || this.options.maxRetries;
     let lastError = null;
-    
+
     // Try processing with retries
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         console.log(`Processing attempt ${attempt} for ${JSON.stringify(item)}`);
-        
+
         // Track processing time
         const startTime = Date.now();
-        
+
         // Apply timeout to the processing
         const result = await Promise.race([
           this._doProcessing(item, options),
@@ -949,19 +949,19 @@ class DataProcessor {
             }, this.options.timeout);
           })
         ]);
-        
+
         // Record processing time
         const endTime = Date.now();
         this._processingTimes.push(endTime - startTime);
-        
+
         // Increment processed counter
         this._processedItems++;
-        
+
         return result;
       } catch (error) {
         console.warn(`Attempt ${attempt} failed:`, error.message);
         lastError = error;
-        
+
         // Don't wait on the last attempt
         if (attempt < maxRetries) {
           // Exponential backoff
@@ -970,11 +970,11 @@ class DataProcessor {
         }
       }
     }
-    
+
     // If we get here, all retries failed
     throw lastError;
   }
-  
+
   /**
    * Internal processing method
    * @protected
@@ -986,7 +986,7 @@ class DataProcessor {
     // Base implementation - override in subclasses
     return item;
   }
-  
+
   /**
    * Process a batch of items in parallel
    * @param {Array<any>} items - Items to process
@@ -998,11 +998,11 @@ class DataProcessor {
     if (!Array.isArray(items)) {
       throw new ValidationError('items', 'Must be an array');
     }
-    
+
     const concurrency = options.concurrency || 5;
     const results = [];
     const errors = [];
-    
+
     // Process in chunks to limit concurrency
     for (let i = 0; i < items.length; i += concurrency) {
       const chunk = items.slice(i, i + concurrency);
@@ -1014,9 +1014,9 @@ class DataProcessor {
           return { index: i + index, error };
         }
       });
-      
+
       const chunkResults = await Promise.all(chunkPromises);
-      
+
       // Collect results and errors
       for (const { index, result, error } of chunkResults) {
         if (error) {
@@ -1027,7 +1027,7 @@ class DataProcessor {
         }
       }
     }
-    
+
     // If any errors occurred, attach them to the results
     if (errors.length > 0) {
       Object.defineProperty(results, 'errors', {
@@ -1035,7 +1035,7 @@ class DataProcessor {
         enumerable: false
       });
     }
-    
+
     return results;
   }
 }
@@ -1052,7 +1052,7 @@ class PersonProcessor extends DataProcessor {
   constructor(options = {}) {
     super('PersonProcessor', options);
   }
-  
+
   /**
    * Process a person
    * @protected
@@ -1064,10 +1064,10 @@ class PersonProcessor extends DataProcessor {
     if (!(person instanceof Person)) {
       throw new ValidationError('person', 'Must be a Person instance');
     }
-    
+
     // Simulate async processing
     await new Promise(resolve => setTimeout(resolve, 50));
-    
+
     const result = {
       id: options.id || null,
       fullName: person.fullName,
@@ -1075,12 +1075,12 @@ class PersonProcessor extends DataProcessor {
       email: person.email,
       processingTime: new Date().toISOString()
     };
-    
+
     // Add address if available
     if (person.primaryAddress) {
       result.address = person.primaryAddress;
     }
-    
+
     // Additional processing for employees
     if (person instanceof Employee) {
       result.employeeInfo = {
@@ -1091,10 +1091,10 @@ class PersonProcessor extends DataProcessor {
         projectedBonus: person.calculateBonus()
       };
     }
-    
+
     return result;
   }
-  
+
   /**
    * Assigns people to teams based on skills and capacity
    * @param {Array<Employee>} employees - Employees to assign
@@ -1105,18 +1105,18 @@ class PersonProcessor extends DataProcessor {
     if (!Array.isArray(employees) || !Array.isArray(teams)) {
       throw new ValidationError('input', 'Employees and teams must be arrays');
     }
-    
+
     // Validate employees
     for (const emp of employees) {
       if (!(emp instanceof Employee)) {
         throw new ValidationError('employees', 'All employees must be Employee instances');
       }
     }
-    
+
     // Complex algorithm with high cyclomatic complexity
     const assignments = {};
     const unassigned = [];
-    
+
     // Initialize team assignments
     for (const team of teams) {
       assignments[team.id] = {
@@ -1125,17 +1125,17 @@ class PersonProcessor extends DataProcessor {
         remainingCapacity: team.capacity || 0
       };
     }
-    
+
     // First pass: assign employees with exact department match
     for (const emp of employees) {
       let assigned = false;
-      
+
       for (const team of teams) {
         // Skip teams at capacity
         if (assignments[team.id].remainingCapacity <= 0) {
           continue;
         }
-        
+
         // Exact department match is a priority
         if (team.department === emp.department) {
           assignments[team.id].members.push({
@@ -1147,27 +1147,27 @@ class PersonProcessor extends DataProcessor {
           break;
         }
       }
-      
+
       if (!assigned) {
         unassigned.push(emp);
       }
     }
-    
+
     // Second pass: assign remaining employees based on other criteria
     const stillUnassigned = [];
     for (const emp of unassigned) {
       let bestTeamId = null;
       let bestScore = -1;
-      
+
       for (const team of teams) {
         // Skip teams at capacity
         if (assignments[team.id].remainingCapacity <= 0) {
           continue;
         }
-        
+
         // Calculate a score for this employee-team match
         let score = 0;
-        
+
         // Experience bonus
         const yearsOfService = emp.calculateYearsOfService();
         if (yearsOfService > 5) {
@@ -1175,7 +1175,7 @@ class PersonProcessor extends DataProcessor {
         } else if (yearsOfService > 2) {
           score += 1;
         }
-        
+
         // Bonus for similar departments (using simple string matching)
         if (team.department && emp.department) {
           if (team.department.includes(emp.department) || 
@@ -1183,14 +1183,14 @@ class PersonProcessor extends DataProcessor {
             score += 1;
           }
         }
-        
+
         // Update best match if this is better
         if (score > bestScore) {
           bestScore = score;
           bestTeamId = team.id;
         }
       }
-      
+
       // Assign to best team if found, otherwise mark as unassigned
       if (bestTeamId !== null) {
         assignments[bestTeamId].members.push({
@@ -1205,7 +1205,7 @@ class PersonProcessor extends DataProcessor {
         });
       }
     }
-    
+
     return {
       assignments,
       unassigned: stillUnassigned
@@ -1229,12 +1229,12 @@ module.exports = {
 function main() {
   // Create repository
   const repo = new PersonRepository();
-  
+
   // Add change listener
   repo.addChangeListener((event, data) => {
     console.log(`Person ${event} event:`, data.id);
   });
-  
+
   // Create addresses
   const address1 = {
     street: '123 Main St',
@@ -1243,14 +1243,14 @@ function main() {
     zipCode: '12345',
     isPrimary: true
   };
-  
+
   const address2 = {
     street: '456 Oak Ave',
     city: 'Othertown',
     state: 'NY',
     zipCode: '67890'
   };
-  
+
   // Create people
   try {
     // Create a regular person
@@ -1258,7 +1258,7 @@ function main() {
       email: 'john.doe@example.com'
     });
     john.addAddress(address1);
-    
+
     // Create an employee
     const jane = new Employee(
       'Jane',
@@ -1270,31 +1270,31 @@ function main() {
       { email: 'jane.smith@example.com' }
     );
     jane.addAddress(address2);
-    
+
     // Add to repository
     const johnId = repo.add(john);
     const janeId = repo.add(jane);
-    
+
     console.log('Added people with IDs:', johnId, janeId);
-    
+
     // Find by name
     const results = repo.findByName('Smith');
     console.log('Found people:', results.length);
-    
+
     // Get stats
     const stats = repo.getStats();
     console.log('Repository stats:', stats);
-    
+
     // Process people
     const processor = new PersonProcessor();
-    
+
     // Define async function for demo
     async function processPeople() {
       const allPeople = [...repo._people.entries()].map(([id, person]) => ({
         id,
         person
       }));
-      
+
       const peopleToProcess = allPeople.map(item => item.person);
       try {
         const results = await processor.processBatch(peopleToProcess, {
@@ -1305,10 +1305,10 @@ function main() {
         console.error('Processing error:', error);
       }
     }
-    
+
     // Run async function
     processPeople();
-    
+
   } catch (error) {
     console.error('Error in main:', error);
   }

@@ -102,3 +102,4 @@ class AnalysisSummary(BaseModel):
     errors: List[str]
     results: List[FileAnalysisResult] = []
     metrics_summary: Dict[str, Dict[str, float]] = {}
+    evaluation: Dict[str, str] = {}
