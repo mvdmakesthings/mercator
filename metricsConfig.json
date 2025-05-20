@@ -190,7 +190,7 @@
     },
     "dead_methods": {
       "min": 0,
-      "max": 0,
+      "max": 10,
       "type": "total",
       "severity": {
         "warning": 1,
@@ -201,7 +201,7 @@
     },
     "percent_dead_methods": {
       "min": 0,
-      "max": 0,
+      "max": 5,
       "type": "percentage",
       "severity": {
         "warning": 1,

@@ -84,7 +84,7 @@ def test_cyclomatic_multiple_classes():
             if (a) {}
         }
     }
-    
+
     class B {
         void method2() {
             if (b) {}
@@ -139,7 +139,7 @@ def test_cyclomatic_edge_cases():
     result1 = calculate_cyclomatic_complexity_metrics(code1, ["Empty"])
     assert result1["max_cyclomatic_complexity"] == 0
     assert result1["avg_cyclomatic_complexity"] == 0.0
-    
+
     # Class with try-catch
     code2 = '''
     class ExceptionHandling {

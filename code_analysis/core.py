@@ -147,12 +147,12 @@ def create_analysis_summary(
             file_metrics = result.metrics.copy()
             file_metrics['filepath'] = result.filepath
             file_metrics_list.append(file_metrics)
-    
+
     # Calculate codebase-level metrics if there are file metrics
     codebase_metrics = {}
     if file_metrics_list:
         codebase_metrics = calculate_codebase_metrics(file_metrics_list)
-    
+
     summary = AnalysisSummary(
         analyzed_files=len(results),
         failed_files=len(errors),
@@ -172,17 +172,17 @@ def create_analysis_summary(
 def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = False) -> str:
     """
     Create a human-readable summary of codebase metrics with thresholds and status.
-    
+
     Args:
         codebase_metrics: Dictionary of codebase-level metrics
         detailed: Whether to include detailed information about all metrics
-        
+
     Returns:
         String containing the formatted summary
     """
     if not codebase_metrics:
         return "No codebase metrics available."
-    
+
     try:
         metrics_config = settings.load_metrics_config()["metrics"]
         weights = settings.load_metrics_config().get("weights", {})
@@ -190,7 +190,7 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
         metrics_config = {}
         weights = {}
         logging.warning("Failed to load metrics configuration: %s", e)
-    
+
     # Helper to format values and thresholds for display
     def _fmt_metric_value(val, metric_type):
         if metric_type == "percentage":
@@ -199,17 +199,17 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
             if isinstance(val, (list, tuple)):
                 return [f"{v:.0f}%" if v > 1 else f"{v*100:.0f}%" for v in val]
         return val
-    
+
     # Format overall health score
     summary_lines = []
-    
+
     if "overall_codebase_health" in codebase_metrics:
         health_score = codebase_metrics["overall_codebase_health"] * 100  # Convert to percentage
         summary_lines.append(f"Overall Codebase Health: {health_score:.1f}%")
-    
+
     summary_lines.append(f"Files Analyzed: {codebase_metrics.get('files_analyzed', 0)}")
     summary_lines.append("")
-    
+
     # Group metrics by their evaluation status
     metric_groups = {
         "critical": [],
@@ -218,7 +218,7 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
         "normal": [],
         "unknown": []
     }
-    
+
     # Collect metrics with their details
     for metric_name, value in sorted(codebase_metrics.items()):
         # Skip special keys and derived metrics
@@ -226,12 +226,12 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
             any(metric_name.endswith(suffix) for suffix in ["_min", "_max", "_avg", "_total"]) or
             metric_name.endswith("_evaluation")):
             continue
-        
+
         # Get evaluation results if available
         eval_key = f"{metric_name}_evaluation"
         evaluation = codebase_metrics.get(eval_key, {"severity": "unknown"})
         severity = evaluation.get("severity", "unknown")
-        
+
         # Gather metric details
         metric_info = {
             "name": metric_name,
@@ -240,11 +240,11 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
             "config": metrics_config.get(metric_name, {}),
             "evaluation": evaluation
         }
-        
+
         # Group by severity
         if severity in metric_groups:
             metric_groups[severity].append(metric_info)
-    
+
     # Format metrics by severity group
     for severity, metrics in [
         ("critical", metric_groups["critical"]), 
@@ -273,7 +273,7 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
                     f"  • {metric['name']}: {value_disp} "
                     f"({comparison} threshold {threshold_info}) - {config.get('description', '')}"
                 )
-    
+
     if detailed:
         # Add all metrics in normal state
         if metric_groups["normal"]:
@@ -292,7 +292,7 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
                 summary_lines.append(
                     f"  • {metric['name']}: {value_disp} {bounds}"
                 )
-    
+
     # Add file-level summary if available
     if "file_metrics" in codebase_metrics and detailed:
         worst_files = []
@@ -302,7 +302,7 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
                     file_metric["filepath"], 
                     file_metric["overall_code_health"]
                 ))
-        
+
         if worst_files:
             # Sort by health score (lowest first)
             worst_files.sort(key=lambda x: x[1])
@@ -310,7 +310,7 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
             for filepath, health in worst_files[:5]:  # Show top 5 worst files
                 health_percent = health * 100
                 summary_lines.append(f"  • {filepath}: {health_percent:.1f}% health score")
-    
+
     return "\n".join(summary_lines)
 
 def analyze_and_display(
@@ -322,14 +322,14 @@ def analyze_and_display(
 ) -> str:
     """
     Analyze a codebase and return a human-readable summary of the results.
-    
+
     Args:
         directory: Root directory to search for files
         language: Optional filter to only analyze files of a specific language
         output_dir: Optional directory to write individual file analysis results
         output_path: Optional path to write summary to disk
         detailed: Whether to show detailed metrics information
-        
+
     Returns:
         String containing the formatted summary
     """
@@ -339,11 +339,11 @@ def analyze_and_display(
         output_dir=output_dir,
         max_workers=settings.MAX_WORKERS
     )
-    
+
     summary = create_analysis_summary(
         results=results,
         errors=errors,
         output_path=output_path
     )
-    
+
     return display_metrics_summary(summary.codebase_metrics, detailed)

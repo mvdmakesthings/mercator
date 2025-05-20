@@ -39,7 +39,7 @@ def test_loc_multiline_comments():
         int process(int x) {
             return x * 2;
         }
-        
+
         /*
         Another multi-line
         block comment
@@ -60,10 +60,10 @@ def test_loc_mixed_content():
     code = '''
     class MixedContent {
         int x = 5; // Initialize x
-        
+
         // Method to process x
         int processX() { return x * 2; } // Double x
-        
+
         /* Calculate
         the sum */ int calculate(int a, int b) {
             return a + b; // Return sum
@@ -88,12 +88,12 @@ def test_loc_comments_only():
     """Test file with only comments and blank lines"""
     code = '''
     // This file contains only comments
-    
+
     /* 
     No actual code
     just documentation
     */
-    
+
     // More comments here
     '''
     result = calculate_loc_metrics(code)

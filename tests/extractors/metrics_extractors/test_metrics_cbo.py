@@ -21,7 +21,7 @@ def test_coupling_between_objects():
     assert metrics["max_cbo"] >= 1
     assert "avg_cbo" in metrics
     assert metrics["avg_cbo"] > 0
-    
+
 def test_no_coupling():
     code = '''
     class A {

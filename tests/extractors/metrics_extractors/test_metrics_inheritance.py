@@ -70,7 +70,7 @@ def test_multiple_inheritance():
     assert "max_inheritance_depth" in metrics
     assert "max_children" in metrics
     assert metrics["max_inheritance_depth"] >= 2
-    
+
 def test_interface_inheritance():
     """Test for interface inheritance patterns"""
     code = '''
@@ -82,7 +82,7 @@ def test_interface_inheritance():
     # Test that interfaces are counted in inheritance metrics, but note implementation specifics
     assert metrics["max_inheritance_depth"] >= 1  # At least one level
     assert "max_children" in metrics
-    
+
 def test_inheritance_edge_cases():
     """Test edge cases for inheritance metrics"""
     # Since the implementation requires non-empty code, test with minimal code

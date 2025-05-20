@@ -31,29 +31,29 @@ def _get_class_names(code: str):
 def _evaluate_metric(metric_name, value, metrics_config):
     """
     Evaluate a metric against thresholds defined in the configuration.
-    
+
     Args:
         metric_name: Name of the metric to evaluate
         value: The metric value
         metrics_config: Configuration containing thresholds
-        
+
     Returns:
         Dictionary with evaluation results (severity level)
     """
     if metric_name not in metrics_config:
         return {"severity": "unknown"}
-    
+
     config = metrics_config[metric_name]
     severity_levels = config.get("severity", {})
     higher_is_better = config.get("higherIsBetter", False)
-    
+
     # Default severity is "normal"
     result = {"severity": "normal"}
-    
+
     # Check if metric is within bounds
     min_val = config.get("min", 0)
     max_val = config.get("max", float("inf"))
-    
+
     # For percentage metrics with range-based severity
     if config.get("type") == "percentage" and isinstance(next(iter(severity_levels.values()), None), list):
         for level, bounds in severity_levels.items():
@@ -78,7 +78,7 @@ def _evaluate_metric(metric_name, value, metrics_config):
                     if value > threshold:
                         result["severity"] = level
                         break
-    
+
     # Add additional context
     if isinstance(value, (int, float)) and isinstance(min_val, (int, float)) and isinstance(max_val, (int, float)):
         if min_val <= value <= max_val:
@@ -92,7 +92,7 @@ def _evaluate_metric(metric_name, value, metrics_config):
 
     result["weight"] = metrics_config.get("weights", {}).get(metric_name, 1)
     result["description"] = config.get("description", "")
-    
+
     return result
 
 # amazonq-ignore-next-line
@@ -176,16 +176,16 @@ def calculate_metrics(code: str):
 def calculate_codebase_metrics(file_metrics_list):
     """
     Calculate aggregate metrics for an entire codebase by combining individual file metrics.
-    
+
     Args:
         file_metrics_list: List of dictionaries containing metrics for each file
-        
+
     Returns:
         Dictionary with aggregated codebase metrics including min, max, total, and average values
     """
     if not file_metrics_list:
         return {}
-    
+
     # Get metrics configuration to determine how to aggregate each metric
     try:
         metrics_config = settings.load_metrics_config()["metrics"]
@@ -193,34 +193,34 @@ def calculate_codebase_metrics(file_metrics_list):
         # If config can't be loaded, use simple aggregation logic
         metrics_config = {}
         print(f"Warning: Could not load metrics configuration: {e}")
-    
+
     # Initialize result dictionary
     codebase_metrics = {
         "files_analyzed": len(file_metrics_list),
         "file_metrics": file_metrics_list  # Keep original metrics for reference if needed
     }
-    
+
     # Find all unique metrics across all files
     all_metrics = set()
     for file_metrics in file_metrics_list:
         all_metrics.update(key for key in file_metrics.keys() if not key.endswith("_evaluation"))
-    
+
     # For each metric, calculate aggregated values
     for metric_name in all_metrics:
         # Skip evaluation results
         if metric_name.endswith("_evaluation") or metric_name == "overall_code_health":
             continue
-        
+
         # Get all values for this metric across files (ignoring None/missing values)
         values = [
             file_metrics.get(metric_name) 
             for file_metrics in file_metrics_list 
             if metric_name in file_metrics and file_metrics.get(metric_name) is not None
         ]
-        
+
         if not values:
             continue  # Skip if no valid values found
-        
+
         # Calculate aggregated metrics
         try:
             # Handle numeric metrics
@@ -229,12 +229,12 @@ def calculate_codebase_metrics(file_metrics_list):
                 codebase_metrics[f"{metric_name}_max"] = max(values)
                 codebase_metrics[f"{metric_name}_total"] = sum(values)
                 codebase_metrics[f"{metric_name}_avg"] = sum(values) / len(values)
-                
+
                 # Get metric type from config to determine primary aggregation
                 metric_type = "total"  # Default type
                 if metric_name in metrics_config:
                     metric_type = metrics_config[metric_name].get("type", "total")
-                
+
                 # For metrics that are naturally averages, use the average as the main value
                 if metric_type == "average" or metric_name.startswith("avg_"):
                     codebase_metrics[metric_name] = codebase_metrics[f"{metric_name}_avg"]
@@ -250,7 +250,7 @@ def calculate_codebase_metrics(file_metrics_list):
                     codebase_metrics[metric_name] = sum(weighted_values) / total_size if total_size > 0 else 0
         except Exception as e:
             print(f"Warning: Failed to aggregate metric '{metric_name}': {e}")
-    
+
     # Evaluate the aggregated metrics against thresholds
     if metrics_config:
         evaluation_results = {}
@@ -260,36 +260,36 @@ def calculate_codebase_metrics(file_metrics_list):
                 not any(metric_name.endswith(suffix) for suffix in ["_min", "_max", "_avg", "_total"])):
                 evaluation = _evaluate_metric(metric_name, value, metrics_config)
                 evaluation_results[f"{metric_name}_evaluation"] = evaluation
-        
+
         # Add evaluation results to metrics dictionary
         codebase_metrics.update(evaluation_results)
-        
+
         # Calculate overall codebase health score
         weights = settings.load_metrics_config().get("weights", {})
         if weights:
             total_weighted_score = 0
             total_weight = 0
-            
+
             for metric_name, value in codebase_metrics.items():
                 if metric_name in weights and isinstance(value, (int, float)):
                     weight = weights[metric_name]
                     metric_config = metrics_config.get(metric_name, {})
-                    
+
                     # Normalize score between 0-1
                     min_val = metric_config.get("min", 0)
                     max_val = metric_config.get("max", value * 2)
                     range_val = max_val - min_val
-                    
+
                     if range_val > 0:
                         if metric_config.get("higherIsBetter", False):
                             normalized_score = min(1, max(0, (value - min_val) / range_val))
                         else:
                             normalized_score = min(1, max(0, 1 - (value - min_val) / range_val))
-                        
+
                         total_weighted_score += normalized_score * weight
                         total_weight += weight
-            
+
             if total_weight > 0:
                 codebase_metrics["overall_codebase_health"] = total_weighted_score / total_weight
-    
+
     return codebase_metrics

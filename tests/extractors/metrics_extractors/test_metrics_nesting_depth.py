@@ -148,7 +148,7 @@ def test_multiple_classes_nesting():
             }
         }
     }
-    
+
     class ClassB {
         void methodB() {
             if (a) {
@@ -175,7 +175,7 @@ def test_no_nesting():
             int y = 2;
             int z = x + y;
         }
-        
+
         void flatMethod2() {
             System.out.println("Hello");
             return;

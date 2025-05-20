@@ -36,9 +36,9 @@ def test_analyzer_registration():
 
     # Register the test analyzer
     AnalyzerRegistry.register("test_language", TestAnalyzer)
-    
+
     # Verify it was registered correctly
     assert AnalyzerRegistry.get_analyzer("test_language") is TestAnalyzer
-    
+
     # Clean up after test
     del AnalyzerRegistry.analyzers["test_language"]

@@ -23,27 +23,27 @@ def test_lcom_high_cohesion():
     class HighCohesion {
         private int x;
         private int y;
-        
+
         public void setX(int value) {
             this.x = value;
         }
-        
+
         public int getX() {
             return this.x;
         }
-        
+
         public void setY(int value) {
             this.y = value;
         }
-        
+
         public int getY() {
             return this.y;
         }
-        
+
         public int calculate() {
             return this.x + this.y;
         }
-        
+
         public void reset() {
             this.x = 0;
             this.y = 0;
@@ -62,19 +62,19 @@ def test_lcom_low_cohesion():
         private int b;
         private string c;
         private double d;
-        
+
         public void processA() {
             this.a = 10;
         }
-        
+
         public void processB() {
             this.b = 20;
         }
-        
+
         public void processC() {
             this.c = "test";
         }
-        
+
         public void processD() {
             this.d = 30.5;
         }
@@ -92,7 +92,7 @@ def test_lcom_multiple_classes():
         void methodA() { x = 1; }
         void methodB() { x = 2; }
     }
-    
+
     class B {
         int y;
         int z;
@@ -104,14 +104,14 @@ def test_lcom_multiple_classes():
     assert "max_lcom" in metrics
     assert "avg_lcom" in metrics
     # LCOM implementation specifics may vary by parser
-    
+
 def test_lcom_single_method():
     """Test LCOM with a class that has only one method"""
     code = '''
     class SingleMethod {
         private int x;
         private int y;
-        
+
         public void doEverything() {
             this.x = 1;
             this.y = 2;
@@ -138,15 +138,15 @@ def test_lcom_static_methods():
     class StaticMethods {
         private static int counter = 0;
         private int instanceVar;
-        
+
         public static void incrementCounter() {
             counter++;
         }
-        
+
         public static int getCounter() {
             return counter;
         }
-        
+
         public void setInstanceVar(int value) {
             this.instanceVar = value;
         }
