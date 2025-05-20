@@ -3,7 +3,6 @@ Analyzer for TypeScript source files.
 """
 
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
-from code_analysis.ast_parser import get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
 from code_analysis.extractors.metrics_extractors.metrics_calculator import (
     calculate_metrics
@@ -24,13 +23,14 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
     Extends JavaScriptAnalyzer since TypeScript is a superset of JavaScript.
     """
 
+    def get_language(self) -> str:
+        return "typescript"
+
     def analyze(self) -> FileAnalysisResult:
         """
         Analyze the file and return a FileAnalysisResult.
         """
-        parser = get_ast_parser("typescript")
-        tree = parser.parse(self.code)
-        root = tree
+        root = self.ast  # Use the base class's AST property
         classes = self.extract_classes(root)
         functions = self.extract_functions(root)
         file_metrics = calculate_metrics(self.code)
@@ -110,9 +110,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         deps = super().extract_dependencies()
 
         # Add TypeScript-specific imports (type imports)
-        parser = get_ast_parser("typescript")
-        tree = parser.parse(self.code)
-        for node in tree.root_node.children:
+        root = self.ast  # Use base class's parsed AST
+        for node in root.children:
             if node.type == "import_type":
                 for child in node.children:
                     if child.type == "string":

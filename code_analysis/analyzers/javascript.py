@@ -2,6 +2,8 @@
 Analyzer for JavaScript source files.
 """
 
+from typing import List
+
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
@@ -27,13 +29,15 @@ class JavaScriptAnalyzer(BaseAnalyzer):
     def __init__(self, filepath: str, code: str):
         super().__init__(filepath, code)
 
+    def get_language(self) -> str:
+        """Return the language identifier."""
+        return "javascript"
+
     def analyze(self) -> FileAnalysisResult:
         """
         Analyze the file and return a FileAnalysisResult.
         """
-        parser = get_ast_parser("javascript")
-        tree = parser.parse(self.code)
-        root = tree
+        root = self.ast  # Use the base class's AST property
         classes = self.extract_classes(root)
         functions = self.extract_functions(root)
         file_metrics = calculate_metrics(self.code)
@@ -54,13 +58,13 @@ class JavaScriptAnalyzer(BaseAnalyzer):
             errors=[],
         )
 
-    def extract_classes(self, root) -> list:
+    def extract_classes(self, root) -> List[ClassInfo]:
         """
         Extract class information from class declaration nodes.
         This includes the class name, doc comments, methods, fields, and base types.
         """
         classes = []
-        for node, siblings, idx, _ in self._walk_with_context(root):
+        for node, siblings, idx, _ in self.walk_ast(root):
             if node.type == "class_declaration":
                 classes.append(self.extract_class_info(node, siblings, idx))
         return classes
@@ -71,17 +75,17 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         This includes the function name, parameters, and doc comments.
         """
         functions = []
-        for node, siblings, idx, _ in self._walk_with_context(root):
-            if node.type in ("function_declaration", "arrow_function") and not self.is_class_child(node):
+        for node, siblings, idx, _ in self.walk_ast(root):
+            if node.type == "function_definition" and not self.is_class_child(node):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
 
-    def extract_class_info(self, node, siblings, idx):
+    def extract_class_info(self, node, siblings, idx) -> ClassInfo:
         """
         Extract class information from a class declaration node.
         """
         class_name = None
-        doc = self.get_preceding_comment(siblings, idx)
+        doc = self.get_documentation(node, siblings, idx)
         methods = []
         fields = []
         base_types = []
@@ -108,7 +112,7 @@ class JavaScriptAnalyzer(BaseAnalyzer):
                                 FieldInfo(
                                     name=field_name,
                                     type=None,  # JavaScript is dynamically typed
-                                    doc=self.get_preceding_comment(child.children, m_idx),
+                                    doc=self.get_documentation(member, child.children, m_idx),
                                 )
                             )
 
@@ -120,12 +124,12 @@ class JavaScriptAnalyzer(BaseAnalyzer):
             bases=base_types if base_types else None,
         )
 
-    def extract_function_info(self, node, siblings, idx):
+    def extract_function_info(self, node, siblings, idx) -> FunctionInfo:
         """
         Extract function information from a function declaration node.
         """
         func_name = None
-        func_doc = self.get_preceding_comment(siblings, idx)
+        func_doc = self.get_documentation(node, siblings, idx)
         parameters = []
 
         for child in node.children:
@@ -157,17 +161,11 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         Extract import dependencies from the code.
         """
         deps = []
-        parser = get_ast_parser("javascript")
-        tree = parser.parse(self.code)
-        for node in tree.root_node.children:
+        for node, _, _, _ in self.walk_ast(self.ast):
             if node.type == "import_statement":
                 for child in node.children:
-                    if child.type == "string":
-                        deps.append(self.get_text(child).strip('"\''))
-            elif node.type == "require_call":
-                for child in node.children:
-                    if child.type == "string":
-                        deps.append(self.get_text(child).strip('"\''))
+                    if child.type == "source":
+                        deps.append(self.get_text(child))
         return deps
 
     def is_class_child(self, node) -> bool:

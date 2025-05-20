@@ -17,6 +17,7 @@ from code_analysis.extractors.metrics_extractors.metrics_calculator import (
     calculate_codebase_metrics,
 )
 from code_analysis.language_detection import detect_language, get_glob_patterns
+from typing import List
 from code_analysis.models import AnalysisSummary, FileAnalysisResult
 from code_analysis.registry import AnalyzerRegistry
 from code_analysis.utils.progress import ProgressReporter, create_progress_reporter
@@ -153,6 +154,18 @@ def analyze_file(
         else:
             with open(filepath_str, "r", encoding="utf-8") as f:
                 code = f.read()
+            if not code.strip():
+                # Handle empty files by returning a basic analysis result
+                return FileAnalysisResult(
+                    filepath=filepath_str,
+                    language=detect_language(filepath_str),
+                    classes=[],
+                    functions=[],
+                    dependencies=[],
+                    metrics={},
+                    code_smells=[],
+                    errors=[],
+                )
             analyzer = analyzer_cls(filepath_str, code)
             result = analyzer.analyze()
 

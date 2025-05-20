@@ -8,6 +8,8 @@ from code_analysis.detectors.code_smells import detect_code_smells
 from code_analysis.extractors.metrics_extractors.metrics_calculator import (
     calculate_metrics,
 )
+from typing import List, Optional
+
 from code_analysis.models import (
     ClassInfo,
     Documentation,
@@ -25,6 +27,10 @@ class PythonAnalyzer(BaseAnalyzer):
 
     def __init__(self, filepath: str, code: str):
         super().__init__(filepath, code)
+
+    def get_language(self) -> str:
+        """Return the language identifier."""
+        return "python"
 
     def analyze(self) -> FileAnalysisResult:
         """
@@ -53,24 +59,24 @@ class PythonAnalyzer(BaseAnalyzer):
             errors=[],
         )
 
-    def extract_classes(self, root) -> list:
+    def extract_classes(self, root) -> List[ClassInfo]:
         """
         Extract class information from class definition nodes.
         This includes the class name, doc comments, methods, fields, and base types.
         """
         classes = []
-        for node, siblings, idx, _ in self._walk_with_context(root):
+        for node, siblings, idx, _ in self.walk_ast(root):
             if node.type == "class_definition":
                 classes.append(self.extract_class_info(node, siblings, idx))
         return classes
 
-    def extract_functions(self, root) -> list:
+    def extract_functions(self, root) -> List[FunctionInfo]:
         """
         Extract function information from function definition nodes.
         This includes the function name, parameters, and doc comments.
         """
         functions = []
-        for node, siblings, idx, _ in self._walk_with_context(root):
+        for node, siblings, idx, _ in self.walk_ast(root):
             if node.type == "function_definition" and not self.is_class_child(node):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
@@ -80,7 +86,7 @@ class PythonAnalyzer(BaseAnalyzer):
         Extract class information from a class definition node.
         """
         class_name = None
-        doc = self.get_preceding_comment(siblings, idx)
+        doc = self.get_documentation(node, siblings, idx)
         methods = []
         fields = []
         base_types = []
@@ -109,7 +115,7 @@ class PythonAnalyzer(BaseAnalyzer):
                                     FieldInfo(
                                         name=field_name,
                                         type=None,  # Python is dynamically typed
-                                        doc=self.get_preceding_comment(child.children, m_idx),
+                                        doc=self.get_documentation(child.children, child.children, m_idx),
                                     )
                                 )
 
@@ -126,7 +132,7 @@ class PythonAnalyzer(BaseAnalyzer):
         Extract function information from a function definition node.
         """
         func_name = None
-        func_doc = self.get_preceding_comment(siblings, idx)
+        func_doc = self.get_documentation(node, siblings, idx)
         parameters = []
 
         for child in node.children:
@@ -153,14 +159,13 @@ class PythonAnalyzer(BaseAnalyzer):
                 params.append(MethodParameter(name=self.get_text(child)))
         return params
 
-    def extract_dependencies(self) -> list:
+    def extract_dependencies(self) -> List[str]:
         """
         Extract import dependencies from the code.
         """
         deps = []
-        parser = get_ast_parser("python")
-        tree = parser.parse(self.code)
-        for node in tree.root_node.children:
+        ast = self.ast
+        for node, _, _, _ in self.walk_ast(ast):
             if node.type == "import_statement":
                 for child in node.children:
                     if child.type == "dotted_name":
