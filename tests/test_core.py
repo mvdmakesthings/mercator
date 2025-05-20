@@ -13,7 +13,8 @@ import pytest
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.core import (
-    AnalysisError,
+    AnalysisContext,
+    ConfigurationError,
     FileAnalysisError,
     analyze_file,
     analyze_files,
@@ -67,7 +68,8 @@ def test_analyze_file():
         try:
             # Test with valid file
             with tempfile.TemporaryDirectory() as temp_dir:
-                result = analyze_file(temp_file.name, output_dir=temp_dir)
+                context = AnalysisContext.create(output_dir=temp_dir)
+                result = analyze_file(temp_file.name, context)
 
                 # Check result properties
                 assert result is not None
@@ -89,7 +91,8 @@ def test_analyze_file():
                     assert saved_data["metrics"]["test_metric"] == 42
 
                 # Test with Path objects
-                result = analyze_file(Path(temp_file.name), output_dir=Path(temp_dir))
+                context = AnalysisContext.create(output_dir=str(Path(temp_dir)))
+                result = analyze_file(Path(temp_file.name), context)
                 assert result is not None
                 assert result.filepath == temp_file.name
 
@@ -103,24 +106,26 @@ def test_analyze_file():
 
 def test_analyze_file_error_handling():
     """Test error handling when analyzing a file."""
+    context = AnalysisContext.create()
+
     # Test with non-existent file
     with pytest.raises(FileAnalysisError) as exc_info:
-        analyze_file("code_samples/sample.py")
+        analyze_file("code_samples/sample.py", context)
     assert "No such file or directory" in str(exc_info.value)
 
     # Test with unsupported language
     with tempfile.NamedTemporaryFile(suffix=".unknown", mode="w+") as temp_file:
         temp_file.write("Some content")
         temp_file.flush()
-        result = analyze_file(temp_file.name)
+        result = analyze_file(temp_file.name, context)
         assert result is None
 
     # Test with invalid input types
     with pytest.raises(TypeError, match="filepath must be a string or Path object"):
-        analyze_file(None)
+        analyze_file(None, context)
 
     with pytest.raises(ValueError, match="filepath cannot be empty"):
-        analyze_file("")
+        analyze_file("", context)
 
     # Test with invalid output_dir
     with tempfile.NamedTemporaryFile(suffix=".py", mode="w+") as temp_file:
@@ -130,7 +135,8 @@ def test_analyze_file_error_handling():
         try:
             with pytest.raises(OSError):
                 # Try to write to a non-existent root directory
-                analyze_file(temp_file.name, output_dir="/nonexistent/dir")
+                context = AnalysisContext.create(output_dir="/nonexistent/dir")
+                analyze_file(temp_file.name, context)
         finally:
             if "python" in AnalyzerRegistry.analyzers:
                 del AnalyzerRegistry.analyzers["python"]
@@ -158,9 +164,11 @@ def test_analyze_files():
         try:
             # Test analyzing all files
             with tempfile.TemporaryDirectory() as output_dir:
-                results, errors = analyze_files(
-                    directory=temp_dir, output_dir=output_dir, max_workers=1
+                context = AnalysisContext.create(
+                    output_dir=output_dir,
+                    max_workers=1
                 )
+                results, errors = analyze_files(temp_dir, context)
 
                 # Should have 2 results (py and js) and no errors
                 assert len(results) == 2
@@ -171,9 +179,11 @@ def test_analyze_files():
                 assert os.path.exists(os.path.join(output_dir, "test.js.json"))
 
             # Test with language filter
-            results, errors = analyze_files(
-                directory=temp_dir, language="python", max_workers=1
+            context = AnalysisContext.create(
+                language="python",
+                max_workers=1
             )
+            results, errors = analyze_files(temp_dir, context)
 
             # Should have 1 result (only python) and no errors
             assert len(results) == 1
@@ -182,9 +192,11 @@ def test_analyze_files():
 
             # Test progress callback
             progress_mock = mock.Mock()
-            analyze_files(
-                directory=temp_dir, max_workers=1, progress_callback=progress_mock
+            context = AnalysisContext.create(
+                max_workers=1,
+                progress_callback=progress_mock
             )
+            analyze_files(temp_dir, context)
 
             # Progress callback should be called for each file that can be analyzed
             assert progress_mock.call_count == 2
@@ -193,20 +205,20 @@ def test_analyze_files():
             def failing_callback(current, total):
                 raise ValueError("Test error")
 
-            results, errors = analyze_files(
-                directory=temp_dir,
+            context = AnalysisContext.create(
                 max_workers=1,
                 progress_callback=failing_callback
             )
+            results, errors = analyze_files(temp_dir, context)
             # Analysis should complete despite callback errors
             assert len(results) == 2
 
             # Test with Path objects
-            results, errors = analyze_files(
-                directory=Path(temp_dir),
-                output_dir=Path(output_dir) if output_dir else None,
+            context = AnalysisContext.create(
+                output_dir=str(Path(output_dir)) if output_dir else None,
                 max_workers=1
             )
+            results, errors = analyze_files(Path(temp_dir), context)
             assert len(results) == 2
 
             # Test invalid inputs
@@ -216,11 +228,12 @@ def test_analyze_files():
             with pytest.raises(ValueError, match="directory cannot be empty"):
                 analyze_files(directory="")
 
-            with pytest.raises(ValueError, match="max_workers must be at least 1"):
-                analyze_files(directory=temp_dir, max_workers=0)
+            # Test invalid context values
+            with pytest.raises(ConfigurationError, match="max_workers must be at least 1"):
+                context = AnalysisContext.create(max_workers=0)
 
-            with pytest.raises(ValueError, match="chunk_size must be at least 1"):
-                analyze_files(directory=temp_dir, chunk_size=0)
+            with pytest.raises(ConfigurationError, match="chunk_size must be at least 1"):
+                context = AnalysisContext.create(chunk_size=0)
 
             with pytest.raises(OSError, match="Directory does not exist"):
                 analyze_files(directory="/nonexistent/path")
@@ -270,7 +283,8 @@ def test_create_analysis_summary():
     # Test creating summary with output
     with tempfile.TemporaryDirectory() as temp_dir:
         output_path = os.path.join(temp_dir, "summary.json")
-        summary = create_analysis_summary(results, errors, output_path=output_path)
+        context = AnalysisContext.create(output_path=output_path)
+        summary = create_analysis_summary(results, errors, context)
 
         # Check that file was created
         assert os.path.exists(output_path)
@@ -283,24 +297,25 @@ def test_create_analysis_summary():
             assert len(saved_data["errors"]) == 2
 
         # Test with Path object
-        summary = create_analysis_summary(results, errors, output_path=Path(output_path))
+        context = AnalysisContext.create(output_path=str(Path(output_path)))
+        summary = create_analysis_summary(results, errors, context)
         assert os.path.exists(output_path)
 
         # Test error handling
         with pytest.raises(ValueError, match="results cannot be None"):
             create_analysis_summary(None, [])
 
-        with pytest.raises(TypeError, match="output_path must be a string or Path object"):
-            create_analysis_summary(results, errors, output_path=123)
-
         with pytest.raises(OSError):
-            create_analysis_summary(results, errors, output_path="/nonexistent/dir/summary.json")                # Test metrics calculation error handling
-            def mock_calculate_metrics(*args):
-                raise ValueError("Test error")
+            context = AnalysisContext.create(output_path="/nonexistent/dir/summary.json")
+            create_analysis_summary(results, errors, context)
+
+        # Test metrics calculation error handling
+        def mock_calculate_metrics(*args):
+            raise ValueError("Test error")
 
             test_errors = []
             with mock.patch(
-                "code_analysis.extractors.metrics_extractors.metrics_calculator.calculate_codebase_metrics",
+                "code_analysis.core.calculate_codebase_metrics",
                 side_effect=mock_calculate_metrics
             ):
                 summary = create_analysis_summary(results, test_errors)
@@ -357,10 +372,14 @@ def test_integration():
         AnalyzerRegistry.register("python", MockAnalyzer)
 
         try:
-            # Run the analysis
-            results, errors = analyze_files(
-                directory=temp_dir, output_dir=output_dir, max_workers=1
+            # Create analysis context
+            context = AnalysisContext.create(
+                output_dir=output_dir,
+                max_workers=1
             )
+
+            # Run the analysis
+            results, errors = analyze_files(directory=temp_dir, context=context)
 
             # Check results
             assert len(results) == 1
@@ -369,8 +388,9 @@ def test_integration():
 
             # Create and check summary
             summary_path = os.path.join(output_dir, "summary.json")
+            context = AnalysisContext.create(output_path=summary_path)
             summary = create_analysis_summary(
-                results=results, errors=errors, output_path=summary_path
+                results=results, errors=errors, context=context
             )
 
             assert summary.analyzed_files == 1
@@ -382,17 +402,21 @@ def test_integration():
             assert "Files Analyzed" in display
 
             # Test with Path objects
+            context = AnalysisContext.create(
+                output_dir=str(Path(output_dir)),
+                max_workers=1
+            )
             results, errors = analyze_files(
                 directory=Path(temp_dir),
-                output_dir=Path(output_dir),
-                max_workers=1
+                context=context
             )
             assert len(results) == 1
 
+            context = AnalysisContext.create(output_path=str(Path(summary_path)))
             summary = create_analysis_summary(
                 results=results,
                 errors=errors,
-                output_path=Path(summary_path)
+                context=context
             )
             assert summary.analyzed_files == 1
 

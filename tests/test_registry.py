@@ -2,9 +2,7 @@
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.analyzers.csharp import CSharpAnalyzer
-from code_analysis.models import FileAnalysisResult
 from code_analysis.registry import AnalyzerRegistry
-
 
 class TestAnalyzerRegistry:
     """Test suite for the AnalyzerRegistry class."""

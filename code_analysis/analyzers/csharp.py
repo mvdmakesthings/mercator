@@ -22,7 +22,7 @@ from code_analysis.models import (
 class CSharpAnalyzer(BaseAnalyzer):
     """
     Analyzer for C# source files.
-    
+
     This analyzer uses Tree-sitter to parse C# source code and extract:
     - Namespaces and using directives
     - Classes, structs, interfaces, and enums
@@ -48,27 +48,27 @@ class CSharpAnalyzer(BaseAnalyzer):
     def extract_classes(self, root) -> List[ClassInfo]:
         """
         Extract class information from class declaration nodes.
-        
+
         This method walks the AST and extracts information about:
         - Classes, structs, interfaces, and enums
         - Their methods and fields
         - Documentation comments
         - Base types and generic parameters
         - Access modifiers and other attributes
-        
+
         Args:
             root: Root node of the AST
-            
+
         Returns:
             List of ClassInfo objects
         """
         classes = []
         current_namespace = None
-        
+
         def walk(node, siblings=None, idx=0):
             nonlocal current_namespace
             node_type = self.get_node_type(node)
-            
+
             # Track namespace
             if node_type == "namespace_declaration":
                 # Store previous namespace in case of nested namespaces
@@ -77,15 +77,15 @@ class CSharpAnalyzer(BaseAnalyzer):
                     if self.get_node_type(child) == "identifier":
                         current_namespace = self.get_text(child)
                         break
-                
+
                 # Process children in this namespace
                 for idx, child in enumerate(self.get_node_children(node)):
                     walk(child, node.children, idx)
-                    
+
                 # Restore previous namespace
                 current_namespace = prev_namespace
                 return
-                
+
             # Extract class info when we find a class declaration
             if node_type in (
                 "class_declaration",
@@ -94,33 +94,33 @@ class CSharpAnalyzer(BaseAnalyzer):
                 "enum_declaration",
             ):
                 classes.append(self._extract_class_info(node, siblings or [], idx, current_namespace))
-                
+
             # Continue walking the tree
             for idx, child in enumerate(self.get_node_children(node)):
                 walk(child, node.children, idx)
-                
+
         walk(root)
         return classes
 
     def extract_functions(self, root) -> List[FunctionInfo]:
         """
         Extract function information from method declaration nodes.
-        
+
         This method finds top-level functions (not part of any class) and extracts:
         - Function name and signature
         - Return type and parameters
         - Documentation comments
         - Access modifiers and other attributes
-        
+
         Args:
             root: Root node of the AST
-            
+
         Returns:
             List of FunctionInfo objects
         """
         functions = []
         for node, siblings, idx, _ in self.walk_ast(root):
-            if (self.get_node_type(node) == "method_declaration" and 
+            if (self.get_node_type(node) == "method_declaration" and
                 not self._is_class_child(node)):
                 functions.append(self._extract_function_info(node, siblings, idx))
         return functions
@@ -128,13 +128,13 @@ class CSharpAnalyzer(BaseAnalyzer):
     def _extract_class_info(self, node, siblings, idx, namespace) -> ClassInfo:
         """
         Extract detailed information about a class/struct/interface/enum.
-        
+
         Args:
             node: AST node for the class declaration
             siblings: List of sibling nodes
             idx: Index in siblings list
             namespace: Current namespace
-            
+
         Returns:
             ClassInfo object with class details
         """
@@ -154,7 +154,7 @@ class CSharpAnalyzer(BaseAnalyzer):
 
         for child in self.get_node_children(node):
             child_type = self.get_node_type(child)
-            
+
             if child_type == "identifier":
                 class_name = self.get_text(child)
             elif child_type == "base_list":
@@ -208,12 +208,12 @@ class CSharpAnalyzer(BaseAnalyzer):
     def _extract_function_info(self, node, siblings, idx) -> FunctionInfo:
         """
         Extract detailed information about a method/function.
-        
+
         Args:
             node: AST node for the method declaration
             siblings: List of sibling nodes
             idx: Index in siblings list
-            
+
         Returns:
             FunctionInfo object with method details
         """
@@ -231,7 +231,7 @@ class CSharpAnalyzer(BaseAnalyzer):
 
         for child in self.get_node_children(node):
             child_type = self.get_node_type(child)
-            
+
             if child_type == "identifier":
                 method_name = self.get_text(child)
             elif child_type == "type":
@@ -272,12 +272,12 @@ class CSharpAnalyzer(BaseAnalyzer):
     def _extract_field_info(self, node, siblings, idx) -> FieldInfo:
         """
         Extract information about a field or property.
-        
+
         Args:
             node: AST node for the field/property declaration
             siblings: List of sibling nodes
             idx: Index in siblings list
-            
+
         Returns:
             FieldInfo object with field details
         """
@@ -292,7 +292,7 @@ class CSharpAnalyzer(BaseAnalyzer):
 
         for child in self.get_node_children(node):
             child_type = self.get_node_type(child)
-            
+
             if child_type == "identifier":
                 field_name = self.get_text(child)
             elif child_type == "type":
@@ -320,10 +320,10 @@ class CSharpAnalyzer(BaseAnalyzer):
     def _get_attributes(self, node) -> List[str]:
         """
         Extract attributes from a node.
-        
+
         Args:
             node: AST node
-            
+
         Returns:
             List of attribute strings
         """
@@ -338,10 +338,10 @@ class CSharpAnalyzer(BaseAnalyzer):
     def _get_parameters(self, node) -> List[MethodParameter]:
         """
         Extract parameters from a parameter list node.
-        
+
         Args:
             node: AST node for parameter list
-            
+
         Returns:
             List of MethodParameter objects
         """
@@ -361,10 +361,10 @@ class CSharpAnalyzer(BaseAnalyzer):
     def _is_class_child(self, node) -> bool:
         """
         Check if a node is a child of a class/struct/interface/enum.
-        
+
         Args:
             node: AST node to check
-            
+
         Returns:
             True if the node is a child of a class-like declaration
         """

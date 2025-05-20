@@ -11,7 +11,6 @@ from code_analysis.analyzers.javascript import JavaScriptAnalyzer
 from code_analysis.analyzers.typescript import TypeScriptAnalyzer
 from code_analysis.analyzers.ruby import RubyAnalyzer
 
-
 class AnalyzerRegistry:
     """
     Registry for language analyzers.

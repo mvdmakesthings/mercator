@@ -7,6 +7,8 @@ import logging
 import sys
 from typing import Optional, Union
 
+from code_analysis.config import settings
+
 # Define log levels dictionary for easy reference
 LOG_LEVELS = {
     "DEBUG": logging.DEBUG,
@@ -15,6 +17,21 @@ LOG_LEVELS = {
     "ERROR": logging.ERROR,
     "CRITICAL": logging.CRITICAL,
 }
+
+
+def configure_root_logger():
+    """
+    Configure the root logger based on global settings.
+    This should be called once at application startup.
+    """
+    logging.basicConfig(
+        level=settings.log_level,
+        format=settings.log_format,
+        datefmt=settings.log_date_format,
+    )
+
+    # Suppress verbose external library logs
+    logging.getLogger("tree_sitter").setLevel(logging.WARNING)
 
 
 def get_logger(name: str, level: Optional[Union[str, int]] = None) -> logging.Logger:

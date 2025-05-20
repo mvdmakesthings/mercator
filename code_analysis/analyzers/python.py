@@ -17,7 +17,6 @@ from code_analysis.models import (
     MethodParameter,
 )
 
-
 class PythonAnalyzer(BaseAnalyzer):
     """
     Analyzer for Python source files.

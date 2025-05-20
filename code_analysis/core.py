@@ -8,15 +8,18 @@ import logging
 import os
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple, Union
+from typing import Callable, Dict, List, Optional, Protocol, Tuple, Union
 
+from code_analysis.config import AnalysisConfig
 from code_analysis.extractors.metrics_extractors.metrics_calculator import (
     calculate_codebase_metrics,
 )
 from code_analysis.language_detection import detect_language, get_glob_patterns
 from code_analysis.models import AnalysisSummary, FileAnalysisResult
 from code_analysis.registry import AnalyzerRegistry
+from code_analysis.utils.progress import ProgressReporter, create_progress_reporter
 from code_analysis.utils.streaming import (
     chunked_file_list,
     estimate_repository_size,
@@ -38,18 +41,82 @@ class FileAnalysisError(AnalysisError):
         super().__init__(f"Failed to analyze {filepath}: {str(error)}")
 
 
+class ConfigurationError(AnalysisError):
+    """Exception raised for configuration-related errors."""
+    pass
+
+
+class AnalyzerInterface(Protocol):
+    """Protocol defining the interface for code analyzers."""
+    def analyze(self) -> FileAnalysisResult:
+        """Analyze code and return results."""
+        ...
+
+
+@dataclass
+class AnalysisContext:
+    """Context object for code analysis operations."""
+    config: AnalysisConfig
+    progress_reporter: Optional[ProgressReporter] = None
+
+    @classmethod
+    def create(
+        cls,
+        max_workers: int = 4,
+        chunk_size: int = 100,
+        language: Optional[str] = None,
+        output_dir: Optional[Union[str, Path]] = None,
+        output_path: Optional[Union[str, Path]] = None,
+        progress_callback: Optional[Callable[[int, int], None]] = None,
+        use_streaming: bool = True,
+        detailed_output: bool = False,
+    ) -> "AnalysisContext":
+        """Create an analysis context with the given configuration.
+
+        Args:
+            max_workers: Number of parallel analysis workers
+            chunk_size: Number of files to process in each chunk
+            language: Optional filter to only analyze files of a specific language
+            output_dir: Optional directory to write individual file analysis results
+            output_path: Optional path to write summary to disk
+            progress_callback: Optional callback function for reporting progress
+            use_streaming: Whether to use streaming I/O for large files
+            detailed_output: Whether to show detailed metrics information
+
+        Returns:
+            AnalysisContext instance
+
+        Raises:
+            ConfigurationError: If configuration values are invalid
+        """
+        try:
+            config = AnalysisConfig(
+                max_workers=max_workers,
+                chunk_size=chunk_size,
+                language=language,
+                output_dir=str(output_dir) if output_dir else None,
+                output_path=str(output_path) if output_path else None,
+                use_streaming=use_streaming,
+                detailed_output=detailed_output,
+            )
+            return cls(
+                config=config,
+                progress_reporter=create_progress_reporter(progress_callback),
+            )
+        except ValueError as e:
+            raise ConfigurationError(str(e)) from e
+
+
 def analyze_file(
     filepath: Union[str, Path],
-    output_dir: Optional[Union[str, Path]] = None,
-    use_streaming: bool = True
+    context: AnalysisContext,
 ) -> Optional[FileAnalysisResult]:
     """
     Analyze a single file using the appropriate analyzer.
 
     Args:
         filepath: Path to the file to analyze
-        output_dir: Optional directory to write individual file analysis results
-        use_streaming: Whether to use streaming I/O for large files
+        context: Analysis context containing configuration
 
     Returns:
         FileAnalysisResult object or None if analysis fails
@@ -75,8 +142,9 @@ def analyze_file(
 
     try:
         if (
-            use_streaming and os.path.getsize(filepath_str) > 1024 * 1024
-        ):  # Use streaming for files > 1MB
+            context.config.use_streaming
+            and os.path.getsize(filepath_str) > context.config.streaming_threshold
+        ):
             def process_content(content: str) -> FileAnalysisResult:
                 analyzer = analyzer_cls(filepath_str, content)
                 return analyzer.analyze()
@@ -89,8 +157,8 @@ def analyze_file(
             result = analyzer.analyze()
 
         # Persist result to disk if output directory is specified
-        if output_dir:
-            output_dir = Path(output_dir)
+        if context.config.output_dir:
+            output_dir = Path(context.config.output_dir)
             try:
                 output_dir.mkdir(parents=True, exist_ok=True)
                 output_file = output_dir / f"{Path(filepath_str).name}.json"
@@ -100,7 +168,7 @@ def analyze_file(
                 raise  # Re-raise OSError for mkdir failures
         return result
     except (OSError, UnicodeDecodeError, TypeError) as e:
-        if isinstance(e, OSError) and output_dir and str(e).startswith("[Errno 30]"):
+        if isinstance(e, OSError) and context.config.output_dir and str(e).startswith("[Errno 30]"):
             raise  # Re-raise read-only filesystem OSError
         error_msg = f"Failed to analyze {filepath_str}: {e}\n{traceback.format_exc()}"
         logging.error(error_msg)
@@ -109,39 +177,32 @@ def analyze_file(
 
 def analyze_files(
     directory: Union[str, Path] = ".",
-    language: Optional[str] = None,
-    output_dir: Optional[Union[str, Path]] = None,
-    max_workers: int = 4,
-    chunk_size: int = 100,
-    progress_callback: Optional[Callable[[int, int], None]] = None,
+    context: Optional[AnalysisContext] = None,
 ) -> Tuple[List[FileAnalysisResult], List[str]]:
     """
     Analyze all supported files in the given directory.
 
     Args:
         directory: Root directory to search for files
-        language: Optional filter to only analyze files of a specific language
-        output_dir: Optional directory to write individual file analysis results
-        max_workers: Number of parallel analysis workers
-        chunk_size: Number of files to process in each chunk
-        progress_callback: Optional callback function for reporting progress
+        context: Optional analysis context with configuration
 
     Returns:
         Tuple containing (list of FileAnalysisResult objects, list of error messages)
 
     Raises:
-        ValueError: If directory is empty or None, or if max_workers/chunk_size is invalid
+        ValueError: If directory is empty or None
         TypeError: If directory is not a string or Path
         OSError: If directory does not exist or is not accessible
+        ConfigurationError: If context is invalid
     """
     if not isinstance(directory, (str, Path)):
         raise TypeError("directory must be a string or Path object")
     if not directory:
         raise ValueError("directory cannot be empty")
-    if max_workers < 1:
-        raise ValueError("max_workers must be at least 1")
-    if chunk_size < 1:
-        raise ValueError("chunk_size must be at least 1")
+
+    # Create default context if none provided
+    if context is None:
+        context = AnalysisContext.create()
 
     directory = Path(directory)
     if not directory.exists():
@@ -151,25 +212,27 @@ def analyze_files(
 
     results: List[FileAnalysisResult] = []
     errors: List[str] = []
-    patterns = list(get_glob_patterns())  # Convert tuple to list
+    patterns = list(get_glob_patterns())
 
     # Estimate total repository size for progress reporting
     file_count, _ = estimate_repository_size(str(directory))
     completed_files = 0
 
     # Process files in chunks to reduce memory usage for large repositories
-    for file_chunk in chunked_file_list(str(directory), patterns, chunk_size=chunk_size):
+    for file_chunk in chunked_file_list(
+        str(directory), patterns, chunk_size=context.config.chunk_size
+    ):
         # Only keep files for which an analyzer is registered
         files = [
             f
             for f in file_chunk
             if AnalyzerRegistry.get_analyzer(detect_language(f)) is not None
         ]
-        if language:
-            files = [f for f in files if detect_language(f) == language]
+        if context.config.language:
+            files = [f for f in files if detect_language(f) == context.config.language]
 
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            futures = {executor.submit(analyze_file, f, output_dir): f for f in files}
+        with ThreadPoolExecutor(max_workers=context.config.max_workers) as executor:
+            futures = {executor.submit(analyze_file, f, context): f for f in files}
             for future in as_completed(futures):
                 try:
                     result = future.result()
@@ -186,11 +249,10 @@ def analyze_files(
 
                 # Update progress
                 completed_files += 1
-                if progress_callback:
-                    try:
-                        progress_callback(completed_files, file_count)
-                    except Exception as e:
-                        logging.warning("Progress callback failed: %s", e)
+                if context.progress_reporter:
+                    context.progress_reporter.update(completed_files, file_count)
+
+    return results, errors
 
     return results, errors
 
@@ -198,7 +260,7 @@ def analyze_files(
 def create_analysis_summary(
     results: List[FileAnalysisResult],
     errors: List[str],
-    output_path: Optional[Union[str, Path]] = None,
+    context: Optional[AnalysisContext] = None,
 ) -> AnalysisSummary:
     """
     Create an AnalysisSummary object from analysis results and optionally write to disk.
@@ -207,53 +269,59 @@ def create_analysis_summary(
     Args:
         results: List of FileAnalysisResult objects
         errors: List of error messages
-        output_path: Optional path to write summary to disk
+        context: Optional analysis context with configuration
 
     Returns:
         AnalysisSummary object
 
     Raises:
         ValueError: If results is None
-        TypeError: If output_path is not a string or Path
+        ConfigurationError: If context configuration is invalid
         OSError: If output directory cannot be created
     """
     if results is None:
         raise ValueError("results cannot be None")
 
+    # Create default context if none provided
+    if context is None:
+        context = AnalysisContext.create()
+
     # Extract metrics from each file analysis result for aggregation
     file_metrics_list: List[Dict] = []
+    logging.debug("Creating file metrics list for %d results", len(results))
     for result in results:
         if hasattr(result, "metrics") and result.metrics:
             file_metrics = result.metrics.copy()
             file_metrics["filepath"] = result.filepath
             file_metrics_list.append(file_metrics)
+    logging.debug("Finished creating metrics list with %d entries", len(file_metrics_list))
 
     # Calculate codebase-level metrics if there are file metrics
     codebase_metrics = {}
-    errors_out = list(errors)  # Make a copy of errors list
     if file_metrics_list:
         try:
+            logging.debug("Attempting to calculate metrics with list: %s", file_metrics_list)
             codebase_metrics = calculate_codebase_metrics(file_metrics_list)
+            logging.debug("Successfully calculated codebase metrics")
         except Exception as e:
-            error_msg = "Failed to calculate codebase metrics: " + str(e)
-            errors_out.append(error_msg)
+            error_msg = f"Failed to calculate codebase metrics: {str(e)}"
+            logging.error("Error in metric calculation: %s\nMetrics list was: %s", str(e), file_metrics_list)
+            # Append the error to the passed in errors list
+            errors.append(error_msg)
             # Create empty metrics result to avoid None
             codebase_metrics = {}
 
     summary = AnalysisSummary(
         analyzed_files=len(results),
-        failed_files=len(errors_out),
-        errors=errors_out,
+        failed_files=len(errors),
+        errors=errors,
         results=results,
         codebase_metrics=codebase_metrics,
     )
 
-    if output_path:
-        if not isinstance(output_path, (str, Path)):
-            raise TypeError("output_path must be a string or Path object")
-
-        output_path = Path(output_path)
+    if context.config.output_path:
         try:
+            output_path = Path(context.config.output_path)
             output_path.parent.mkdir(parents=True, exist_ok=True)
             with open(output_path, "w", encoding="utf-8") as f:
                 json.dump(summary.model_dump(), f, indent=2)
@@ -266,20 +334,14 @@ def create_analysis_summary(
 
 def analyze_and_display(
     directory: Union[str, Path] = ".",
-    language: Optional[str] = None,
-    output_dir: Optional[Union[str, Path]] = None,
-    output_path: Optional[Union[str, Path]] = None,
-    detailed: bool = False,
+    context: Optional[AnalysisContext] = None,
 ) -> str:
     """
     Analyze a codebase and return a human-readable summary of the results.
 
     Args:
         directory: Root directory to search for files
-        language: Optional filter to only analyze files of a specific language
-        output_dir: Optional directory to write individual file analysis results
-        output_path: Optional path to write summary to disk
-        detailed: Whether to show detailed metrics information
+        context: Optional analysis context with configuration
 
     Returns:
         String containing the formatted summary
@@ -288,13 +350,12 @@ def analyze_and_display(
         ValueError: If directory is empty or None
         TypeError: If directory is not a string or Path
         OSError: If directory does not exist or is not accessible
+        ConfigurationError: If context configuration is invalid
     """
-    results, errors = analyze_files(
-        directory=directory,
-        language=language,
-        output_dir=output_dir,
-    )
-    summary = create_analysis_summary(
-        results=results, errors=errors, output_path=output_path
-    )
-    return display_metrics_summary(summary.codebase_metrics, detailed)
+    # Create default context if none provided
+    if context is None:
+        context = AnalysisContext.create()
+
+    results, errors = analyze_files(directory=directory, context=context)
+    summary = create_analysis_summary(results=results, errors=errors, context=context)
+    return display_metrics_summary(summary.codebase_metrics, context.config.detailed_output)

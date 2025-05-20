@@ -1,74 +1,87 @@
-"""
-Environment variable-based configuration using os.environ.
-"""
+"""Configuration management for code analysis."""
 import json
+import logging
 import os
-from typing import Any, Dict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, Optional, Union
 
 
-def get_env(key: str, default: Any, cast_type: Any = str) -> Any:
-    """
-    Get an environment variable and cast it to the given type.
-    
-    Args:
-        key: Environment variable name
-        default: Default value if environment variable is not set
-        cast_type: Type to cast the value to
-        
-    Returns:
-        The environment variable value cast to the specified type, or the default value
-    """
-    value = os.environ.get(key, default)
-    try:
-        return cast_type(value)
-    except Exception:  # pylint: disable=broad-except
-        return default
+@dataclass
+class AnalysisConfig:
+    """Configuration for code analysis."""
+    max_workers: int = 4
+    chunk_size: int = 100
+    streaming_threshold: int = 1024 * 1024  # 1MB
+    use_streaming: bool = True
+    detailed_output: bool = False
+    language: Optional[str] = None
+    output_dir: Optional[str] = None
+    output_path: Optional[str] = None
+    log_level: Union[str, int] = logging.WARNING
+    log_format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    log_date_format: str = "%Y-%m-%d %H:%M:%S"
+    metrics_config_path: str = "metricsConfig.json"
 
+    def __post_init__(self):
+        """Validate configuration values."""
+        if self.max_workers < 1:
+            raise ValueError("max_workers must be at least 1")
+        if self.chunk_size < 1:
+            raise ValueError("chunk_size must be at least 1")
+        if self.streaming_threshold < 0:
+            raise ValueError("streaming_threshold cannot be negative")
 
-class Settings:
-    """
-    Configuration settings for the code analysis toolkit, loaded from environment variables.
-    
-    Attributes:
-        ANALYSIS_OUTPUT_DIR: Directory where analysis results are stored
-        MAX_WORKERS: Maximum number of parallel workers for analysis
-        LOG_LEVEL: Default logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
-        CACHE_ANALYSIS: Whether to cache analysis results
-        METRICS_CONFIG_PATH: Path to the metrics configuration file
-    """
-
-    ANALYSIS_OUTPUT_DIR = get_env("ANALYSIS_OUTPUT_DIR", "analysis_results")
-    MAX_WORKERS = get_env("MAX_WORKERS", 4, int)
-    LOG_LEVEL = get_env("LOG_LEVEL", "WARNING")
-    CACHE_ANALYSIS = get_env("CACHE_ANALYSIS", "True").lower() in ("true", "1", "yes")
-    METRICS_CONFIG_PATH = get_env(
-        "METRICS_CONFIG_PATH",
-        os.path.join(os.path.dirname(os.path.dirname(__file__)), "metricsConfig.json"),
-    )
-
-    def as_dict(self) -> Dict[str, Any]:
-        """Return settings as a dictionary."""
-        return {
-            "ANALYSIS_OUTPUT_DIR": self.ANALYSIS_OUTPUT_DIR,
-            "MAX_WORKERS": self.MAX_WORKERS,
-            "LOG_LEVEL": self.LOG_LEVEL,
-            "CACHE_ANALYSIS": self.CACHE_ANALYSIS,
-            "METRICS_CONFIG_PATH": self.METRICS_CONFIG_PATH,
-        }
+        # Convert string log level to integer if needed
+        if isinstance(self.log_level, str):
+            # Convert to uppercase and look up numeric value
+            level_name = self.log_level.upper()
+            if not hasattr(logging, level_name):
+                raise ValueError(f"Invalid log level: {self.log_level}")
+            self.log_level = getattr(logging, level_name)
 
     def load_metrics_config(self) -> Dict[str, Any]:
         """
-        Load metrics configuration from the configured JSON file.
-        
+        Load metrics configuration from the JSON file.
+
         Returns:
-            Dictionary containing the metrics configuration
-            
-        Raises:
-            FileNotFoundError: If the metrics configuration file doesn't exist
-            json.JSONDecodeError: If the metrics configuration file contains invalid JSON
+            Dictionary containing the metrics configuration.
+
+        Note:
+            The default location for the metrics config file is metricsConfig.json
+            in the root directory of the project.
         """
-        with open(self.METRICS_CONFIG_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+        # First try the absolute path
+        if os.path.isabs(self.metrics_config_path):
+            config_path = self.metrics_config_path
+        else:
+            # Try multiple locations
+            potential_paths = [
+                # Current directory
+                self.metrics_config_path,
+                # One level up
+                os.path.join("..", self.metrics_config_path),
+                # Package directory
+                os.path.join(os.path.dirname(__file__), "..", self.metrics_config_path),
+            ]
+
+            config_path = None
+            for path in potential_paths:
+                if os.path.exists(path):
+                    config_path = path
+                    break
+
+        if not config_path or not os.path.exists(config_path):
+            logging.warning("Could not find metrics configuration file: %s", self.metrics_config_path)
+            return {"metrics": {}}  # Return empty metrics config
+
+        try:
+            with open(config_path, "r") as f:
+                return json.load(f)
+        except (json.JSONDecodeError, OSError) as e:
+            logging.warning("Could not load metrics configuration: %s", e)
+            return {"metrics": {}}
 
 
-settings = Settings()
+# Global config instance with default values
+settings = AnalysisConfig()

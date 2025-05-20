@@ -1,7 +1,6 @@
 """
 Unit tests for language detection functionality.
 """
-import re
 from typing import Any
 import pytest
 
@@ -16,7 +15,6 @@ from code_analysis.language_detection import (
     get_supported_extensions,
     UnsupportedLanguageError,
 )
-
 
 def test_detect_language():
     """Test language detection from file extensions."""
@@ -58,7 +56,6 @@ def test_get_supported_extensions():
     # Verify immutability (frozenset is immutable by definition)
     with pytest.raises(AttributeError):
         extensions.add(".new")  # type: ignore
-
 
 def test_get_extensions_for_language():
     """Test retrieving extensions for a specific language."""

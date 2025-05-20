@@ -19,6 +19,7 @@ from code_analysis.config import (
 from code_analysis.core import (
     analyze_files,
     create_analysis_summary,
+    AnalysisContext,
 )
 from code_analysis.metrics_summary import display_metrics_summary
 from code_analysis.utils.logging_utils import (
@@ -225,22 +226,27 @@ def main():
     # --- Analysis phase ---
     results, errors = analyze_files(
         directory=args.directory,
-        language=args.language,
-        output_dir=config_settings.ANALYSIS_OUTPUT_DIR,
-        max_workers=config_settings.MAX_WORKERS,
-        chunk_size=args.chunk_size,
-        progress_callback=callback,
+        context=AnalysisContext.create(
+            language=args.language,
+            output_dir=config_settings.output_dir,
+            max_workers=config_settings.max_workers,
+            chunk_size=args.chunk_size,
+            progress_callback=callback
+        )
     )
 
     # --- Summary phase ---
-    output_path = os.path.join(
-        config_settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}"
-    )
+    if config_settings.output_dir:
+        output_path = os.path.join(
+            config_settings.output_dir, f"summary.{args.output_format}"
+        )
+    else:
+        output_path = None
+
     summary = create_analysis_summary(
         results=results,
         errors=errors,
-        output_path=output_path,
-        # output_format=args.output_format, # Removed output_format
+        context=AnalysisContext.create(output_path=output_path)
     )
 
     # Calculate elapsed time
