@@ -267,8 +267,6 @@ def analyze_files(
 
     return results, errors
 
-    return results, errors
-
 
 def create_analysis_summary(
     results: List[FileAnalysisResult],

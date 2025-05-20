@@ -174,3 +174,7 @@ class RubyAnalyzer(BaseAnalyzer):
             comments.insert(0, content)
             current = current.prev_sibling
         return '\n'.join(comments) if comments else ""
+
+    def get_class_node_types(self) -> list:
+        """Return Ruby class node types."""
+        return ["class"]

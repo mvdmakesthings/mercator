@@ -223,6 +223,15 @@ def main():
     # Start timer
     start_time = time.time()
 
+    # Update global settings
+    config_settings.language = args.language
+    config_settings.chunk_size = args.chunk_size
+    config_settings.output_dir = os.path.join(args.directory, "analysis_output")
+
+    # Create output directory if it doesn't exist
+    if config_settings.output_dir:
+        os.makedirs(config_settings.output_dir, exist_ok=True)
+
     # --- Analysis phase ---
     results, errors = analyze_files(
         directory=args.directory,

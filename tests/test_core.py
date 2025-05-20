@@ -32,6 +32,10 @@ class MockAnalyzer(BaseAnalyzer):
         """Return the language identifier."""
         return "test_language"
 
+    def get_class_node_types(self) -> list:
+        """Return mock class node types."""
+        return ["class_definition"]
+
     def extract_classes(self, root) -> list:
         """Mock class extraction."""
         return []

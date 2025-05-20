@@ -108,20 +108,15 @@ class BaseAnalyzer(ABC):
         Returns:
             FileAnalysisResult containing all analysis information
         """
-        # Extract structural information
-        classes = self.extract_classes(self.ast)
-        functions = self.extract_functions(self.ast)
+        root = self.ast  # Use lazy-loaded AST
+        classes = self.extract_classes(root)
+        functions = self.extract_functions(root)
         
         # Calculate metrics if enabled
         metrics = {}
         if self.config.calculate_metrics:
             metrics = calculate_metrics(self.code)
-            # Calculate metrics for methods and functions
-            for cls in classes:
-                for method in cls.methods:
-                    method.metrics = calculate_metrics(method.signature)
-            for func in functions:
-                func.metrics = calculate_metrics(func.signature)
+            self._calculate_member_metrics(classes, functions)
         
         # Detect code smells if enabled
         code_smells = []
@@ -141,6 +136,99 @@ class BaseAnalyzer(ABC):
             code_smells=code_smells,
             errors=[],
         )
+        
+    def _calculate_member_metrics(self, classes: List[ClassInfo], functions: List[FunctionInfo]) -> None:
+        """
+        Calculate metrics for class methods and standalone functions.
+        
+        Args:
+            classes: List of extracted classes
+            functions: List of extracted functions
+        """
+        for cls in classes:
+            for method in cls.methods:
+                method.metrics = calculate_metrics(method.signature)
+        for func in functions:
+            func.metrics = calculate_metrics(func.signature)
+            
+    def extract_class_info(self, node: Node, siblings: List[Node], idx: int) -> ClassInfo:
+        """
+        Extract class information from a class definition/declaration node.
+        
+        Args:
+            node: AST node representing the class
+            siblings: List of sibling nodes
+            idx: Index of the node in siblings list
+            
+        Returns:
+            ClassInfo object containing class details
+        """
+        class_name = None
+        doc = self.get_documentation(node, siblings, idx)
+        methods = []
+        fields = []
+        base_types = []
+        
+        # Language-specific class info extraction to be implemented by subclasses
+        return ClassInfo(
+            name=class_name or "",
+            doc=doc,
+            methods=methods,
+            fields=fields or None,
+            bases=base_types if base_types else None,
+        )
+        
+    def extract_function_info(self, node: Node, siblings: List[Node], idx: int) -> FunctionInfo:
+        """
+        Extract function information from a function definition/declaration node.
+        
+        Args:
+            node: AST node representing the function
+            siblings: List of sibling nodes
+            idx: Index of the node in siblings list
+            
+        Returns:
+            FunctionInfo object containing function details
+        """
+        func_name = None
+        func_doc = self.get_documentation(node, siblings, idx)
+        parameters = []
+        
+        # Language-specific function info extraction to be implemented by subclasses
+        return FunctionInfo(
+            name=func_name or "",
+            signature=self.get_text(node),
+            doc=func_doc,
+            metrics=None,
+            parameters=parameters,
+        )
+        
+    def is_class_child(self, node: Node) -> bool:
+        """
+        Check if a node is a child of a class definition/declaration.
+        
+        Args:
+            node: AST node to check
+            
+        Returns:
+            True if node is within a class, False otherwise
+        """
+        parent = self.get_node_parent(node)
+        while parent:
+            if self.get_node_type(parent) in self.get_class_node_types():
+                return True
+            parent = self.get_node_parent(parent)
+        return False
+        
+    @abstractmethod
+    def get_class_node_types(self) -> List[str]:
+        """
+        Get the node types that represent class definitions in this language.
+        
+        Returns:
+            List of node type strings that represent classes
+        """
+        raise NotImplementedError
 
     def extract_classes(self, root: Node) -> List[ClassInfo]:
         """

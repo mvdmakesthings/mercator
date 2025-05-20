@@ -5,10 +5,9 @@ import pathlib
 from code_analysis.analyzers.csharp import CSharpAnalyzer
 from code_analysis.models import FileAnalysisResult
 
-SAMPLE_CS_PATH = pathlib.Path(__file__).parent / "code_samples" / "sample.cs"
+SAMPLE_CS_PATH = pathlib.Path(__file__).parent.parent / "code_samples" / "sample.cs"
 with open(SAMPLE_CS_PATH, encoding="utf-8") as f:
     C_SHARP_SAMPLE = f.read()
-
 
 def test_csharp_analyzer_extracts_classes_and_methods():
     """Test that CSharpAnalyzer extracts classes, methods, and docstrings from C# code."""

@@ -40,6 +40,10 @@ class CSharpAnalyzer(BaseAnalyzer):
         """Return the language identifier."""
         return "csharp"
 
+    def get_class_node_types(self) -> List[str]:
+        """Return the AST node types that represent classes in C#."""
+        return ["class_declaration", "struct_declaration", "interface_declaration", "enum_declaration"]
+
     def extract_dependencies(self) -> List[str]:
         """Extract dependencies from using directives."""
         dep_objs = CSharpDependencyExtractor(self.code).extract()
