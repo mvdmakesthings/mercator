@@ -6,10 +6,15 @@ import json
 import os
 import shutil
 import tempfile
+from pathlib import Path
 from unittest import mock
+
+import pytest
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.core import (
+    AnalysisError,
+    FileAnalysisError,
     analyze_file,
     analyze_files,
     create_analysis_summary,
@@ -22,11 +27,27 @@ from code_analysis.registry import AnalyzerRegistry
 class MockAnalyzer(BaseAnalyzer):
     """Mock analyzer for testing."""
 
+    def get_language(self) -> str:
+        """Return the language identifier."""
+        return "test_language"
+
+    def extract_classes(self, root) -> list:
+        """Mock class extraction."""
+        return []
+
+    def extract_functions(self, root) -> list:
+        """Mock function extraction."""
+        return []
+
+    def extract_dependencies(self) -> list:
+        """Mock dependency extraction."""
+        return []
+
     def analyze(self):
         """Return a mock analysis result."""
         return FileAnalysisResult(
             filepath=self.filepath,
-            language="test_language",
+            language=self.get_language(),
             metrics={"test_metric": 42},
             issues=[{"name": "test issue", "severity": "low"}],
         )
@@ -66,6 +87,12 @@ def test_analyze_file():
                     saved_data = json.load(f)
                     assert saved_data["filepath"] == temp_file.name
                     assert saved_data["metrics"]["test_metric"] == 42
+
+                # Test with Path objects
+                result = analyze_file(Path(temp_file.name), output_dir=Path(temp_dir))
+                assert result is not None
+                assert result.filepath == temp_file.name
+
         finally:
             # Restore original analyzer or remove our mock
             if original_analyzer:
@@ -77,16 +104,36 @@ def test_analyze_file():
 def test_analyze_file_error_handling():
     """Test error handling when analyzing a file."""
     # Test with non-existent file
-    result = analyze_file("/path/to/nonexistent/file.py")
-    assert result is None
+    with pytest.raises(FileAnalysisError) as exc_info:
+        analyze_file("code_samples/sample.py")
+    assert "No such file or directory" in str(exc_info.value)
 
     # Test with unsupported language
     with tempfile.NamedTemporaryFile(suffix=".unknown", mode="w+") as temp_file:
         temp_file.write("Some content")
         temp_file.flush()
-
         result = analyze_file(temp_file.name)
         assert result is None
+
+    # Test with invalid input types
+    with pytest.raises(TypeError, match="filepath must be a string or Path object"):
+        analyze_file(None)
+
+    with pytest.raises(ValueError, match="filepath cannot be empty"):
+        analyze_file("")
+
+    # Test with invalid output_dir
+    with tempfile.NamedTemporaryFile(suffix=".py", mode="w+") as temp_file:
+        temp_file.write("print('test')")
+        temp_file.flush()
+        AnalyzerRegistry.register("python", MockAnalyzer)
+        try:
+            with pytest.raises(OSError):
+                # Try to write to a non-existent root directory
+                analyze_file(temp_file.name, output_dir="/nonexistent/dir")
+        finally:
+            if "python" in AnalyzerRegistry.analyzers:
+                del AnalyzerRegistry.analyzers["python"]
 
 
 def test_analyze_files():
@@ -142,6 +189,45 @@ def test_analyze_files():
             # Progress callback should be called for each file that can be analyzed
             assert progress_mock.call_count == 2
 
+            # Test error handling in progress callback
+            def failing_callback(current, total):
+                raise ValueError("Test error")
+
+            results, errors = analyze_files(
+                directory=temp_dir,
+                max_workers=1,
+                progress_callback=failing_callback
+            )
+            # Analysis should complete despite callback errors
+            assert len(results) == 2
+
+            # Test with Path objects
+            results, errors = analyze_files(
+                directory=Path(temp_dir),
+                output_dir=Path(output_dir) if output_dir else None,
+                max_workers=1
+            )
+            assert len(results) == 2
+
+            # Test invalid inputs
+            with pytest.raises(TypeError, match="directory must be a string or Path object"):
+                analyze_files(directory=None)
+
+            with pytest.raises(ValueError, match="directory cannot be empty"):
+                analyze_files(directory="")
+
+            with pytest.raises(ValueError, match="max_workers must be at least 1"):
+                analyze_files(directory=temp_dir, max_workers=0)
+
+            with pytest.raises(ValueError, match="chunk_size must be at least 1"):
+                analyze_files(directory=temp_dir, chunk_size=0)
+
+            with pytest.raises(OSError, match="Directory does not exist"):
+                analyze_files(directory="/nonexistent/path")
+
+            with pytest.raises(OSError, match="Not a directory"):
+                analyze_files(directory=py_file)
+
         finally:
             # Restore original analyzers or remove our mocks
             if original_py_analyzer:
@@ -195,6 +281,36 @@ def test_create_analysis_summary():
             assert saved_data["analyzed_files"] == 2
             assert saved_data["failed_files"] == 2
             assert len(saved_data["errors"]) == 2
+
+        # Test with Path object
+        summary = create_analysis_summary(results, errors, output_path=Path(output_path))
+        assert os.path.exists(output_path)
+
+        # Test error handling
+        with pytest.raises(ValueError, match="results cannot be None"):
+            create_analysis_summary(None, [])
+
+        with pytest.raises(TypeError, match="output_path must be a string or Path object"):
+            create_analysis_summary(results, errors, output_path=123)
+
+        with pytest.raises(OSError):
+            create_analysis_summary(results, errors, output_path="/nonexistent/dir/summary.json")                # Test metrics calculation error handling
+            def mock_calculate_metrics(*args):
+                raise ValueError("Test error")
+
+            test_errors = []
+            with mock.patch(
+                "code_analysis.extractors.metrics_extractors.metrics_calculator.calculate_codebase_metrics",
+                side_effect=mock_calculate_metrics
+            ):
+                summary = create_analysis_summary(results, test_errors)
+                # The error message should be appended to the test_errors list
+                assert len(test_errors) == 1, f"Expected 1 error but got {len(test_errors)}: {test_errors}"
+                assert "Failed to calculate codebase metrics" in test_errors[0]
+                assert "Test error" in test_errors[0]
+                # Verify the same errors appear in the summary
+                assert len(summary.errors) == 1
+                assert summary.errors == test_errors
 
 
 def test_display_metrics_summary():
@@ -264,6 +380,21 @@ def test_integration():
             # Test the display function
             display = display_metrics_summary(summary.codebase_metrics)
             assert "Files Analyzed" in display
+
+            # Test with Path objects
+            results, errors = analyze_files(
+                directory=Path(temp_dir),
+                output_dir=Path(output_dir),
+                max_workers=1
+            )
+            assert len(results) == 1
+
+            summary = create_analysis_summary(
+                results=results,
+                errors=errors,
+                output_path=Path(summary_path)
+            )
+            assert summary.analyzed_files == 1
 
         finally:
             # Restore original analyzer or remove our mock

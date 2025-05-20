@@ -1,14 +1,14 @@
 """
 Analyzer for C# source files.
+
+This module provides functionality to analyze C# source code files.
+It extracts information about classes, methods, namespaces, and dependencies.
 """
 
-from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.ast_parser import get_ast_parser
-from code_analysis.detectors.code_smells import detect_code_smells
+from typing import List, Optional, Set
+
+from code_analysis.analyzers.base import BaseAnalyzer, AnalyzerConfig
 from code_analysis.extractors.dependency_csharp import CSharpDependencyExtractor
-from code_analysis.extractors.metrics_extractors.metrics_calculator import (
-    calculate_metrics,
-)
 from code_analysis.models import (
     ClassInfo,
     Documentation,
@@ -22,182 +22,179 @@ from code_analysis.models import (
 class CSharpAnalyzer(BaseAnalyzer):
     """
     Analyzer for C# source files.
-    Extracts namespaces, classes, methods, and doc comments using Tree-sitter.
+    
+    This analyzer uses Tree-sitter to parse C# source code and extract:
+    - Namespaces and using directives
+    - Classes, structs, interfaces, and enums
+    - Methods and properties
+    - Documentation comments
+    - Dependencies
     """
 
-    def __init__(self, filepath: str, code: str):
-        super().__init__(filepath, code)
+    def __init__(self, filepath: str, code: str, config: Optional[AnalyzerConfig] = None):
+        """Initialize the C# analyzer."""
+        super().__init__(filepath, code, config)
         self.current_namespace = None
 
-    def analyze(self) -> FileAnalysisResult:
-        """
-        Analyze the file and return a FileAnalysisResult.
-        """
-        parser = get_ast_parser("csharp")
-        tree = parser.parse(self.code)
-        root = tree
-        classes = self.extract_classes(root)
-        functions = self.extract_functions(root)
-        dep_objs = CSharpDependencyExtractor(self.code).extract()
-        # Convert Dependency objects to strings for FileAnalysisResult
-        dep_strings = [str(dep.name) for dep in dep_objs]
-        file_metrics = calculate_metrics(self.code)
-        file_code_smells = detect_code_smells(self.code, language="csharp")
-        for cls in classes:
-            for method in cls.methods:
-                method.metrics = calculate_metrics(method.signature)
-        for func in functions:
-            func.metrics = calculate_metrics(func.signature)
-        return FileAnalysisResult(
-            filepath=self.filepath,
-            language="csharp",
-            classes=classes,
-            functions=functions,
-            dependencies=dep_strings,
-            metrics=file_metrics,
-            code_smells=file_code_smells,
-            errors=[],
-        )
+    def get_language(self) -> str:
+        """Return the language identifier."""
+        return "csharp"
 
-    def extract_classes(self, root) -> list:
+    def extract_dependencies(self) -> List[str]:
+        """Extract dependencies from using directives."""
+        dep_objs = CSharpDependencyExtractor(self.code).extract()
+        return [str(dep.name) for dep in dep_objs]
+
+    def extract_classes(self, root) -> List[ClassInfo]:
         """
         Extract class information from class declaration nodes.
-        This includes the class name, doc comments, methods, fields, and base types.
+        
+        This method walks the AST and extracts information about:
+        - Classes, structs, interfaces, and enums
+        - Their methods and fields
+        - Documentation comments
+        - Base types and generic parameters
+        - Access modifiers and other attributes
         
         Args:
-            root: The root AST node
+            root: Root node of the AST
             
         Returns:
             List of ClassInfo objects
         """
         classes = []
-        for node, siblings, idx, ns in self._walk_with_context(root):
-            if node.type in (
+        current_namespace = None
+        
+        def walk(node, siblings=None, idx=0):
+            nonlocal current_namespace
+            node_type = self.get_node_type(node)
+            
+            # Track namespace
+            if node_type == "namespace_declaration":
+                # Store previous namespace in case of nested namespaces
+                prev_namespace = current_namespace
+                for child in self.get_node_children(node):
+                    if self.get_node_type(child) == "identifier":
+                        current_namespace = self.get_text(child)
+                        break
+                
+                # Process children in this namespace
+                for idx, child in enumerate(self.get_node_children(node)):
+                    walk(child, node.children, idx)
+                    
+                # Restore previous namespace
+                current_namespace = prev_namespace
+                return
+                
+            # Extract class info when we find a class declaration
+            if node_type in (
                 "class_declaration",
                 "struct_declaration",
                 "interface_declaration",
                 "enum_declaration",
             ):
-                classes.append(self.extract_class_info(node, siblings, idx, ns))
+                classes.append(self._extract_class_info(node, siblings or [], idx, current_namespace))
+                
+            # Continue walking the tree
+            for idx, child in enumerate(self.get_node_children(node)):
+                walk(child, node.children, idx)
+                
+        walk(root)
         return classes
 
-    def extract_functions(self, root) -> list:
+    def extract_functions(self, root) -> List[FunctionInfo]:
         """
         Extract function information from method declaration nodes.
-        This includes the method name, return type, parameters, and doc comments.
+        
+        This method finds top-level functions (not part of any class) and extracts:
+        - Function name and signature
+        - Return type and parameters
+        - Documentation comments
+        - Access modifiers and other attributes
         
         Args:
-            root: The root AST node
+            root: Root node of the AST
             
         Returns:
             List of FunctionInfo objects
         """
-        self.current_namespace = None
         functions = []
-        for node, siblings, idx, _ in self._walk_with_context(root):
-            if node.type == "method_declaration" and not self.is_class_child(node):
-                functions.append(self.extract_function_info(node, siblings, idx))
+        for node, siblings, idx, _ in self.walk_ast(root):
+            if (self.get_node_type(node) == "method_declaration" and 
+                not self._is_class_child(node)):
+                functions.append(self._extract_function_info(node, siblings, idx))
         return functions
 
-    # pylint: disable=too-many-locals,too-many-branches,too-many-statements,too-many-nested-blocks
-    # amazonq-ignore-next-line
-    def extract_class_info(self, node, siblings, idx, current_namespace):
+    def _extract_class_info(self, node, siblings, idx, namespace) -> ClassInfo:
         """
-        Extract class information from a class declaration node.
-        This includes the class name, doc comments, methods, fields, and base types.
+        Extract detailed information about a class/struct/interface/enum.
+        
+        Args:
+            node: AST node for the class declaration
+            siblings: List of sibling nodes
+            idx: Index in siblings list
+            namespace: Current namespace
+            
+        Returns:
+            ClassInfo object with class details
         """
-        self.current_namespace = current_namespace
         class_name = None
-        doc = self.get_preceding_comment(siblings, idx)
+        doc = self.get_documentation(node, siblings, idx)
         methods = []
         fields = []
         base_types = []
         generics = []
-        kind = node.type.replace("_declaration", "")
+        kind = self.get_node_type(node).replace("_declaration", "")
         access = None
         is_abstract = False
         is_static = False
         is_sealed = False
         is_partial = False
-        attributes = self.get_attributes(node)
-        for child in node.children:
-            if child.type == "identifier":
+        attributes = self._get_attributes(node)
+
+        for child in self.get_node_children(node):
+            child_type = self.get_node_type(child)
+            
+            if child_type == "identifier":
                 class_name = self.get_text(child)
-            if child.type == "base_list":
-                for base in child.children:
-                    if base.type == "identifier":
+            elif child_type == "base_list":
+                for base in self.get_node_children(child):
+                    if self.get_node_type(base) == "identifier":
                         base_types.append(self.get_text(base))
-            if child.type == "type_parameter_list":
-                for g in child.children:
-                    if g.type == "type_parameter":
-                        generics.append(self.get_text(g))
-            if child.type == "declaration_list":
-                for m_idx, member in enumerate(child.children):
-                    # Fields/properties
-                    if member.type in ("field_declaration", "property_declaration"):
-                        field_name = None
-                        field_type = None
-                        field_doc = self.get_preceding_comment(child.children, m_idx)
-                        field_access = None
-                        is_property = member.type == "property_declaration"
-                        is_static = False
-                        is_const = False
-                        attributes_f = self.get_attributes(member)
-                        for fchild in member.children:
-                            if fchild.type == "identifier":
-                                field_name = self.get_text(fchild)
-                            if fchild.type == "type":
-                                field_type = self.get_text(fchild)
-                            if fchild.type == "modifier":
-                                if self.get_text(fchild) == "static":
-                                    is_static = True
-                                if self.get_text(fchild) == "const":
-                                    is_const = True
-                                if self.get_text(fchild) in (
-                                    "public",
-                                    "private",
-                                    "protected",
-                                    "internal",
-                                ):
-                                    field_access = self.get_text(fchild)
-                        fields.append(
-                            FieldInfo(
-                                name=field_name or "",
-                                type=field_type,
-                                doc=field_doc,
-                                access=field_access,
-                                is_property=is_property,
-                                is_static=is_static,
-                                is_const=is_const,
-                                attributes=attributes_f or None,
-                            )
-                        )
-                    # Methods
-                    if member.type == "method_declaration":
-                        methods.append(
-                            self.extract_function_info(member, child.children, m_idx)
-                        )
-        # Class-level modifiers
-        for child in node.children:
-            if child.type == "modifier":
+            elif child_type == "type_parameter_list":
+                for param in self.get_node_children(child):
+                    if self.get_node_type(param) == "type_parameter":
+                        generics.append(self.get_text(param))
+            elif child_type == "declaration_list":
+                for m_idx, member in enumerate(self.get_node_children(child)):
+                    member_type = self.get_node_type(member)
+                    if member_type in ("field_declaration", "property_declaration"):
+                        fields.append(self._extract_field_info(member, child.children, m_idx))
+                    elif member_type == "method_declaration":
+                        methods.append(self._extract_function_info(member, child.children, m_idx))
+
+        # Process class-level modifiers
+        for child in self.get_node_children(node):
+            if self.get_node_type(child) == "modifier":
                 mod = self.get_text(child)
                 if mod == "abstract":
                     is_abstract = True
-                if mod == "static":
+                elif mod == "static":
                     is_static = True
-                if mod == "sealed":
+                elif mod == "sealed":
                     is_sealed = True
-                if mod == "partial":
+                elif mod == "partial":
                     is_partial = True
-                if mod in ("public", "private", "protected", "internal"):
+                elif mod in ("public", "private", "protected", "internal"):
                     access = mod
+
         return ClassInfo(
             name=class_name or "",
             doc=doc,
             methods=methods,
             fields=fields or None,
             bases=base_types if base_types else None,
-            namespace=current_namespace,
+            namespace=namespace,
             kind=kind,
             attributes=attributes or None,
             access=access,
@@ -208,14 +205,20 @@ class CSharpAnalyzer(BaseAnalyzer):
             generics=generics or None,
         )
 
-    # pylint: disable=too-many-locals
-    def extract_function_info(self, node, siblings, idx):
+    def _extract_function_info(self, node, siblings, idx) -> FunctionInfo:
         """
-        Extract function information from a method declaration node.
-        This includes the method name, return type, parameters, and doc comments.
+        Extract detailed information about a method/function.
+        
+        Args:
+            node: AST node for the method declaration
+            siblings: List of sibling nodes
+            idx: Index in siblings list
+            
+        Returns:
+            FunctionInfo object with method details
         """
         method_name = None
-        method_doc = self.get_preceding_comment(siblings, idx)
+        method_doc = self.get_documentation(node, siblings, idx)
         return_type = None
         access = None
         is_static = False
@@ -223,38 +226,42 @@ class CSharpAnalyzer(BaseAnalyzer):
         is_async = False
         is_virtual = False
         is_override = False
-        attributes_m = self.get_attributes(node)
+        attributes = self._get_attributes(node)
         parameters = []
-        for child in node.children:
-            if child.type == "identifier":
+
+        for child in self.get_node_children(node):
+            child_type = self.get_node_type(child)
+            
+            if child_type == "identifier":
                 method_name = self.get_text(child)
-            if child.type == "type":
+            elif child_type == "type":
                 return_type = self.get_text(child)
-            if child.type == "modifier":
+            elif child_type == "modifier":
                 mod = self.get_text(child)
                 if mod == "static":
                     is_static = True
-                if mod == "abstract":
+                elif mod == "abstract":
                     is_abstract = True
-                if mod == "async":
+                elif mod == "async":
                     is_async = True
-                if mod == "virtual":
+                elif mod == "virtual":
                     is_virtual = True
-                if mod == "override":
+                elif mod == "override":
                     is_override = True
-                if mod in ("public", "private", "protected", "internal"):
+                elif mod in ("public", "private", "protected", "internal"):
                     access = mod
-            if child.type == "parameter_list":
-                parameters = self.get_parameters(child)
+            elif child_type == "parameter_list":
+                parameters = self._get_parameters(child)
+
         return FunctionInfo(
             name=method_name or "",
-            signature=method_name or "",
+            signature=method_name or "",  # TODO: Build proper signature
             doc=method_doc,
-            metrics=None,
+            metrics=None,  # Metrics are calculated later
             access=access,
             return_type=return_type,
             parameters=parameters,
-            attributes=attributes_m or None,
+            attributes=attributes or None,
             is_static=is_static,
             is_abstract=is_abstract,
             is_async=is_async,
@@ -262,134 +269,113 @@ class CSharpAnalyzer(BaseAnalyzer):
             is_override=is_override,
         )
 
-    def get_text(self, node) -> str:
+    def _extract_field_info(self, node, siblings, idx) -> FieldInfo:
         """
-        Get the text of a node.
-        For example, to get the text of a class name.
+        Extract information about a field or property.
         
         Args:
-            node: The AST node
-            
-        Returns:
-            The text content of the node
-        """
-        return self._get_text(node)
-
-    def get_preceding_comment(self, siblings, idx) -> Documentation:
-        """
-        Get the preceding comment for a node.
-        
-        Args:
+            node: AST node for the field/property declaration
             siblings: List of sibling nodes
-            idx: Index of the current node in its siblings list
+            idx: Index in siblings list
             
         Returns:
-            Documentation object or None if no comment is found
+            FieldInfo object with field details
         """
-        summary = self._get_preceding_comment(siblings, idx)
-        if summary:
-            return Documentation(summary=summary)
-        return None
+        field_name = None
+        field_type = None
+        field_doc = self.get_documentation(node, siblings, idx)
+        field_access = None
+        is_property = self.get_node_type(node) == "property_declaration"
+        is_static = False
+        is_const = False
+        attributes = self._get_attributes(node)
 
-    def _walk_with_context(self, node, siblings=None, idx=0, current_namespace=None):
-        """Walk the AST with context, yielding nodes and their context."""
-        # Override to propagate namespace context for C#
-        if siblings is None:
-            siblings = []
-        if node.type == "namespace_declaration":
-            ns_name = None
-            for child in node.children:
-                if child.type == "identifier":
-                    ns_name = self.get_text(child)
-            for c_idx, child in enumerate(node.children):
-                yield from self._walk_with_context(child, node.children, c_idx, ns_name)
-            return
-        yield (node, siblings, idx, current_namespace)
-        for c_idx, child in enumerate(node.children):
-            yield from self._walk_with_context(
-                child, node.children, c_idx, current_namespace
-            )
+        for child in self.get_node_children(node):
+            child_type = self.get_node_type(child)
+            
+            if child_type == "identifier":
+                field_name = self.get_text(child)
+            elif child_type == "type":
+                field_type = self.get_text(child)
+            elif child_type == "modifier":
+                mod = self.get_text(child)
+                if mod == "static":
+                    is_static = True
+                elif mod == "const":
+                    is_const = True
+                elif mod in ("public", "private", "protected", "internal"):
+                    field_access = mod
 
-    def is_class_child(self, node) -> bool:
+        return FieldInfo(
+            name=field_name or "",
+            type=field_type,
+            doc=field_doc,
+            access=field_access,
+            is_property=is_property,
+            is_static=is_static,
+            is_const=is_const,
+            attributes=attributes or None,
+        )
+
+    def _get_attributes(self, node) -> List[str]:
+        """
+        Extract attributes from a node.
+        
+        Args:
+            node: AST node
+            
+        Returns:
+            List of attribute strings
+        """
+        attrs = []
+        for child in self.get_node_children(node):
+            if self.get_node_type(child) == "attribute_list":
+                for attr in self.get_node_children(child):
+                    if self.get_node_type(attr) == "attribute":
+                        attrs.append(self.get_text(attr))
+        return attrs
+
+    def _get_parameters(self, node) -> List[MethodParameter]:
+        """
+        Extract parameters from a parameter list node.
+        
+        Args:
+            node: AST node for parameter list
+            
+        Returns:
+            List of MethodParameter objects
+        """
+        params = []
+        for child in self.get_node_children(node):
+            if self.get_node_type(child) == "parameter":
+                pname = None
+                ptype = None
+                for pchild in self.get_node_children(child):
+                    if self.get_node_type(pchild) == "identifier":
+                        pname = self.get_text(pchild)
+                    elif self.get_node_type(pchild) == "type":
+                        ptype = self.get_text(pchild)
+                params.append(MethodParameter(name=pname or "", type=ptype))
+        return params
+
+    def _is_class_child(self, node) -> bool:
         """
         Check if a node is a child of a class/struct/interface/enum.
         
         Args:
-            node: The AST node to check
+            node: AST node to check
             
         Returns:
-            True if the node is a child of a class/struct/interface/enum, False otherwise
+            True if the node is a child of a class-like declaration
         """
-        # Returns True if node is a child of a class/struct/interface/enum
-        parent = getattr(node, "parent", None)
+        parent = self.get_node_parent(node)
         while parent:
-            if parent.type in (
+            if self.get_node_type(parent) in (
                 "class_declaration",
                 "struct_declaration",
                 "interface_declaration",
                 "enum_declaration",
             ):
                 return True
-            parent = getattr(parent, "parent", None)
+            parent = self.get_node_parent(parent)
         return False
-
-    def get_language(self) -> str:
-        """Return the language this analyzer is for."""
-        return "csharp"
-
-    def get_modifiers(self, node) -> list:
-        """
-        Get the modifiers for a node.
-        
-        Args:
-            node: The AST node
-            
-        Returns:
-            List of modifier strings
-        """
-        mods = []
-        for child in node.children:
-            if child.type == "modifier":
-                mods.append(self.get_text(child))
-        return mods
-
-    def get_attributes(self, node) -> list:
-        """
-        Get the attributes for a node.
-        
-        Args:
-            node: The AST node
-            
-        Returns:
-            List of attribute strings
-        """
-        attrs = []
-        for child in node.children:
-            if child.type == "attribute_list":
-                for attr in child.children:
-                    if attr.type == "attribute":
-                        attrs.append(self.get_text(attr))
-        return attrs
-
-    def get_parameters(self, node) -> list:
-        """
-        Get the parameters for a method declaration node.
-        
-        Args:
-            node: The AST node representing a parameter list
-            
-        Returns:
-            List of MethodParameter objects
-        """
-        params = []
-        for child in node.children:
-            if child.type == "parameter":
-                pname = None
-                ptype = None
-                for pchild in child.children:
-                    if pchild.type == "identifier":
-                        pname = self.get_text(pchild)
-                    if pchild.type == "type":
-                        ptype = self.get_text(pchild)
-                params.append(MethodParameter(name=pname or "", type=ptype))
-        return params

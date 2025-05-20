@@ -8,7 +8,8 @@ import logging
 import os
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Callable, List, Optional, Tuple
+from pathlib import Path
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 from code_analysis.extractors.metrics_extractors.metrics_calculator import (
     calculate_codebase_metrics,
@@ -24,8 +25,23 @@ from code_analysis.utils.streaming import (
 from code_analysis.metrics_summary import display_metrics_summary
 
 
+class AnalysisError(Exception):
+    """Base exception for analysis-related errors."""
+    pass
+
+
+class FileAnalysisError(AnalysisError):
+    """Exception raised when analysis of a specific file fails."""
+    def __init__(self, filepath: str, error: Exception):
+        self.filepath = filepath
+        self.original_error = error
+        super().__init__(f"Failed to analyze {filepath}: {str(error)}")
+
+
 def analyze_file(
-    filepath: str, output_dir: Optional[str] = None, use_streaming: bool = True
+    filepath: Union[str, Path],
+    output_dir: Optional[Union[str, Path]] = None,
+    use_streaming: bool = True
 ) -> Optional[FileAnalysisResult]:
     """
     Analyze a single file using the appropriate analyzer.
@@ -37,51 +53,64 @@ def analyze_file(
 
     Returns:
         FileAnalysisResult object or None if analysis fails
+
+    Raises:
+        FileAnalysisError: If there's an error during file analysis
+        ValueError: If filepath is empty or None
+        TypeError: If filepath is not a string or Path
     """
-    language = detect_language(filepath)
+    if not isinstance(filepath, (str, Path)):
+        raise TypeError("filepath must be a string or Path object")
+    if not filepath:
+        raise ValueError("filepath cannot be empty")
+
+    filepath_str = str(filepath)
+    language = detect_language(filepath_str)
     analyzer_cls = AnalyzerRegistry.get_analyzer(language)
     if analyzer_cls is None:
         logging.error(
-            "No analyzer registered for language: %s (%s)", language, filepath
+            "No analyzer registered for language: %s (%s)", language, filepath_str
         )
         return None
 
-    # Create a new analyzer for each file instead of pooling complete analyzers
-    # This avoids issues with required constructor parameters
     try:
         if (
-            use_streaming and os.path.getsize(filepath) > 1024 * 1024
+            use_streaming and os.path.getsize(filepath_str) > 1024 * 1024
         ):  # Use streaming for files > 1MB
-
-            def process_content(content):
-                analyzer = analyzer_cls(filepath, content)
+            def process_content(content: str) -> FileAnalysisResult:
+                analyzer = analyzer_cls(filepath_str, content)
                 return analyzer.analyze()
 
-            result = stream_process_file(filepath, process_content)
+            result = stream_process_file(filepath_str, process_content)
         else:
-            with open(filepath, "r", encoding="utf-8") as f:
+            with open(filepath_str, "r", encoding="utf-8") as f:
                 code = f.read()
-            analyzer = analyzer_cls(filepath, code)
+            analyzer = analyzer_cls(filepath_str, code)
             result = analyzer.analyze()
 
         # Persist result to disk if output directory is specified
         if output_dir:
-            os.makedirs(output_dir, exist_ok=True)
-            output_file = os.path.join(output_dir, os.path.basename(filepath) + ".json")
-            with open(output_file, "w", encoding="utf-8") as out_f:
-                json.dump(result.model_dump(), out_f, indent=2)
+            output_dir = Path(output_dir)
+            try:
+                output_dir.mkdir(parents=True, exist_ok=True)
+                output_file = output_dir / f"{Path(filepath_str).name}.json"
+                with open(output_file, "w", encoding="utf-8") as out_f:
+                    json.dump(result.model_dump(), out_f, indent=2)
+            except OSError as e:
+                raise  # Re-raise OSError for mkdir failures
         return result
     except (OSError, UnicodeDecodeError, TypeError) as e:
-        logging.error(
-            "Failed to analyze %s: %s\n%s", filepath, e, traceback.format_exc()
-        )
-        return None
+        if isinstance(e, OSError) and output_dir and str(e).startswith("[Errno 30]"):
+            raise  # Re-raise read-only filesystem OSError
+        error_msg = f"Failed to analyze {filepath_str}: {e}\n{traceback.format_exc()}"
+        logging.error(error_msg)
+        raise FileAnalysisError(filepath_str, e) from e
 
 
 def analyze_files(
-    directory: str = ".",
+    directory: Union[str, Path] = ".",
     language: Optional[str] = None,
-    output_dir: Optional[str] = None,
+    output_dir: Optional[Union[str, Path]] = None,
     max_workers: int = 4,
     chunk_size: int = 100,
     progress_callback: Optional[Callable[[int, int], None]] = None,
@@ -99,17 +128,37 @@ def analyze_files(
 
     Returns:
         Tuple containing (list of FileAnalysisResult objects, list of error messages)
+
+    Raises:
+        ValueError: If directory is empty or None, or if max_workers/chunk_size is invalid
+        TypeError: If directory is not a string or Path
+        OSError: If directory does not exist or is not accessible
     """
-    results = []
-    errors = []
-    patterns = get_glob_patterns()
+    if not isinstance(directory, (str, Path)):
+        raise TypeError("directory must be a string or Path object")
+    if not directory:
+        raise ValueError("directory cannot be empty")
+    if max_workers < 1:
+        raise ValueError("max_workers must be at least 1")
+    if chunk_size < 1:
+        raise ValueError("chunk_size must be at least 1")
+
+    directory = Path(directory)
+    if not directory.exists():
+        raise OSError(f"Directory does not exist: {directory}")
+    if not directory.is_dir():
+        raise OSError(f"Not a directory: {directory}")
+
+    results: List[FileAnalysisResult] = []
+    errors: List[str] = []
+    patterns = list(get_glob_patterns())  # Convert tuple to list
 
     # Estimate total repository size for progress reporting
-    file_count, _ = estimate_repository_size(directory)
+    file_count, _ = estimate_repository_size(str(directory))
     completed_files = 0
 
     # Process files in chunks to reduce memory usage for large repositories
-    for file_chunk in chunked_file_list(directory, patterns, chunk_size=chunk_size):
+    for file_chunk in chunked_file_list(str(directory), patterns, chunk_size=chunk_size):
         # Only keep files for which an analyzer is registered
         files = [
             f
@@ -128,14 +177,20 @@ def analyze_files(
                         results.append(result)
                     else:
                         errors.append(f"Analysis failed for {futures[future]}")
-                except (OSError, UnicodeDecodeError, TypeError) as e:
-                    logging.error("Failed to analyze %s: %s", futures[future], e)
+                except FileAnalysisError as e:
+                    logging.error("Analysis error: %s", e)
                     errors.append(str(e))
+                except Exception as e:
+                    logging.error("Unexpected error analyzing %s: %s", futures[future], e)
+                    errors.append(f"Unexpected error in {futures[future]}: {e}")
 
                 # Update progress
                 completed_files += 1
                 if progress_callback:
-                    progress_callback(completed_files, file_count)
+                    try:
+                        progress_callback(completed_files, file_count)
+                    except Exception as e:
+                        logging.warning("Progress callback failed: %s", e)
 
     return results, errors
 
@@ -143,7 +198,7 @@ def analyze_files(
 def create_analysis_summary(
     results: List[FileAnalysisResult],
     errors: List[str],
-    output_path: Optional[str] = None,
+    output_path: Optional[Union[str, Path]] = None,
 ) -> AnalysisSummary:
     """
     Create an AnalysisSummary object from analysis results and optionally write to disk.
@@ -153,13 +208,20 @@ def create_analysis_summary(
         results: List of FileAnalysisResult objects
         errors: List of error messages
         output_path: Optional path to write summary to disk
-        output_format: Output format (currently only "json" is supported)
 
     Returns:
         AnalysisSummary object
+
+    Raises:
+        ValueError: If results is None
+        TypeError: If output_path is not a string or Path
+        OSError: If output directory cannot be created
     """
+    if results is None:
+        raise ValueError("results cannot be None")
+
     # Extract metrics from each file analysis result for aggregation
-    file_metrics_list = []
+    file_metrics_list: List[Dict] = []
     for result in results:
         if hasattr(result, "metrics") and result.metrics:
             file_metrics = result.metrics.copy()
@@ -168,31 +230,45 @@ def create_analysis_summary(
 
     # Calculate codebase-level metrics if there are file metrics
     codebase_metrics = {}
+    errors_out = list(errors)  # Make a copy of errors list
     if file_metrics_list:
-        codebase_metrics = calculate_codebase_metrics(file_metrics_list)
+        try:
+            codebase_metrics = calculate_codebase_metrics(file_metrics_list)
+        except Exception as e:
+            error_msg = "Failed to calculate codebase metrics: " + str(e)
+            errors_out.append(error_msg)
+            # Create empty metrics result to avoid None
+            codebase_metrics = {}
 
     summary = AnalysisSummary(
         analyzed_files=len(results),
-        failed_files=len(errors),
-        errors=errors,
+        failed_files=len(errors_out),
+        errors=errors_out,
         results=results,
         codebase_metrics=codebase_metrics,
     )
 
     if output_path:
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
-        with open(output_path, "w", encoding="utf-8") as f:
-            json.dump(summary.model_dump(), f, indent=2)
-        logging.info("Analysis complete. Summary written to %s", output_path)
+        if not isinstance(output_path, (str, Path)):
+            raise TypeError("output_path must be a string or Path object")
+
+        output_path = Path(output_path)
+        try:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(output_path, "w", encoding="utf-8") as f:
+                json.dump(summary.model_dump(), f, indent=2)
+            logging.info("Analysis complete. Summary written to %s", output_path)
+        except OSError as e:
+            raise OSError(f"Failed to write summary to {output_path}: {e}") from e
 
     return summary
 
 
 def analyze_and_display(
-    directory: str = ".",
+    directory: Union[str, Path] = ".",
     language: Optional[str] = None,
-    output_dir: Optional[str] = None,
-    output_path: Optional[str] = None,
+    output_dir: Optional[Union[str, Path]] = None,
+    output_path: Optional[Union[str, Path]] = None,
     detailed: bool = False,
 ) -> str:
     """
@@ -207,8 +283,12 @@ def analyze_and_display(
 
     Returns:
         String containing the formatted summary
-    """
 
+    Raises:
+        ValueError: If directory is empty or None
+        TypeError: If directory is not a string or Path
+        OSError: If directory does not exist or is not accessible
+    """
     results, errors = analyze_files(
         directory=directory,
         language=language,

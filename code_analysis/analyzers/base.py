@@ -1,56 +1,297 @@
 """
 Base class for all language analyzers.
+
+This module provides the foundation for language-specific code analyzers.
+It defines common functionality and interfaces that all analyzers should implement.
 """
 
-from code_analysis.models import FileAnalysisResult
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Any, Dict, Generator, List, Optional, Tuple, TypeVar, Union
+
+from code_analysis.ast_parser import get_ast_parser
+from code_analysis.detectors.code_smells import detect_code_smells
+from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
+from code_analysis.models import (
+    ClassInfo,
+    Documentation,
+    FieldInfo,
+    FileAnalysisResult,
+    FunctionInfo,
+    MethodParameter,
+)
+
+# Type variable for AST nodes - specific type depends on the parser used
+Node = TypeVar('Node')
+NodeContext = Tuple[Node, List[Node], int, Optional[str]]
 
 
-class BaseAnalyzer:
+@dataclass
+class AnalyzerConfig:
+    """Configuration options for analyzers."""
+    calculate_metrics: bool = True
+    detect_code_smells: bool = True
+    extract_documentation: bool = True
+    max_depth: Optional[int] = None
+
+
+class BaseAnalyzer(ABC):
     """
     Abstract base class for all language analyzers.
-    Subclasses must implement the analyze() method.
-    Provides generic AST helpers for reuse.
+    
+    This class provides a common interface and shared functionality for analyzing
+    source code files in different programming languages. It handles common tasks like:
+    - AST traversal and node inspection
+    - Documentation extraction
+    - Metrics calculation
+    - Code smell detection
+    
+    Subclasses must implement language-specific methods for extracting information
+    from the AST and should override the analyze() method to provide complete analysis.
+    
+    Attributes:
+        filepath (str): Path to the file being analyzed
+        code (str): Source code content
+        config (AnalyzerConfig): Configuration options for the analyzer
     """
 
-    def __init__(self, filepath: str, code: str):
+    def __init__(self, filepath: str, code: str, config: Optional[AnalyzerConfig] = None):
+        """
+        Initialize the analyzer.
+
+        Args:
+            filepath: Path to the file to analyze
+            code: Source code content
+            config: Optional configuration options
+        """
         self.filepath = filepath
         self.code = code
+        self.config = config or AnalyzerConfig()
+        self._ast = None
+        self._parser = None
 
-    def _get_text(self, node) -> str:
-        return self.code[node.start_byte : node.end_byte]
+    @property
+    def parser(self):
+        """Lazy-loaded AST parser for the language."""
+        if self._parser is None:
+            self._parser = get_ast_parser(self.get_language())
+        return self._parser
 
-    def _get_preceding_comment(self, siblings, idx) -> str:
-        if idx > 0 and siblings[idx - 1].type == "comment":
-            return self._get_text(siblings[idx - 1]).strip()
-        return None
+    @property
+    def ast(self):
+        """Lazy-loaded AST for the source code."""
+        if self._ast is None:
+            self._ast = self.parser.parse(self.code)
+        return self._ast
 
-    def _walk_with_context(self, node, siblings=None, idx=0, current_namespace=None):
+    @abstractmethod
+    def get_language(self) -> str:
         """
-        Walk the AST with context, yielding nodes and their context.
+        Get the language identifier for this analyzer.
         
-        Args:
-            node: The AST node to walk
-            siblings: List of sibling nodes
-            idx: Index of the current node in its siblings list
-            current_namespace: Current namespace context
-            
-        Yields:
-            Tuple of (node, siblings, idx, current_namespace)
-        """
-        if siblings is None:
-            siblings = []
-        yield (node, siblings, idx, current_namespace)
-        for c_idx, child in enumerate(node.children):
-            yield from self._walk_with_context(
-                child, node.children, c_idx, current_namespace
-            )
-
-    def analyze(self) -> FileAnalysisResult:
-        """
-        Analyze the file and return a FileAnalysisResult.
+        Returns:
+            String identifier for the language (e.g., "python", "javascript")
         """
         raise NotImplementedError
 
+    def analyze(self) -> FileAnalysisResult:
+        """
+        Perform complete analysis of the source file.
+        
+        This method orchestrates the analysis process by:
+        1. Parsing the source code into an AST
+        2. Extracting classes and functions
+        3. Calculating metrics
+        4. Detecting code smells
+        5. Collecting dependencies
+        
+        Returns:
+            FileAnalysisResult containing all analysis information
+        """
+        # Extract structural information
+        classes = self.extract_classes(self.ast)
+        functions = self.extract_functions(self.ast)
+        
+        # Calculate metrics if enabled
+        metrics = {}
+        if self.config.calculate_metrics:
+            metrics = calculate_metrics(self.code)
+            # Calculate metrics for methods and functions
+            for cls in classes:
+                for method in cls.methods:
+                    method.metrics = calculate_metrics(method.signature)
+            for func in functions:
+                func.metrics = calculate_metrics(func.signature)
+        
+        # Detect code smells if enabled
+        code_smells = []
+        if self.config.detect_code_smells:
+            code_smells = detect_code_smells(self.code, language=self.get_language())
+        
+        # Extract dependencies
+        dependencies = self.extract_dependencies()
+        
+        return FileAnalysisResult(
+            filepath=self.filepath,
+            language=self.get_language(),
+            classes=classes,
+            functions=functions,
+            dependencies=dependencies,
+            metrics=metrics,
+            code_smells=code_smells,
+            errors=[],
+        )
+
+    def extract_classes(self, root: Node) -> List[ClassInfo]:
+        """
+        Extract class information from the AST.
+        
+        Args:
+            root: Root node of the AST
+            
+        Returns:
+            List of ClassInfo objects
+        """
+        return []  # Default implementation - override in subclasses
+
+    def extract_functions(self, root: Node) -> List[FunctionInfo]:
+        """
+        Extract function information from the AST.
+        
+        Args:
+            root: Root node of the AST
+            
+        Returns:
+            List of FunctionInfo objects
+        """
+        return []  # Default implementation - override in subclasses
+
+    def extract_dependencies(self) -> List[str]:
+        """
+        Extract dependencies from the source code.
+        
+        Returns:
+            List of dependency strings
+        """
+        return []  # Default implementation - override in subclasses
+
+    def get_text(self, node: Node) -> str:
+        """
+        Get the source text for a node.
+        
+        Args:
+            node: AST node
+            
+        Returns:
+            Source text corresponding to the node
+        """
+        return self.code[node.start_byte:node.end_byte]
+
+    def get_documentation(self, node: Node, siblings: List[Node], idx: int) -> Optional[Documentation]:
+        """
+        Extract documentation for a node.
+        
+        Args:
+            node: AST node
+            siblings: List of sibling nodes
+            idx: Index of the node in its siblings list
+            
+        Returns:
+            Documentation object if found, None otherwise
+        """
+        if not self.config.extract_documentation:
+            return None
+            
+        # Look for preceding comment
+        if idx > 0 and siblings[idx - 1].type == "comment":
+            summary = self.get_text(siblings[idx - 1]).strip()
+            return Documentation(summary=summary)
+        return None
+
+    def walk_ast(
+        self,
+        node: Node,
+        siblings: Optional[List[Node]] = None,
+        idx: int = 0,
+        namespace: Optional[str] = None,
+        depth: int = 0,
+    ) -> Generator[NodeContext, None, None]:
+        """
+        Walk the AST with full context.
+        
+        This is a generator that yields each node along with its context information
+        including siblings, position, and namespace.
+        
+        Args:
+            node: Current AST node
+            siblings: List of sibling nodes
+            idx: Index of current node in siblings
+            namespace: Current namespace
+            depth: Current depth in the tree
+            
+        Yields:
+            Tuple of (node, siblings, idx, namespace)
+        """
+        if siblings is None:
+            siblings = []
+            
+        # Check max depth if configured
+        if self.config.max_depth is not None and depth > self.config.max_depth:
+            return
+            
+        yield (node, siblings, idx, namespace)
+        
+        # Recursively walk children
+        for child_idx, child in enumerate(node.children):
+            yield from self.walk_ast(
+                node=child,
+                siblings=node.children,
+                idx=child_idx,
+                namespace=namespace,
+                depth=depth + 1
+            )
+
+    def get_node_type(self, node: Node) -> str:
+        """
+        Get the type of a node.
+        
+        Args:
+            node: AST node
+            
+        Returns:
+            String type identifier
+        """
+        return getattr(node, "type", "")
+
+    def get_node_children(self, node: Node) -> List[Node]:
+        """
+        Get the children of a node.
+        
+        Args:
+            node: AST node
+            
+        Returns:
+            List of child nodes
+        """
+        return getattr(node, "children", [])
+
+    def get_node_parent(self, node: Node) -> Optional[Node]:
+        """
+        Get the parent of a node.
+        
+        Args:
+            node: AST node
+            
+        Returns:
+            Parent node if it exists, None otherwise
+        """
+        return getattr(node, "parent", None)
+
     def get_filepath(self) -> str:
-        """Return the file path being analyzed."""
+        """
+        Get the path of the file being analyzed.
+        
+        Returns:
+            File path string
+        """
         return self.filepath

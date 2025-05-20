@@ -1,6 +1,5 @@
 """Unit tests for the Mercator analyzer registry."""
 
-
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.analyzers.csharp import CSharpAnalyzer
 from code_analysis.models import FileAnalysisResult
@@ -23,13 +22,17 @@ class TestAnalyzerRegistry:
 
         # Create a test analyzer class
         class TestAnalyzer(BaseAnalyzer):
-            def analyze(self) -> FileAnalysisResult:
-                return FileAnalysisResult(
-                    filepath="test_file.ext",
-                    language="test_language",
-                    metrics={},
-                    issues=[],
-                )
+            def get_language(self) -> str:
+                return "test_language"
+
+            def extract_classes(self, root) -> list:
+                return []
+
+            def extract_functions(self, root) -> list:
+                return []
+
+            def extract_dependencies(self) -> list:
+                return []
 
         # Register the test analyzer
         AnalyzerRegistry.register("test_language", TestAnalyzer)

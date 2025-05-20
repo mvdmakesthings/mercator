@@ -25,7 +25,7 @@ def load_sample(language):
         return f.read()
 
 
-@pytest.mark.parametrize("language", SAMPLES.keys())
+@pytest.mark.parametrize("language", list(SAMPLES.keys()))
 def test_detect_code_smells_runs(language):
     """Test that detect_code_smells runs without error for all languages."""
     code = load_sample(language)
