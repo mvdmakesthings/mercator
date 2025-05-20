@@ -17,7 +17,6 @@ from code_analysis.extractors.metrics_extractors.metrics_calculator import (
     calculate_codebase_metrics,
 )
 from code_analysis.language_detection import detect_language, get_glob_patterns
-from typing import List
 from code_analysis.models import AnalysisSummary, FileAnalysisResult
 from code_analysis.registry import AnalyzerRegistry
 from code_analysis.utils.progress import ProgressReporter, create_progress_reporter
@@ -27,11 +26,11 @@ from code_analysis.utils.streaming import (
     stream_process_file,
 )
 from code_analysis.metrics_summary import display_metrics_summary
+from code_analysis.utils.gitignore import parse_gitignore, is_ignored
 
 
 class AnalysisError(Exception):
     """Base exception for analysis-related errors."""
-    pass
 
 
 class FileAnalysisError(AnalysisError):
@@ -44,7 +43,6 @@ class FileAnalysisError(AnalysisError):
 
 class ConfigurationError(AnalysisError):
     """Exception raised for configuration-related errors."""
-    pass
 
 
 class AnalyzerInterface(Protocol):
@@ -227,6 +225,10 @@ def analyze_files(
     errors: List[str] = []
     patterns = list(get_glob_patterns())
 
+    # Load .gitignore patterns
+    gitignore_path = directory / ".gitignore"
+    ignore_patterns = parse_gitignore(str(gitignore_path))
+
     # Estimate total repository size for progress reporting
     file_count, _ = estimate_repository_size(str(directory))
     completed_files = 0
@@ -235,11 +237,12 @@ def analyze_files(
     for file_chunk in chunked_file_list(
         str(directory), patterns, chunk_size=context.config.chunk_size
     ):
-        # Only keep files for which an analyzer is registered
+        # Only keep files for which an analyzer is registered and not ignored
         files = [
             f
             for f in file_chunk
             if AnalyzerRegistry.get_analyzer(detect_language(f)) is not None
+            and not is_ignored(f, ignore_patterns, str(directory))
         ]
         if context.config.language:
             files = [f for f in files if detect_language(f) == context.config.language]
@@ -338,7 +341,7 @@ def create_analysis_summary(
                 json.dump(summary.model_dump(), f, indent=2)
             logging.info("Analysis complete. Summary written to %s", output_path)
         except OSError as e:
-            raise OSError(f"Failed to write summary to {output_path}: {e}") from e
+            raise OSError(f"Failed to write summary to {context.config.output_path}: {e}") from e
 
     return summary
 

@@ -45,5 +45,5 @@ dist/
 *.tmp
 
 # Temp Files
-/analysis_results/
-/analysis_output/
+analysis_results/
+analysis_output/

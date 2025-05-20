@@ -163,6 +163,9 @@ def aggregate_metrics(analysis_output_dir):
     per_file_max = defaultdict(list)
     per_file_min = defaultdict(list)
 
+    # New dict to collect detailed info for special metrics
+    detailed_info = defaultdict(list)
+
     for fname in os.listdir(analysis_output_dir):
         if not fname.endswith('.json') or fname == 'summary.json':
             continue
@@ -192,15 +195,17 @@ def aggregate_metrics(analysis_output_dir):
                 value = metrics.get(metric)
                 if value is not None:
                     per_file_min[metric].append(value)
-            for metric in AVG_METRICS:
-                value = metrics.get(metric)
-                if value is not None:
-                    metric_values[metric].append(value)
+            # Removed double counting of avg metrics
             for special, (num, denom) in SPECIAL_METRICS.items():
                 n = metrics.get(num, 0)
                 d = metrics.get(denom, 0)
                 numerators[special] += n
                 denominators[special] += d
+
+            # Collect detailed info for dead_methods
+            dead_methods_details = metrics.get('dead_methods_details')
+            if dead_methods_details:
+                detailed_info['dead_methods_details'].extend(dead_methods_details)
 
     results = {}
     for metric in METRICS:
@@ -219,7 +224,20 @@ def aggregate_metrics(analysis_output_dir):
             results[metric] = min_value
             global_min[metric] = min_value
     for metric in AVG_METRICS:
-        values = metric_values[metric]
+        values = []
+        for fname in os.listdir(analysis_output_dir):
+            if not fname.endswith('.json') or fname == 'summary.json':
+                continue
+            fpath = os.path.join(analysis_output_dir, fname)
+            try:
+                with open(fpath, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+            except (json.JSONDecodeError, OSError):
+                continue
+            metrics = data.get('metrics', {})
+            val = metrics.get(metric)
+            if val is not None:
+                values.append(val)
         if values:
             results[metric] = sum(values) / len(values)
     for special in SPECIAL_METRICS:
@@ -228,7 +246,45 @@ def aggregate_metrics(analysis_output_dir):
         if denom:
             results[special] = num / denom if 'density' in special or 'ratio' in special else 100 * num / denom
 
+    # Add detailed info to results
+    if detailed_info.get('dead_methods_details'):
+        results['dead_methods_details'] = detailed_info['dead_methods_details']
+
     compare_with_summary(results, os.path.join(analysis_output_dir, 'summary.json'))
+
+def find_max_nesting_depth(analysis_output_dir):
+    max_depth = float('-inf')
+    files_with_max = []
+    for fname in os.listdir(analysis_output_dir):
+        if not fname.endswith('.json') or fname == 'summary.json':
+            continue
+        fpath = os.path.join(analysis_output_dir, fname)
+        try:
+            with open(fpath, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+        except Exception:
+            continue
+        # Try top-level metrics
+        metrics = data.get('metrics')
+        if not metrics:
+            # Try function/class metrics
+            if 'functions' in data and data['functions']:
+                metrics = data['functions'][0].get('metrics', {})
+            elif 'classes' in data and data['classes']:
+                metrics = data['classes'][0].get('metrics', {})
+            else:
+                continue
+        depth = metrics.get('max_nesting_depth')
+        if depth is not None:
+            if depth > max_depth:
+                max_depth = depth
+                files_with_max = [fname]
+            elif depth == max_depth:
+                files_with_max.append(fname)
+    print(f"True max_nesting_depth: {max_depth}")
+    print(f"Files with max_nesting_depth: {files_with_max}")
 
 if __name__ == '__main__':
     aggregate_metrics('analysis_output')
+    print('\n--- Manual validation for max_nesting_depth ---')
+    find_max_nesting_depth('analysis_output')

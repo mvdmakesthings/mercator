@@ -12,6 +12,7 @@ import sys  # Added sys import
 import time
 import re
 from colorama import Fore, Style, init
+import tabulate
 
 from code_analysis.config import (
     settings as config_settings,
@@ -175,6 +176,11 @@ def main():
         default=".",
         help="Directory to analyze (default: current directory)",
     )
+    parser.add_argument(
+        "--show-detailed-metrics",
+        action="store_true",
+        help="Show detected code areas (file and lines) for key metrics",
+    )
     args = parser.parse_args()
 
     # Set verbosity level based on -v flag
@@ -257,6 +263,35 @@ def main():
         errors=errors,
         context=AnalysisContext.create(output_path=output_path)
     )
+
+    # If --show-detailed-metrics is set, print detected code areas for key metrics
+    if args.show_detailed_metrics:
+        key_metrics = [
+            'dead_methods', 'duplicated_lines', 'max_children', 'max_cyclomatic_complexity',
+            'max_fan_in', 'max_fan_out', 'max_method_length', 'max_nesting_depth',
+            'max_rfc', 'min_method_length', 'blank_lines', 'comment_lines', 'max_cbo',
+            'max_inheritance_depth', 'max_lcom', 'total_api_surface_area'
+        ]
+        print("\n--- Detected Code Areas for Key Metrics ---")
+
+        for metric in key_metrics:
+            print(f"\nMetric: {metric}")
+            rows = []
+            for result in results:
+                # Extract detailed areas from result.metrics if available
+                areas = result.metrics.get(f"{metric}_details") or result.metrics.get(f"{metric}_code_areas")
+                if areas:
+                    # areas expected to be list of dicts with file, class, method, lines info
+                    for area in areas:
+                        file = area.get('file') or result.filepath
+                        cls = area.get('class') or ''
+                        method = area.get('method') or ''
+                        lines = area.get('lines') or ''
+                        rows.append([file, cls, method, lines])
+            if rows:
+                print(tabulate.tabulate(rows, headers=["File", "Class", "Method", "Lines"]))
+            else:
+                print("  No detailed code areas found.")
 
     # Calculate elapsed time
     elapsed = time.time() - start_time
