@@ -67,10 +67,8 @@ class CSharpAnalyzer(BaseAnalyzer):
             List of ClassInfo objects
         """
         classes = []
-        current_namespace = None
 
-        def walk(node, siblings=None, idx=0):
-            nonlocal current_namespace
+        def walk(node, current_namespace=None, siblings=None, idx=0):
             node_type = self.get_node_type(node)
 
             # Track namespace
@@ -84,7 +82,7 @@ class CSharpAnalyzer(BaseAnalyzer):
 
                 # Process children in this namespace
                 for idx, child in enumerate(self.get_node_children(node)):
-                    walk(child, node.children, idx)
+                    walk(child, current_namespace, node.children, idx)
 
                 # Restore previous namespace
                 current_namespace = prev_namespace
@@ -101,9 +99,9 @@ class CSharpAnalyzer(BaseAnalyzer):
 
             # Continue walking the tree
             for idx, child in enumerate(self.get_node_children(node)):
-                walk(child, node.children, idx)
+                walk(child, current_namespace, node.children, idx)
 
-        walk(root)
+        walk(root, None)
         return classes
 
     def extract_functions(self, root) -> List[FunctionInfo]:

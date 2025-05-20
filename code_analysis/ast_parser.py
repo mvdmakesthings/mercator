@@ -2,19 +2,19 @@
 ASTParser wraps Tree-Sitter for parsing source code into ASTs.
 Supports multiple languages via poetry-installed language packages.
 """
-import tree_sitter_c_sharp as tscsharp
-import tree_sitter_javascript as tsjavascript
-import tree_sitter_python as tspython
-import tree_sitter_ruby as tsruby
+from tree_sitter_c_sharp import language as csharp_language
+from tree_sitter_javascript import language as javascript_language
+from tree_sitter_python import language as python_language
+from tree_sitter_ruby import language as ruby_language
 from tree_sitter import Language, Parser
 
 LANGUAGE_OBJECTS = {
-    "python": Language(tspython.language()),
-    "javascript": Language(tsjavascript.language()),
-    "typescript": Language(tsjavascript.language()),
-    "csharp": Language(tscsharp.language()),
-    "c_sharp": Language(tscsharp.language()),
-    "ruby": Language(tsruby.language()),
+    "python": Language(python_language()),
+    "javascript": Language(javascript_language()),
+    "typescript": Language(javascript_language()),
+    "csharp": Language(csharp_language()),
+    "c_sharp": Language(csharp_language()),
+    "ruby": Language(ruby_language()),
 }
 
 # Singleton cache for ASTParser instances
