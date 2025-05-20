@@ -5,26 +5,42 @@ This script scans source files, dispatches analysis jobs in parallel,
 collects results, and writes a summary report to disk. It is designed
 to be used both as a standalone script and as an importable module.
 """
-# pylint: disable=line-too-long
-import os
-import sys
 import argparse
-import time
 import logging
-from code_analysis.config import settings as config_settings  # Renamed to avoid conflict
-from code_analysis.core import analyze_and_display, analyze_files, create_analysis_summary
+import os
+import sys  # Added sys import
+import time
+import re
+from colorama import Fore, Style, init
+
+from code_analysis.config import (
+    settings as config_settings,
+)  # Renamed to avoid conflict
+from code_analysis.core import (
+    analyze_files,
+    create_analysis_summary,
+)
 from code_analysis.metrics_summary import display_metrics_summary
+from code_analysis.utils.logging_utils import (
+    get_cli_logger,
+    get_logger,
+    configure_file_logger,
+)
 from code_analysis.utils.streaming import estimate_repository_size
-from code_analysis.utils.logging_utils import get_logger, get_cli_logger
 
 logger = get_logger(__name__)
 cli_logger = get_cli_logger()
 
+_tqdm = None
+HAS_TQDM = False
 try:
-    from tqdm import tqdm
+    from tqdm import tqdm as _tqdm_imported
+
+    _tqdm = _tqdm_imported
     HAS_TQDM = True
 except ImportError:
-    HAS_TQDM = False
+    pass  # _tqdm remains None, HAS_TQDM remains False
+
 
 def format_progress_bar(current, total, bar_length=50):
     """
@@ -32,91 +48,176 @@ def format_progress_bar(current, total, bar_length=50):
     Used when tqdm is not available.
     """
     percent = float(current) * 100 / total
-    arrow = '-' * int(percent / 100 * bar_length - 1) + '>'
-    spaces = ' ' * (bar_length - len(arrow))
+    arrow = "-" * int(percent / 100 * bar_length - 1) + ">"
+    spaces = " " * (bar_length - len(arrow))
     return f"[{arrow}{spaces}] {percent:.1f}% ({current}/{total})"
+
 
 def progress_callback(progress_bar, current, total):
     """Progress callback that updates the progress bar."""
-    if HAS_TQDM:
+    if HAS_TQDM and progress_bar is not None:  # Check progress_bar is not None
         progress_bar.update(1)
     else:
         # Simple progress output for terminals without tqdm
-        sys.stdout.write('\r' + format_progress_bar(current, total))
+        sys.stdout.write("\r" + format_progress_bar(current, total))
         sys.stdout.flush()
+
 
 def print_pretty_summary(summary_str: str):
     """
     Print the analysis summary to the console with pretty formatting.
     """
-    import re
-    import sys
-    from colorama import Fore, Style, init
     init(autoreset=True)
 
     # Highlight section headers
-    summary_str = re.sub(r"^=+ Analysis Summary =+$", lambda m: f"{Style.BRIGHT}{Fore.CYAN}{m.group(0)}{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
-    summary_str = re.sub(r"^(CRITICAL ISSUES:)", f"{Fore.RED}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
-    summary_str = re.sub(r"^(HIGH ISSUES:)", f"{Fore.MAGENTA}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
-    summary_str = re.sub(r"^(WARNING ISSUES:)", f"{Fore.YELLOW}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
-    summary_str = re.sub(r"^(NORMAL METRICS:)", f"{Fore.GREEN}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
-    summary_str = re.sub(r"^(FILES NEEDING MOST ATTENTION:)", f"{Fore.RED}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
-    summary_str = re.sub(r"^(Overall Codebase Health:)", f"{Fore.CYAN}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
-    summary_str = re.sub(r"^(Files Analyzed:)", f"{Fore.CYAN}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(
+        r"^=+ Analysis Summary =+$",
+        lambda m: f"{Style.BRIGHT}{Fore.CYAN}{m.group(0)}{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
+    summary_str = re.sub(
+        r"^(CRITICAL ISSUES:)",
+        f"{Fore.RED}{Style.BRIGHT}\\1{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
+    summary_str = re.sub(
+        r"^(HIGH ISSUES:)",
+        f"{Fore.MAGENTA}{Style.BRIGHT}\\1{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
+    summary_str = re.sub(
+        r"^(WARNING ISSUES:)",
+        f"{Fore.YELLOW}{Style.BRIGHT}\\1{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
+    summary_str = re.sub(
+        r"^(NORMAL METRICS:)",
+        f"{Fore.GREEN}{Style.BRIGHT}\\1{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
+    summary_str = re.sub(
+        r"^(FILES NEEDING MOST ATTENTION:)",
+        f"{Fore.RED}{Style.BRIGHT}\\1{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
+    summary_str = re.sub(
+        r"^(Overall Codebase Health:)",
+        f"{Fore.CYAN}{Style.BRIGHT}\\1{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
+    summary_str = re.sub(
+        r"^(Files Analyzed:)",
+        f"{Fore.CYAN}\\1{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
 
     # Highlight bullet points
-    summary_str = re.sub(r"^\s*•", f"{Fore.WHITE}{Style.BRIGHT}•{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(
+        r"^\s*•",
+        f"{Fore.WHITE}{Style.BRIGHT}•{Style.RESET_ALL}",
+        summary_str,
+        flags=re.MULTILINE,
+    )
 
     # Print to stdout
     print(summary_str)
+
 
 def main():
     """
     Main entry point for the CLI.
     """
     parser = argparse.ArgumentParser(description="Mercator Code Analysis Toolkit")
-    parser.add_argument("--language", type=str, default=None, help="Only analyze files of this language (e.g. csharp, python)")
-    parser.add_argument("--output-format", type=str, default="json", help="Output format: json (default)")
-    parser.add_argument("--chunk-size", type=int, default=100, help="Number of files to process in each chunk")
-    parser.add_argument("--no-progress", action="store_true", help="Disable progress bar")
-    parser.add_argument("--log-file", type=str, help="Path to log file for detailed logging")
-    parser.add_argument("-v", "--verbose", action="count", default=0,
-                      help="Increase verbosity (can be used multiple times: -v, -vv, -vvv)")
-    parser.add_argument("directory", type=str, nargs="?", default=".", help="Directory to analyze (default: current directory)")
+    parser.add_argument(
+        "--language",
+        type=str,
+        default=None,
+        help="Only analyze files of this language (e.g. csharp, python)",
+    )
+    parser.add_argument(
+        "--output-format",
+        type=str,
+        default="json",
+        help="Output format: json (default)",
+    )
+    parser.add_argument(
+        "--chunk-size",
+        type=int,
+        default=100,
+        help="Number of files to process in each chunk",
+    )
+    parser.add_argument(
+        "--no-progress", action="store_true", help="Disable progress bar"
+    )
+    parser.add_argument(
+        "--log-file", type=str, help="Path to log file for detailed logging"
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="count",
+        default=0,
+        help="Increase verbosity (can be used multiple times: -v, -vv, -vvv)",
+    )
+    parser.add_argument(
+        "directory",
+        type=str,
+        nargs="?",
+        default=".",
+        help="Directory to analyze (default: current directory)",
+    )
     args = parser.parse_args()
 
     # Set verbosity level based on -v flag
     if args.verbose > 0:
         # Map verbosity levels: -v → INFO, -vv → DEBUG, -vvv → NOTSET (all messages)
-        verbosity_levels = [logging.INFO, logging.DEBUG, 0]  # 0 is NOTSET (all messages)
+        verbosity_levels = [
+            logging.INFO,
+            logging.DEBUG,
+            0,
+        ]  # 0 is NOTSET (all messages)
         # Use min to ensure we don't go out of bounds if user specifies -vvvv...
-        verbosity_level = verbosity_levels[min(args.verbose - 1, len(verbosity_levels) - 1)]
+        verbosity_level = verbosity_levels[
+            min(args.verbose - 1, len(verbosity_levels) - 1)
+        ]
         # Override the root logger level
         logging.getLogger().setLevel(verbosity_level)
         logger.info("Verbosity level set to %s", logging.getLevelName(verbosity_level))
 
     # Set up file logging if requested
     if args.log_file:
-        from code_analysis.utils.logging_utils import configure_file_logger
         configure_file_logger("code_analysis", args.log_file, level="DEBUG")
         logger.info("Detailed logging enabled to %s", args.log_file)
 
     # Estimate repository size
     logger.info("Scanning repository...")
     file_count, total_size = estimate_repository_size(args.directory)
-    logger.info("Found %d files to analyze (%.1f MB)", file_count, total_size / (1024*1024))
+    logger.info(
+        "Found %d files to analyze (%.1f MB)", file_count, total_size / (1024 * 1024)
+    )
 
     # Setup progress tracking
     progress_bar = None
-    if HAS_TQDM and not args.no_progress:
-        from tqdm import tqdm
-        progress_bar = tqdm(total=file_count, desc="Analyzing files", unit="file")
-        callback = lambda current, total: progress_callback(progress_bar, current, total)
-    elif not args.no_progress:
-        logger.info("Analysis progress:")
-        callback = lambda current, total: progress_callback(None, current, total)
-    else:
-        callback = None
+    callback = None  # Initialize callback
+    if not args.no_progress:
+        if HAS_TQDM and _tqdm is not None:  # Check _tqdm is not None
+            progress_bar = _tqdm(total=file_count, desc="Analyzing files", unit="file")
+            # Ensure progress_bar is passed to the callback if it's not None
+            callback = lambda current, total: progress_callback(
+                progress_bar, current, total
+            )
+        else:
+            logger.info("Analysis progress:")
+            # Pass None for progress_bar if tqdm is not available
+            callback = lambda current, total: progress_callback(None, current, total)
 
     # Start timer
     start_time = time.time()
@@ -128,23 +229,25 @@ def main():
         output_dir=config_settings.ANALYSIS_OUTPUT_DIR,
         max_workers=config_settings.MAX_WORKERS,
         chunk_size=args.chunk_size,
-        progress_callback=callback
+        progress_callback=callback,
     )
 
     # --- Summary phase ---
-    output_path = os.path.join(config_settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")
+    output_path = os.path.join(
+        config_settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}"
+    )
     summary = create_analysis_summary(
         results=results,
         errors=errors,
         output_path=output_path,
-        output_format=args.output_format
+        # output_format=args.output_format, # Removed output_format
     )
 
     # Calculate elapsed time
     elapsed = time.time() - start_time
 
     # Close progress bar if using tqdm
-    if progress_bar:
+    if progress_bar is not None and HAS_TQDM:  # Check progress_bar is not None
         progress_bar.close()
     elif not args.no_progress:
         cli_logger.info("")  # New line after progress bar
@@ -155,10 +258,21 @@ def main():
         + f"Analyzed files: {summary.analyzed_files}\n"
         + f"Failed files: {summary.failed_files}\n"
         + f"Total time: {elapsed:.2f} seconds\n"
-        + ("\nErrors:\n" + "\n".join(f"  - {e}" for e in summary.errors[:10]) + (f"\n  ... and {len(summary.errors) - 10} more errors" if len(summary.errors) > 10 else "") if summary.errors else "No errors.\n")
+        + (
+            "\nErrors:\n"
+            + "\n".join(f"  - {e}" for e in summary.errors[:10])
+            + (
+                f"\n  ... and {len(summary.errors) - 10} more errors"
+                if len(summary.errors) > 10
+                else ""
+            )
+            if summary.errors
+            else "No errors.\n"
+        )
         + "\n"
         + display_metrics_summary(summary.codebase_metrics, detailed=True)
     )
+
 
 if __name__ == "__main__":
     main()

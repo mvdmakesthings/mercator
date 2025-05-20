@@ -5,28 +5,50 @@ Metrics calculation utilities for code analysis.
 import re
 
 from code_analysis.config import settings
-from code_analysis.extractors.metrics_extractors.rfc import calculate_rfc_metrics
-from code_analysis.extractors.metrics_extractors.fan import calculate_fan_in_out_metrics
-from code_analysis.extractors.metrics_extractors.comment_density import calculate_comment_density_metrics
-from code_analysis.extractors.metrics_extractors.duplication import calculate_duplication_metrics
-from code_analysis.extractors.metrics_extractors.nesting_depth import calculate_nesting_depth
-from code_analysis.extractors.metrics_extractors.dead_code import calculate_dead_code_metrics
-from code_analysis.extractors.metrics_extractors.api_surface import calculate_api_surface_area_metrics
-from code_analysis.extractors.metrics_extractors.cyclomatic import calculate_cyclomatic_complexity_metrics
-from code_analysis.extractors.metrics_extractors.loc import calculate_loc_metrics
-from code_analysis.extractors.metrics_extractors.method_length import calculate_method_length_metrics
-from code_analysis.extractors.metrics_extractors.halstead import calculate_halstead_metrics
-from code_analysis.extractors.metrics_extractors.inheritance import calculate_inheritance_metrics
+from code_analysis.extractors.metrics_extractors.api_surface import (
+    calculate_api_surface_area_metrics,
+)
 from code_analysis.extractors.metrics_extractors.cbo import calculate_cbo_metrics
+from code_analysis.extractors.metrics_extractors.comment_density import (
+    calculate_comment_density_metrics,
+)
+from code_analysis.extractors.metrics_extractors.cyclomatic import (
+    calculate_cyclomatic_complexity_metrics,
+)
+from code_analysis.extractors.metrics_extractors.dead_code import (
+    calculate_dead_code_metrics,
+)
+from code_analysis.extractors.metrics_extractors.duplication import (
+    calculate_duplication_metrics,
+)
+from code_analysis.extractors.metrics_extractors.fan import calculate_fan_in_out_metrics
+from code_analysis.extractors.metrics_extractors.halstead import (
+    calculate_halstead_metrics,
+)
+from code_analysis.extractors.metrics_extractors.inheritance import (
+    calculate_inheritance_metrics,
+)
 from code_analysis.extractors.metrics_extractors.lcom import calculate_lcom_metrics
-from code_analysis.extractors.metrics_extractors.maintainability_index import calculate_maintainability_index
+from code_analysis.extractors.metrics_extractors.loc import calculate_loc_metrics
+from code_analysis.extractors.metrics_extractors.maintainability_index import (
+    calculate_maintainability_index,
+)
+from code_analysis.extractors.metrics_extractors.method_length import (
+    calculate_method_length_metrics,
+)
+from code_analysis.extractors.metrics_extractors.nesting_depth import (
+    calculate_nesting_depth,
+)
+from code_analysis.extractors.metrics_extractors.rfc import calculate_rfc_metrics
+
 
 def _get_class_names(code: str):
     class_names = set()
-    class_pattern = re.compile(r'class\s+(\w+)')
+    class_pattern = re.compile(r"class\s+(\w+)")
     for match in class_pattern.finditer(code):
         class_names.add(match.group(1))
     return class_names
+
 
 def _evaluate_metric(metric_name, value, metrics_config):
     """
@@ -55,9 +77,15 @@ def _evaluate_metric(metric_name, value, metrics_config):
     max_val = config.get("max", float("inf"))
 
     # For percentage metrics with range-based severity
-    if config.get("type") == "percentage" and isinstance(next(iter(severity_levels.values()), None), list):
+    if config.get("type") == "percentage" and isinstance(
+        next(iter(severity_levels.values()), None), list
+    ):
         for level, bounds in severity_levels.items():
-            if not (isinstance(value, (int, float)) and isinstance(bounds, (list, tuple)) and len(bounds) == 2):
+            if not (
+                isinstance(value, (int, float))
+                and isinstance(bounds, (list, tuple))
+                and len(bounds) == 2
+            ):
                 continue
             if value < bounds[0] or value > bounds[1]:
                 result["severity"] = level
@@ -69,18 +97,26 @@ def _evaluate_metric(metric_name, value, metrics_config):
             if isinstance(threshold, (list, tuple)):
                 continue
             if higher_is_better:
-                if isinstance(value, (int, float)) and isinstance(threshold, (int, float)):
+                if isinstance(value, (int, float)) and isinstance(
+                    threshold, (int, float)
+                ):
                     if value < threshold:
                         result["severity"] = level
                         break
             else:
-                if isinstance(value, (int, float)) and isinstance(threshold, (int, float)):
+                if isinstance(value, (int, float)) and isinstance(
+                    threshold, (int, float)
+                ):
                     if value > threshold:
                         result["severity"] = level
                         break
 
     # Add additional context
-    if isinstance(value, (int, float)) and isinstance(min_val, (int, float)) and isinstance(max_val, (int, float)):
+    if (
+        isinstance(value, (int, float))
+        and isinstance(min_val, (int, float))
+        and isinstance(max_val, (int, float))
+    ):
         if min_val <= value <= max_val:
             result["status"] = "within_bounds"
         elif value < min_val:
@@ -94,6 +130,7 @@ def _evaluate_metric(metric_name, value, metrics_config):
     result["description"] = config.get("description", "")
 
     return result
+
 
 # amazonq-ignore-next-line
 def calculate_metrics(code: str):
@@ -144,9 +181,7 @@ def calculate_metrics(code: str):
     lines_of_code = loc_metrics.get("loc", 0)
 
     maintainability_index = calculate_maintainability_index(
-        halstead_volume,
-        cyclomatic_complexity,
-        lines_of_code
+        halstead_volume, cyclomatic_complexity, lines_of_code
     )
     metrics.update(maintainability_index)
 
@@ -173,6 +208,7 @@ def calculate_metrics(code: str):
 
     return metrics
 
+
 def calculate_codebase_metrics(file_metrics_list):
     """
     Calculate aggregate metrics for an entire codebase by combining individual file metrics.
@@ -197,13 +233,15 @@ def calculate_codebase_metrics(file_metrics_list):
     # Initialize result dictionary
     codebase_metrics = {
         "files_analyzed": len(file_metrics_list),
-        "file_metrics": file_metrics_list  # Keep original metrics for reference if needed
+        "file_metrics": file_metrics_list,  # Keep original metrics for reference if needed
     }
 
     # Find all unique metrics across all files
     all_metrics = set()
     for file_metrics in file_metrics_list:
-        all_metrics.update(key for key in file_metrics.keys() if not key.endswith("_evaluation"))
+        all_metrics.update(
+            key for key in file_metrics.keys() if not key.endswith("_evaluation")
+        )
 
     # For each metric, calculate aggregated values
     for metric_name in all_metrics:
@@ -213,8 +251,8 @@ def calculate_codebase_metrics(file_metrics_list):
 
         # Get all values for this metric across files (ignoring None/missing values)
         values = [
-            file_metrics.get(metric_name) 
-            for file_metrics in file_metrics_list 
+            file_metrics.get(metric_name)
+            for file_metrics in file_metrics_list
             if metric_name in file_metrics and file_metrics.get(metric_name) is not None
         ]
 
@@ -237,17 +275,25 @@ def calculate_codebase_metrics(file_metrics_list):
 
                 # For metrics that are naturally averages, use the average as the main value
                 if metric_type == "average" or metric_name.startswith("avg_"):
-                    codebase_metrics[metric_name] = codebase_metrics[f"{metric_name}_avg"]
+                    codebase_metrics[metric_name] = codebase_metrics[
+                        f"{metric_name}_avg"
+                    ]
                 # For metrics that are naturally totals, use the sum as the main value
                 elif metric_type == "total":
-                    codebase_metrics[metric_name] = codebase_metrics[f"{metric_name}_total"]
+                    codebase_metrics[metric_name] = codebase_metrics[
+                        f"{metric_name}_total"
+                    ]
                 # For percentage metrics, recalculate as a weighted average
                 elif metric_type == "percentage":
                     # For percentages, we need to weight by the size of each file
                     file_sizes = [fm.get("loc", 1) for fm in file_metrics_list]
-                    weighted_values = [v * size for v, size in zip(values, file_sizes) if v is not None]
+                    weighted_values = [
+                        v * size for v, size in zip(values, file_sizes) if v is not None
+                    ]
                     total_size = sum(file_sizes)
-                    codebase_metrics[metric_name] = sum(weighted_values) / total_size if total_size > 0 else 0
+                    codebase_metrics[metric_name] = (
+                        sum(weighted_values) / total_size if total_size > 0 else 0
+                    )
         except Exception as e:
             print(f"Warning: Failed to aggregate metric '{metric_name}': {e}")
 
@@ -256,8 +302,10 @@ def calculate_codebase_metrics(file_metrics_list):
         evaluation_results = {}
         for metric_name, value in codebase_metrics.items():
             # Only evaluate primary metrics, not min/max/avg/total derivatives
-            if (metric_name in metrics_config and 
-                not any(metric_name.endswith(suffix) for suffix in ["_min", "_max", "_avg", "_total"])):
+            if metric_name in metrics_config and not any(
+                metric_name.endswith(suffix)
+                for suffix in ["_min", "_max", "_avg", "_total"]
+            ):
                 evaluation = _evaluate_metric(metric_name, value, metrics_config)
                 evaluation_results[f"{metric_name}_evaluation"] = evaluation
 
@@ -282,14 +330,20 @@ def calculate_codebase_metrics(file_metrics_list):
 
                     if range_val > 0:
                         if metric_config.get("higherIsBetter", False):
-                            normalized_score = min(1, max(0, (value - min_val) / range_val))
+                            normalized_score = min(
+                                1, max(0, (value - min_val) / range_val)
+                            )
                         else:
-                            normalized_score = min(1, max(0, 1 - (value - min_val) / range_val))
+                            normalized_score = min(
+                                1, max(0, 1 - (value - min_val) / range_val)
+                            )
 
                         total_weighted_score += normalized_score * weight
                         total_weight += weight
 
             if total_weight > 0:
-                codebase_metrics["overall_codebase_health"] = total_weighted_score / total_weight
+                codebase_metrics["overall_codebase_health"] = (
+                    total_weighted_score / total_weight
+                )
 
     return codebase_metrics

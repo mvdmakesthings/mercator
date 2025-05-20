@@ -1,10 +1,10 @@
 // filepath: /Users/michael.vandyke/Dev/mercator/tests/code_samples/sample.ts
 /**
  * Comprehensive TypeScript sample module for testing code analysis toolkit.
- * 
+ *
  * This module demonstrates various TypeScript features, patterns, and edge cases
  * to ensure thorough testing of the analyzer.
- * 
+ *
  * @module SampleTypeScript
  * @author Test Author
  * @version 1.0.0
@@ -236,7 +236,7 @@ export class Person extends Entity<PersonData> {
 
   /**
    * Create a new Person instance
-   * 
+   *
    * @param id - Unique identifier
    * @param firstName - Person's first name
    * @param lastName - Person's last name
@@ -372,7 +372,7 @@ export class Person extends Entity<PersonData> {
 
   /**
    * Add a new address
-   * 
+   *
    * @param address - Address to add
    * @returns The number of addresses after addition
    */
@@ -388,7 +388,7 @@ export class Person extends Entity<PersonData> {
 
   /**
    * Remove an address by index
-   * 
+   *
    * @param index - Index of address to remove
    * @returns true if address was removed, false otherwise
    */
@@ -403,7 +403,7 @@ export class Person extends Entity<PersonData> {
 
   /**
    * Set metadata value
-   * 
+   *
    * @param key - Metadata key
    * @param value - Metadata value
    */
@@ -413,7 +413,7 @@ export class Person extends Entity<PersonData> {
 
   /**
    * Get metadata value
-   * 
+   *
    * @param key - Metadata key
    * @returns The metadata value or undefined if not found
    */
@@ -423,7 +423,7 @@ export class Person extends Entity<PersonData> {
 
   /**
    * Remove metadata value
-   * 
+   *
    * @param key - Metadata key
    * @returns true if metadata was removed, false otherwise
    */
@@ -433,7 +433,7 @@ export class Person extends Entity<PersonData> {
 
   /**
    * Validate email format
-   * 
+   *
    * @param email - Email to validate
    * @returns true if email is valid, false otherwise
    */
@@ -446,7 +446,7 @@ export class Person extends Entity<PersonData> {
   /**
    * Calculate complexity score based on person data completeness
    * This method has intentionally high cyclomatic complexity
-   * 
+   *
    * @returns The complexity score from 0-100
    */
   public calculateComplexityScore(): number {
@@ -545,7 +545,7 @@ export class Person extends Entity<PersonData> {
 
   /**
    * Create a Person from plain data
-   * 
+   *
    * @param data - Person data
    * @returns New Person instance
    */
@@ -640,7 +640,7 @@ export class Employee extends Person {
 
   /**
    * Create a new Employee instance
-   * 
+   *
    * @param id - Unique identifier
    * @param firstName - Employee's first name
    * @param lastName - Employee's last name
@@ -765,7 +765,7 @@ export class Employee extends Person {
 
   /**
    * Calculate years of service with decimal precision
-   * 
+   *
    * @returns Years of service with decimal precision
    */
   public calculateYearsOfService(): number {
@@ -783,7 +783,7 @@ export class Employee extends Person {
 
   /**
    * Calculate salary adjustment based on performance and market rate
-   * 
+   *
    * @param performanceRating - Performance rating (1-10)
    * @param marketAdjustment - Market adjustment percentage
    * @returns New salary
@@ -854,7 +854,7 @@ export class Employee extends Person {
 
   /**
    * Calculate bonus based on salary and years of service
-   * 
+   *
    * @param performanceMultiplier - Optional performance multiplier (0-2, default: 1)
    * @returns The calculated bonus amount
    */
@@ -903,7 +903,7 @@ export class Employee extends Person {
 
   /**
    * Create an Employee from plain data
-   * 
+   *
    * @param data - Employee data
    * @returns New Employee instance
    */
@@ -1018,7 +1018,7 @@ export class PersonService implements IEntityService<Person, string> {
 
   /**
    * Find a person by ID
-   * 
+   *
    * @param id - Person ID
    * @returns Promise resolving to Person or null if not found
    */
@@ -1029,7 +1029,7 @@ export class PersonService implements IEntityService<Person, string> {
 
   /**
    * Create a new person
-   * 
+   *
    * @param entity - Person data without ID
    * @returns Promise resolving to created Person
    */
@@ -1073,7 +1073,7 @@ export class PersonService implements IEntityService<Person, string> {
 
   /**
    * Update an existing person
-   * 
+   *
    * @param id - Person ID
    * @param entity - Partial Person data to update
    * @returns Promise resolving to updated Person
@@ -1136,7 +1136,7 @@ export class PersonService implements IEntityService<Person, string> {
 
   /**
    * Delete a person
-   * 
+   *
    * @param id - Person ID
    * @returns Promise resolving to true if deleted, false if not found
    */
@@ -1146,7 +1146,7 @@ export class PersonService implements IEntityService<Person, string> {
 
   /**
    * Find persons by criteria
-   * 
+   *
    * @param criteria - Search criteria
    * @returns Promise resolving to array of matching Persons
    */
@@ -1192,7 +1192,7 @@ export class PersonService implements IEntityService<Person, string> {
 
   /**
    * Calculate age statistics for all persons
-   * 
+   *
    * @returns Statistics object with age information
    */
   public async calculateAgeStatistics(): Promise<{
@@ -1257,7 +1257,7 @@ export class PersonService implements IEntityService<Person, string> {
 
   /**
    * Generate a unique ID
-   * 
+   *
    * @returns A unique ID string
    */
   private generateId(): string {
@@ -1270,7 +1270,7 @@ export class PersonService implements IEntityService<Person, string> {
 
 /**
  * Format a date as a string
- * 
+ *
  * @param date - Date to format
  * @param format - Format string (default: 'yyyy-MM-dd')
  * @returns Formatted date string
@@ -1300,7 +1300,7 @@ export function formatDate(date: Date, format: string = 'yyyy-MM-dd'): string {
 
 /**
  * Deep clone an object
- * 
+ *
  * @param obj - Object to clone
  * @returns Deep clone of the object
  */
@@ -1343,7 +1343,7 @@ export function deepClone<T>(obj: T): T {
 
 /**
  * Asynchronously wait for a specified time
- * 
+ *
  * @param ms - Time to wait in milliseconds
  * @returns Promise that resolves after the specified time
  */
@@ -1353,7 +1353,7 @@ export function delay(ms: number): Promise<void> {
 
 /**
  * Retry a function multiple times until it succeeds
- * 
+ *
  * @param fn - Function to retry
  * @param retries - Maximum number of retries
  * @param delayMs - Delay between retries in milliseconds
@@ -1389,7 +1389,7 @@ export class Repository<T extends { id: string }> {
 
   /**
    * Add an item to the repository
-   * 
+   *
    * @param item - Item to add
    * @returns The item's ID
    */
@@ -1400,7 +1400,7 @@ export class Repository<T extends { id: string }> {
 
   /**
    * Get an item by ID
-   * 
+   *
    * @param id - Item ID
    * @returns The item or undefined if not found
    */
@@ -1410,7 +1410,7 @@ export class Repository<T extends { id: string }> {
 
   /**
    * Update an item
-   * 
+   *
    * @param id - Item ID
    * @param item - Updated item
    * @returns true if updated, false if not found
@@ -1426,7 +1426,7 @@ export class Repository<T extends { id: string }> {
 
   /**
    * Remove an item
-   * 
+   *
    * @param id - Item ID
    * @returns true if removed, false if not found
    */
@@ -1436,7 +1436,7 @@ export class Repository<T extends { id: string }> {
 
   /**
    * Get all items
-   * 
+   *
    * @returns Array of all items
    */
   public getAll(): T[] {
@@ -1445,7 +1445,7 @@ export class Repository<T extends { id: string }> {
 
   /**
    * Find items matching a predicate
-   * 
+   *
    * @param predicate - Function to test each item
    * @returns Array of matching items
    */
@@ -1577,7 +1577,7 @@ export async function main(): Promise<void> {
     // Calculate some metrics
     logger.info('Employee 1 years of service', employee1.yearsOfService);
     logger.info('Employee 1 bonus', employee1.calculateBonus(1.5));
-    logger.info('Employee 1 salary adjustment', 
+    logger.info('Employee 1 salary adjustment',
       employee1.calculateSalaryAdjustment(8, 3.5));
 
     // Find by criteria

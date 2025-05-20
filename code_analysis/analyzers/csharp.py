@@ -3,24 +3,28 @@ Analyzer for C# source files.
 """
 
 from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.models import (
-    FileAnalysisResult,
-    ClassInfo,
-    FunctionInfo,
-    Documentation,
-    MethodParameter,
-    FieldInfo
-)
 from code_analysis.ast_parser import get_ast_parser
-from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
 from code_analysis.detectors.code_smells import detect_code_smells
 from code_analysis.extractors.dependency_csharp import CSharpDependencyExtractor
+from code_analysis.extractors.metrics_extractors.metrics_calculator import (
+    calculate_metrics,
+)
+from code_analysis.models import (
+    ClassInfo,
+    Documentation,
+    FieldInfo,
+    FileAnalysisResult,
+    FunctionInfo,
+    MethodParameter,
+)
+
 
 class CSharpAnalyzer(BaseAnalyzer):
     """
     Analyzer for C# source files.
     Extracts namespaces, classes, methods, and doc comments using Tree-sitter.
     """
+
     def __init__(self, filepath: str, code: str):
         super().__init__(filepath, code)
         self.current_namespace = None
@@ -52,7 +56,7 @@ class CSharpAnalyzer(BaseAnalyzer):
             dependencies=dep_strings,
             metrics=file_metrics,
             code_smells=file_code_smells,
-            errors=[]
+            errors=[],
         )
 
     def extract_classes(self, root):
@@ -61,13 +65,13 @@ class CSharpAnalyzer(BaseAnalyzer):
         This includes the class name, doc comments, methods, fields, and base types.
         """
         classes = []
-        for node, siblings, idx, ns in self.walk_with_context(root):
+        for node, siblings, idx, ns in self._walk_with_context(root):
             if node.type in (
-                "class_declaration", 
-                "struct_declaration", 
-                "interface_declaration", 
-                "enum_declaration"
-               ):
+                "class_declaration",
+                "struct_declaration",
+                "interface_declaration",
+                "enum_declaration",
+            ):
                 classes.append(self.extract_class_info(node, siblings, idx, ns))
         return classes
 
@@ -78,7 +82,7 @@ class CSharpAnalyzer(BaseAnalyzer):
         """
         self.current_namespace = None
         functions = []
-        for node, siblings, idx, _ in self.walk_with_context(root):
+        for node, siblings, idx, _ in self._walk_with_context(root):
             if node.type == "method_declaration" and not self.is_class_child(node):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
@@ -138,25 +142,29 @@ class CSharpAnalyzer(BaseAnalyzer):
                                 if self.get_text(fchild) == "const":
                                     is_const = True
                                 if self.get_text(fchild) in (
-                                    "public", 
-                                    "private", 
-                                    "protected", 
-                                    "internal"
-                                    ):
+                                    "public",
+                                    "private",
+                                    "protected",
+                                    "internal",
+                                ):
                                     field_access = self.get_text(fchild)
-                        fields.append(FieldInfo(
-                            name=field_name or "",
-                            type=field_type,
-                            doc=field_doc,
-                            access=field_access,
-                            is_property=is_property,
-                            is_static=is_static,
-                            is_const=is_const,
-                            attributes=attributes_f or None
-                        ))
+                        fields.append(
+                            FieldInfo(
+                                name=field_name or "",
+                                type=field_type,
+                                doc=field_doc,
+                                access=field_access,
+                                is_property=is_property,
+                                is_static=is_static,
+                                is_const=is_const,
+                                attributes=attributes_f or None,
+                            )
+                        )
                     # Methods
                     if member.type == "method_declaration":
-                        methods.append(self.extract_function_info(member, child.children, m_idx))
+                        methods.append(
+                            self.extract_function_info(member, child.children, m_idx)
+                        )
         # Class-level modifiers
         for child in node.children:
             if child.type == "modifier":
@@ -185,14 +193,15 @@ class CSharpAnalyzer(BaseAnalyzer):
             is_static=is_static,
             is_sealed=is_sealed,
             is_partial=is_partial,
-            generics=generics or None
+            generics=generics or None,
         )
 
     # pylint: disable=too-many-locals
     def extract_function_info(self, node, siblings, idx):
         """
         Extract function information from a method declaration node.
-        This includes the method name, return type, parameters, and doc comments."""
+        This includes the method name, return type, parameters, and doc comments.
+        """
         method_name = None
         method_doc = self.get_preceding_comment(siblings, idx)
         return_type = None
@@ -238,7 +247,7 @@ class CSharpAnalyzer(BaseAnalyzer):
             is_abstract=is_abstract,
             is_async=is_async,
             is_virtual=is_virtual,
-            is_override=is_override
+            is_override=is_override,
         )
 
     def get_text(self, node):
@@ -255,7 +264,7 @@ class CSharpAnalyzer(BaseAnalyzer):
             return Documentation(summary=summary)
         return None
 
-    def walk_with_context(self, node, siblings=None, idx=0, current_namespace=None):
+    def _walk_with_context(self, node, siblings=None, idx=0, current_namespace=None):
         """Walk the AST with context, yielding nodes and their context."""
         # Override to propagate namespace context for C#
         if siblings is None:
@@ -266,25 +275,27 @@ class CSharpAnalyzer(BaseAnalyzer):
                 if child.type == "identifier":
                     ns_name = self.get_text(child)
             for c_idx, child in enumerate(node.children):
-                yield from self.walk_with_context(child, node.children, c_idx, ns_name)
+                yield from self._walk_with_context(child, node.children, c_idx, ns_name)
             return
         yield (node, siblings, idx, current_namespace)
         for c_idx, child in enumerate(node.children):
-            yield from self.walk_with_context(child, node.children, c_idx, current_namespace)
+            yield from self._walk_with_context(
+                child, node.children, c_idx, current_namespace
+            )
 
     def is_class_child(self, node):
         """Check if a node is a child of a class/struct/interface/enum."""
         # Returns True if node is a child of a class/struct/interface/enum
-        parent = getattr(node, 'parent', None)
+        parent = getattr(node, "parent", None)
         while parent:
             if parent.type in (
                 "class_declaration",
                 "struct_declaration",
                 "interface_declaration",
-                "enum_declaration"
-                ):
+                "enum_declaration",
+            ):
                 return True
-            parent = getattr(parent, 'parent', None)
+            parent = getattr(parent, "parent", None)
         return False
 
     def get_language(self):

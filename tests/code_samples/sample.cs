@@ -96,9 +96,9 @@ namespace Demo {
                 // Complex processing logic with multiple branches
                 if (options?.FastProcessing == true) {
                     return FastProcess(item);
-                } 
+                }
                 else if (options?.Recursive == true && _counter < options.MaxRecursionDepth) {
-                    var intermediateResult = Process(item, new ProcessOptions { 
+                    var intermediateResult = Process(item, new ProcessOptions {
                         FastProcessing = true,
                         Recursive = false
                     });
@@ -153,17 +153,17 @@ namespace Demo {
                 if (((string)(object)item).Length > 10) {
                     _logger?.Log("Processing long string");
                     return default;
-                } 
+                }
                 else {
                     _logger?.Log("Processing short string");
                     return default;
                 }
-            } 
+            }
             else if (type.IsValueType) {
                 if (type == typeof(int)) {
                     _logger?.Log("Processing integer");
                     return default;
-                } 
+                }
                 else if (type == typeof(double)) {
                     _logger?.Log("Processing double");
                     var value = (double)(object)item;
@@ -181,12 +181,12 @@ namespace Demo {
                         _logger?.Log("Zero double");
                     }
                     return default;
-                } 
+                }
                 else {
                     _logger?.Log("Processing other value type");
                     return default;
                 }
-            } 
+            }
             else {
                 _logger?.Log("Processing complex object");
                 return default;

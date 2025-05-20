@@ -1,9 +1,10 @@
 """
 Environment variable-based configuration using os.environ.
 """
-import os
 import json
+import os
 from typing import Any, Dict
+
 
 def get_env(key, default, cast_type: Any = str):
     """Get an environment variable and cast it to the given type."""
@@ -13,15 +14,20 @@ def get_env(key, default, cast_type: Any = str):
     except Exception:  # pylint: disable=broad-except
         return default
 
+
 class Settings:
     """
     Configuration settings for the code analysis toolkit, loaded from environment variables.
     """
+
     ANALYSIS_OUTPUT_DIR = get_env("ANALYSIS_OUTPUT_DIR", "analysis_results")
     MAX_WORKERS = get_env("MAX_WORKERS", 4, int)
     LOG_LEVEL = get_env("LOG_LEVEL", "WARNING")
     CACHE_ANALYSIS = get_env("CACHE_ANALYSIS", "True").lower() in ("true", "1", "yes")
-    METRICS_CONFIG_PATH = get_env("METRICS_CONFIG_PATH", os.path.join(os.path.dirname(os.path.dirname(__file__)), "metricsConfig.json"))
+    METRICS_CONFIG_PATH = get_env(
+        "METRICS_CONFIG_PATH",
+        os.path.join(os.path.dirname(os.path.dirname(__file__)), "metricsConfig.json"),
+    )
 
     def as_dict(self):
         """Return settings as a dictionary."""
@@ -37,5 +43,6 @@ class Settings:
         """Load metrics configuration from the configured JSON file."""
         with open(self.METRICS_CONFIG_PATH, "r", encoding="utf-8") as f:
             return json.load(f)
+
 
 settings = Settings()

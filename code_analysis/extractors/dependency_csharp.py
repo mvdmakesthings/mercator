@@ -9,8 +9,10 @@ from code_analysis.utils.logging_utils import get_logger
 
 logger = get_logger(__name__)
 
+
 class CSharpDependencyExtractor:
     """Extracts dependencies from C# source code using Tree-Sitter ASTs."""
+
     def __init__(self, code: str):
         self.code = code
         self.parser = get_ast_parser("csharp")
@@ -20,8 +22,10 @@ class CSharpDependencyExtractor:
     def extract(self):
         """Extract using directives, base classes/interfaces, and qualified type references."""
         root = self.tree
+
         def get_text(node):
-            return self.code[node.start_byte:node.end_byte]
+            return self.code[node.start_byte : node.end_byte]
+
         def get_qualified_name(node):
             if node.type == "qualified_name":
                 parts = []
@@ -32,6 +36,7 @@ class CSharpDependencyExtractor:
             elif node.type == "identifier":
                 return get_text(node)
             return None
+
         def walk(node):
             # Debug: log node type and text
             logger.debug("NODE: %s TEXT: %s", node.type, get_text(node))
@@ -57,5 +62,9 @@ class CSharpDependencyExtractor:
                 self.dependencies.add((get_text(node), "qualified"))
             for child in node.children:
                 walk(child)
+
         walk(root)
-        return [Dependency(name=name, type=dep_type, resolved=False) for name, dep_type in self.dependencies]
+        return [
+            Dependency(name=name, type=dep_type, resolved=False)
+            for name, dep_type in self.dependencies
+        ]

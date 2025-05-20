@@ -1,9 +1,9 @@
 /**
  * Comprehensive JavaScript sample module for testing code analysis toolkit.
- * 
+ *
  * This module demonstrates various JavaScript features, patterns, and edge cases
  * to ensure thorough testing of the analyzer.
- * 
+ *
  * @module SampleJavaScript
  * @author Test Author
  * @version 1.0.0
@@ -503,8 +503,8 @@ class Employee extends Person {
    */
   calculateBonus(performanceRating = 3) {
     // Validate input
-    if (typeof performanceRating !== 'number' || 
-        performanceRating < 1 || 
+    if (typeof performanceRating !== 'number' ||
+        performanceRating < 1 ||
         performanceRating > 5) {
       throw new ValidationError('performanceRating', 'Rating must be between 1 and 5');
     }
@@ -1178,7 +1178,7 @@ class PersonProcessor extends DataProcessor {
 
         // Bonus for similar departments (using simple string matching)
         if (team.department && emp.department) {
-          if (team.department.includes(emp.department) || 
+          if (team.department.includes(emp.department) ||
               emp.department.includes(team.department)) {
             score += 1;
           }

@@ -1,18 +1,18 @@
 """
-Tests for the language_detection module.
+Unit tests for language detection functionality.
 """
 
-import os
-import pytest
+
 from code_analysis.language_detection import (
-    detect_language, 
-    get_supported_extensions,
+    EXTENSION_TO_LANGUAGE,
+    detect_language,
     get_extensions_for_language,
     get_glob_patterns,
     get_glob_patterns_for_language,
+    get_supported_extensions,
     register_language_extension,
-    EXTENSION_TO_LANGUAGE
 )
+
 
 def test_detect_language():
     """Test language detection from file extensions."""
@@ -32,6 +32,7 @@ def test_detect_language():
     assert detect_language("/path/to/file.PY") == "python"
     assert detect_language("/path/to/file.CS") == "csharp"
 
+
 def test_get_supported_extensions():
     """Test retrieving supported extensions."""
     extensions = get_supported_extensions()
@@ -43,6 +44,7 @@ def test_get_supported_extensions():
     assert ".tsx" in extensions
     assert ".cs" in extensions
     assert ".rb" in extensions
+
 
 def test_get_extensions_for_language():
     """Test retrieving extensions for a specific language."""
@@ -63,6 +65,7 @@ def test_get_extensions_for_language():
     assert isinstance(unknown_exts, list)
     assert len(unknown_exts) == 0
 
+
 def test_get_glob_patterns():
     """Test retrieving glob patterns for all supported languages."""
     patterns = get_glob_patterns()
@@ -74,6 +77,7 @@ def test_get_glob_patterns():
     assert "**/*.tsx" in patterns
     assert "**/*.cs" in patterns
     assert "**/*.rb" in patterns
+
 
 def test_get_glob_patterns_for_language():
     """Test retrieving glob patterns for a specific language."""
@@ -93,6 +97,7 @@ def test_get_glob_patterns_for_language():
     unknown_patterns = get_glob_patterns_for_language("unknown_language")
     assert isinstance(unknown_patterns, list)
     assert len(unknown_patterns) == 0
+
 
 def test_register_language_extension():
     """Test registering a new language extension."""

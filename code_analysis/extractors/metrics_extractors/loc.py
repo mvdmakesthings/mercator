@@ -1,13 +1,14 @@
 """
 Lines of Code (LOC) Metrics
 --------------------------
-Measures the total lines of code, source lines (SLOC), 
+Measures the total lines of code, source lines (SLOC),
 comment lines, and blank lines in a file or module.
 
-LOC metrics provide a basic measure of code size and are 
-useful for tracking project growth, estimating effort, and identifying 
+LOC metrics provide a basic measure of code size and are
+useful for tracking project growth, estimating effort, and identifying
 large or complex files that may need refactoring.
 """
+
 
 def calculate_loc_metrics(code: str):
     """
@@ -24,22 +25,17 @@ def calculate_loc_metrics(code: str):
         stripped = line.strip()
         if in_block_comment:
             comment += 1
-            if '*/' in stripped:
+            if "*/" in stripped:
                 in_block_comment = False
             continue
-        if stripped.startswith('//'):
+        if stripped.startswith("//"):
             comment += 1
-        elif '/*' in stripped:
+        elif "/*" in stripped:
             comment += 1
-            if '*/' not in stripped:
+            if "*/" not in stripped:
                 in_block_comment = True
-        elif stripped == '':
+        elif stripped == "":
             continue
         else:
             sloc += 1
-    return {
-        "loc": total,
-        "sloc": sloc,
-        "comment_lines": comment,
-        "blank_lines": blank
-    }
+    return {"loc": total, "sloc": sloc, "comment_lines": comment, "blank_lines": blank}

@@ -3,22 +3,30 @@ Core programmatic API for Mercator code analysis toolkit.
 
 This module provides a programmatic API for running code analysis from other Python projects.
 """
-import os
 import json
 import logging
-from typing import List, Optional, Tuple, Callable
+import os
+import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from code_analysis.registry import AnalyzerRegistry
-from code_analysis.models import FileAnalysisResult, AnalysisSummary
-from code_analysis.utils.streaming import (
-    stream_process_file,
-    chunked_file_list,
-    estimate_repository_size
-)
-from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_codebase_metrics
-from code_analysis.language_detection import detect_language, get_glob_patterns
+from typing import Callable, List, Optional, Tuple
 
-def analyze_file(filepath: str, output_dir: Optional[str] = None, use_streaming: bool = True) -> Optional[FileAnalysisResult]:
+from code_analysis.extractors.metrics_extractors.metrics_calculator import (
+    calculate_codebase_metrics,
+)
+from code_analysis.language_detection import detect_language, get_glob_patterns
+from code_analysis.models import AnalysisSummary, FileAnalysisResult
+from code_analysis.registry import AnalyzerRegistry
+from code_analysis.utils.streaming import (
+    chunked_file_list,
+    estimate_repository_size,
+    stream_process_file,
+)
+from code_analysis.metrics_summary import display_metrics_summary
+
+
+def analyze_file(
+    filepath: str, output_dir: Optional[str] = None, use_streaming: bool = True
+) -> Optional[FileAnalysisResult]:
     """
     Analyze a single file using the appropriate analyzer.
 
@@ -33,13 +41,18 @@ def analyze_file(filepath: str, output_dir: Optional[str] = None, use_streaming:
     language = detect_language(filepath)
     analyzer_cls = AnalyzerRegistry.get_analyzer(language)
     if analyzer_cls is None:
-        logging.error("No analyzer registered for language: %s (%s)", language, filepath)
+        logging.error(
+            "No analyzer registered for language: %s (%s)", language, filepath
+        )
         return None
 
     # Create a new analyzer for each file instead of pooling complete analyzers
     # This avoids issues with required constructor parameters
     try:
-        if use_streaming and os.path.getsize(filepath) > 1024 * 1024:  # Use streaming for files > 1MB
+        if (
+            use_streaming and os.path.getsize(filepath) > 1024 * 1024
+        ):  # Use streaming for files > 1MB
+
             def process_content(content):
                 analyzer = analyzer_cls(filepath, content)
                 return analyzer.analyze()
@@ -59,9 +72,11 @@ def analyze_file(filepath: str, output_dir: Optional[str] = None, use_streaming:
                 json.dump(result.model_dump(), out_f, indent=2)
         return result
     except (OSError, UnicodeDecodeError, TypeError) as e:
-        import traceback
-        logging.error("Failed to analyze %s: %s\n%s", filepath, e, traceback.format_exc())
+        logging.error(
+            "Failed to analyze %s: %s\n%s", filepath, e, traceback.format_exc()
+        )
         return None
+
 
 def analyze_files(
     directory: str = ".",
@@ -69,7 +84,7 @@ def analyze_files(
     output_dir: Optional[str] = None,
     max_workers: int = 4,
     chunk_size: int = 100,
-    progress_callback: Optional[Callable[[int, int], None]] = None
+    progress_callback: Optional[Callable[[int, int], None]] = None,
 ) -> Tuple[List[FileAnalysisResult], List[str]]:
     """
     Analyze all supported files in the given directory.
@@ -96,7 +111,11 @@ def analyze_files(
     # Process files in chunks to reduce memory usage for large repositories
     for file_chunk in chunked_file_list(directory, patterns, chunk_size=chunk_size):
         # Only keep files for which an analyzer is registered
-        files = [f for f in file_chunk if AnalyzerRegistry.get_analyzer(detect_language(f)) is not None]
+        files = [
+            f
+            for f in file_chunk
+            if AnalyzerRegistry.get_analyzer(detect_language(f)) is not None
+        ]
         if language:
             files = [f for f in files if detect_language(f) == language]
 
@@ -120,6 +139,7 @@ def analyze_files(
 
     return results, errors
 
+
 def create_analysis_summary(
     results: List[FileAnalysisResult],
     errors: List[str],
@@ -141,9 +161,9 @@ def create_analysis_summary(
     # Extract metrics from each file analysis result for aggregation
     file_metrics_list = []
     for result in results:
-        if hasattr(result, 'metrics') and result.metrics:
+        if hasattr(result, "metrics") and result.metrics:
             file_metrics = result.metrics.copy()
-            file_metrics['filepath'] = result.filepath
+            file_metrics["filepath"] = result.filepath
             file_metrics_list.append(file_metrics)
 
     # Calculate codebase-level metrics if there are file metrics
@@ -156,7 +176,7 @@ def create_analysis_summary(
         failed_files=len(errors),
         errors=errors,
         results=results,
-        codebase_metrics=codebase_metrics
+        codebase_metrics=codebase_metrics,
     )
 
     if output_path:
@@ -167,12 +187,13 @@ def create_analysis_summary(
 
     return summary
 
+
 def analyze_and_display(
     directory: str = ".",
     language: Optional[str] = None,
     output_dir: Optional[str] = None,
     output_path: Optional[str] = None,
-    detailed: bool = False
+    detailed: bool = False,
 ) -> str:
     """
     Analyze a codebase and return a human-readable summary of the results.
@@ -187,15 +208,13 @@ def analyze_and_display(
     Returns:
         String containing the formatted summary
     """
-    from code_analysis.metrics_summary import display_metrics_summary
+
     results, errors = analyze_files(
         directory=directory,
         language=language,
         output_dir=output_dir,
     )
     summary = create_analysis_summary(
-        results=results,
-        errors=errors,
-        output_path=output_path
+        results=results, errors=errors, output_path=output_path
     )
     return display_metrics_summary(summary.codebase_metrics, detailed)

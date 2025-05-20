@@ -5,24 +5,20 @@ This module provides functionality to detect programming languages from file ext
 and manage mappings between file extensions and language identifiers.
 """
 import os
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Set
 
 # Mapping of file extensions to language identifiers
 EXTENSION_TO_LANGUAGE: Dict[str, str] = {
     # Python
     ".py": "python",
-
     # JavaScript
     ".js": "javascript",
     ".jsx": "javascript",
-
     # TypeScript
     ".ts": "typescript",
     ".tsx": "typescript",
-
     # C#
     ".cs": "csharp",
-
     # Ruby
     ".rb": "ruby",
 }
@@ -37,6 +33,7 @@ for ext, lang in EXTENSION_TO_LANGUAGE.items():
         LANGUAGE_TO_EXTENSIONS[lang] = []
     LANGUAGE_TO_EXTENSIONS[lang].append(ext)
 
+
 def detect_language(filepath: str) -> str:
     """
     Detect the programming language based on file extension.
@@ -47,8 +44,9 @@ def detect_language(filepath: str) -> str:
     Returns:
         String identifier for the detected language, or "unknown" if not recognized
     """
-    ext = os.path.splitext(filepath)[1].lower()
-    return EXTENSION_TO_LANGUAGE.get(ext, "unknown")
+    file_ext = os.path.splitext(filepath)[1].lower()  # Renamed ext to file_ext
+    return EXTENSION_TO_LANGUAGE.get(file_ext, "unknown")
+
 
 def get_supported_extensions() -> Set[str]:
     """
@@ -58,6 +56,7 @@ def get_supported_extensions() -> Set[str]:
         Set of supported file extensions including the dot (e.g., ".py")
     """
     return SUPPORTED_EXTENSIONS
+
 
 def get_extensions_for_language(language: str) -> List[str]:
     """
@@ -71,6 +70,7 @@ def get_extensions_for_language(language: str) -> List[str]:
     """
     return LANGUAGE_TO_EXTENSIONS.get(language, [])
 
+
 def get_glob_patterns() -> List[str]:
     """
     Get glob patterns for all supported file extensions.
@@ -79,6 +79,7 @@ def get_glob_patterns() -> List[str]:
         List of glob patterns (e.g., "**/*.py", "**/*.js")
     """
     return [f"**/*{ext}" for ext in SUPPORTED_EXTENSIONS]
+
 
 def get_glob_patterns_for_language(language: str) -> List[str]:
     """
@@ -93,6 +94,7 @@ def get_glob_patterns_for_language(language: str) -> List[str]:
     extensions = get_extensions_for_language(language)
     return [f"**/*{ext}" for ext in extensions]
 
+
 def register_language_extension(extension: str, language: str) -> None:
     """
     Register a new file extension for a language.
@@ -101,6 +103,7 @@ def register_language_extension(extension: str, language: str) -> None:
         extension: File extension including the dot (e.g., ".tsx")
         language: Language identifier (e.g., "typescript")
     """
+    # pylint: disable=global-statement, global-variable-not-assigned
     global EXTENSION_TO_LANGUAGE, SUPPORTED_EXTENSIONS, LANGUAGE_TO_EXTENSIONS
 
     # Normalize extension to include dot and be lowercase

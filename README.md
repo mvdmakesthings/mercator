@@ -1,6 +1,6 @@
 # Mercator - Code Analysis Toolkit
 
-Mercator is a modular, extensible toolkit for analyzing source code repositories using Abstract Syntax Trees (ASTs) powered by Tree-Sitter. It is designed to generate actionable code quality metrics and code structure understanding. 
+Mercator is a modular, extensible toolkit for analyzing source code repositories using Abstract Syntax Trees (ASTs) powered by Tree-Sitter. It is designed to generate actionable code quality metrics and code structure understanding.
 
 ---
 

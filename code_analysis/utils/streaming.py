@@ -6,19 +6,21 @@ Utilities for streaming file I/O to reduce memory usage.
 This module provides tools for efficiently reading and processing large files and repositories.
 """
 
-import os
 import glob
-import mmap
 import logging
-from typing import Iterator, List,Any, Generator, Tuple
+import mmap
+import os
 from contextlib import contextmanager
+from typing import Any, Generator, Iterator, List, Tuple
 
 logger = logging.getLogger(__name__)
+
 
 class ObjectPool:
     """
     Simple object pool to reuse objects and reduce memory allocations.
     """
+
     def __init__(self, factory, max_size=100):
         """
         Initialize the object pool.
@@ -42,6 +44,7 @@ class ObjectPool:
         if len(self.pool) < self.max_size:
             self.pool.append(obj)
 
+
 @contextmanager
 def mmap_io(file_path: str, mode: str = "r") -> Iterator[mmap.mmap]:
     """
@@ -56,7 +59,7 @@ def mmap_io(file_path: str, mode: str = "r") -> Iterator[mmap.mmap]:
         Memory-mapped file object
     """
     try:
-        mode_flag = os.O_RDONLY if mode == 'r' else os.O_RDWR
+        mode_flag = os.O_RDONLY if mode == "r" else os.O_RDWR
         fd = os.open(file_path, mode_flag)
         file_size = os.path.getsize(file_path)
 
@@ -67,7 +70,7 @@ def mmap_io(file_path: str, mode: str = "r") -> Iterator[mmap.mmap]:
                 yield f.read()
             return
 
-        access = mmap.ACCESS_READ if mode == 'r' else mmap.ACCESS_WRITE
+        access = mmap.ACCESS_READ if mode == "r" else mmap.ACCESS_WRITE
         mapped = mmap.mmap(fd, 0, access=access)
 
         try:
@@ -76,12 +79,17 @@ def mmap_io(file_path: str, mode: str = "r") -> Iterator[mmap.mmap]:
             mapped.close()
             os.close(fd)
     except (IOError, ValueError) as e:
-        logger.warning(f"Could not memory-map {file_path}: {str(e)}. Falling back to standard I/O.")
+        logger.warning(
+            f"Could not memory-map {file_path}: {str(e)}. Falling back to standard I/O."
+        )
         # Fall back to regular I/O
         with open(file_path, mode) as f:
             yield f.read()
 
-def read_file_chunks(file_path: str, chunk_size: int = 1024 * 1024) -> Generator[str, None, None]:
+
+def read_file_chunks(
+    file_path: str, chunk_size: int = 1024 * 1024
+) -> Generator[str, None, None]:
     """
     Read a file in chunks to reduce memory usage.
 
@@ -92,12 +100,13 @@ def read_file_chunks(file_path: str, chunk_size: int = 1024 * 1024) -> Generator
     Yields:
         File content chunks
     """
-    with open(file_path, 'r', encoding='utf-8') as f:
+    with open(file_path, "r", encoding="utf-8") as f:
         while True:
             chunk = f.read(chunk_size)
             if not chunk:
                 break
             yield chunk
+
 
 def stream_process_file(file_path: str, processor_func, **kwargs) -> Any:
     """
@@ -115,7 +124,7 @@ def stream_process_file(file_path: str, processor_func, **kwargs) -> Any:
     file_size = os.path.getsize(file_path)
 
     if file_size < 10 * 1024 * 1024:  # Less than 10MB
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, "r", encoding="utf-8") as f:
             content = f.read()
             return processor_func(content, **kwargs)
 
@@ -123,19 +132,24 @@ def stream_process_file(file_path: str, processor_func, **kwargs) -> Any:
     try:
         with mmap_io(file_path) as mm:
             # Convert to string for processing
-            content = mm.read().decode('utf-8')
+            content = mm.read().decode("utf-8")
             return processor_func(content, **kwargs)
     except Exception as e:
-        logger.warning(f"Error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing.")
+        logger.warning(
+            f"Error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing."
+        )
 
         # Fallback to chunk processing
         chunks = []
         for chunk in read_file_chunks(file_path):
             chunks.append(chunk)
 
-        return processor_func(''.join(chunks), **kwargs)
+        return processor_func("".join(chunks), **kwargs)
 
-def chunked_file_list(directory: str, patterns: List[str], chunk_size: int = 100) -> Generator[List[str], None, None]:
+
+def chunked_file_list(
+    directory: str, patterns: List[str], chunk_size: int = 100
+) -> Generator[List[str], None, None]:
     """
     Get a list of files in a directory matching patterns, yielded in chunks.
 
@@ -146,14 +160,15 @@ def chunked_file_list(directory: str, patterns: List[str], chunk_size: int = 100
 
     Yields:
         Lists of file paths
-    """    
+    """
     all_files = []
     for pattern in patterns:
         all_files.extend(glob.glob(os.path.join(directory, pattern), recursive=True))
 
     # Yield in chunks
     for i in range(0, len(all_files), chunk_size):
-        yield all_files[i:i + chunk_size]
+        yield all_files[i : i + chunk_size]
+
 
 def estimate_repository_size(directory: str) -> Tuple[int, int]:
     """
@@ -171,11 +186,11 @@ def estimate_repository_size(directory: str) -> Tuple[int, int]:
     for root, _, files in os.walk(directory):
         for file in files:
             # Skip hidden files and directories
-            if file.startswith('.'):
+            if file.startswith("."):
                 continue
 
             # Skip common binary and non-code files
-            if file.endswith(('.jpg', '.png', '.gif', '.pdf', '.zip', '.tar', '.gz')):
+            if file.endswith((".jpg", ".png", ".gif", ".pdf", ".zip", ".tar", ".gz")):
                 continue
 
             file_path = os.path.join(root, file)

@@ -3,7 +3,7 @@
 # frozen_string_literal: true
 
 # Comprehensive Ruby sample module for testing code analysis toolkit.
-# 
+#
 # This module demonstrates various Ruby features, patterns, and edge cases
 # to ensure thorough testing of the analyzer.
 #
@@ -975,7 +975,7 @@ module SampleApp
       end
 
       # Return the combined results
-      { 
+      {
         success: errors.empty?,
         results: results,
         error_count: errors.size,
@@ -1120,7 +1120,7 @@ module SampleApp
 
           # Bonus for similar departments (using simple string matching)
           if team[:department] && emp.department
-            if team[:department].include?(emp.department) || 
+            if team[:department].include?(emp.department) ||
                emp.department.include?(team[:department])
               score += 1
             end

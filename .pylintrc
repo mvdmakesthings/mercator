@@ -1,6 +1,3 @@
 [MASTER]
-# ...existing code...
-
 # Ignore code_samples directory
-ignore=code_samples
-# ...existing code...
+ignore=code_samples,__pycache__,.pytest_cache,build,dist,.eggs,.tox,.mypy_cache,.coverage,*.egg-info,*.egg,analysis_results

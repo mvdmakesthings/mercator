@@ -1,22 +1,22 @@
 """
-Tests for the core module functionality.
+Unit tests for the Mercator core analysis logic.
 """
 
-import os
-import tempfile
 import json
+import os
 import shutil
+import tempfile
 from unittest import mock
+
+from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.core import (
     analyze_file,
     analyze_files,
     create_analysis_summary,
-    analyze_and_display,
 )
+from code_analysis.metrics_summary import display_metrics_summary
 from code_analysis.models import FileAnalysisResult
 from code_analysis.registry import AnalyzerRegistry
-from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.metrics_summary import display_metrics_summary
 
 
 class MockAnalyzer(BaseAnalyzer):
@@ -28,7 +28,7 @@ class MockAnalyzer(BaseAnalyzer):
             filepath=self.filepath,
             language="test_language",
             metrics={"test_metric": 42},
-            issues=[{"name": "test issue", "severity": "low"}]
+            issues=[{"name": "test issue", "severity": "low"}],
         )
 
 
@@ -56,11 +56,13 @@ def test_analyze_file():
                 assert len(result.issues) == 1
 
                 # Check that result was saved to disk
-                output_file = os.path.join(temp_dir, os.path.basename(temp_file.name) + ".json")
+                output_file = os.path.join(
+                    temp_dir, os.path.basename(temp_file.name) + ".json"
+                )
                 assert os.path.exists(output_file)
 
                 # Check content of saved file
-                with open(output_file, 'r') as f:
+                with open(output_file, "r") as f:
                     saved_data = json.load(f)
                     assert saved_data["filepath"] == temp_file.name
                     assert saved_data["metrics"]["test_metric"] == 42
@@ -110,9 +112,7 @@ def test_analyze_files():
             # Test analyzing all files
             with tempfile.TemporaryDirectory() as output_dir:
                 results, errors = analyze_files(
-                    directory=temp_dir,
-                    output_dir=output_dir,
-                    max_workers=1
+                    directory=temp_dir, output_dir=output_dir, max_workers=1
                 )
 
                 # Should have 2 results (py and js) and no errors
@@ -125,9 +125,7 @@ def test_analyze_files():
 
             # Test with language filter
             results, errors = analyze_files(
-                directory=temp_dir,
-                language="python",
-                max_workers=1
+                directory=temp_dir, language="python", max_workers=1
             )
 
             # Should have 1 result (only python) and no errors
@@ -138,9 +136,7 @@ def test_analyze_files():
             # Test progress callback
             progress_mock = mock.Mock()
             analyze_files(
-                directory=temp_dir,
-                max_workers=1,
-                progress_callback=progress_mock
+                directory=temp_dir, max_workers=1, progress_callback=progress_mock
             )
 
             # Progress callback should be called for each file that can be analyzed
@@ -166,13 +162,13 @@ def test_create_analysis_summary():
         FileAnalysisResult(
             filepath="file1.py",
             language="python",
-            metrics={"metric1": 10, "metric2": 20}
+            metrics={"metric1": 10, "metric2": 20},
         ),
         FileAnalysisResult(
             filepath="file2.py",
             language="python",
-            metrics={"metric1": 15, "metric2": 25}
-        )
+            metrics={"metric1": 15, "metric2": 25},
+        ),
     ]
 
     errors = ["Error 1", "Error 2"]
@@ -194,7 +190,7 @@ def test_create_analysis_summary():
         assert os.path.exists(output_path)
 
         # Check content of file
-        with open(output_path, 'r') as f:
+        with open(output_path, "r") as f:
             saved_data = json.load(f)
             assert saved_data["analyzed_files"] == 2
             assert saved_data["failed_files"] == 2
@@ -211,7 +207,7 @@ def test_display_metrics_summary():
     codebase_metrics = {
         "files_analyzed": 10,
         "max_cyclomatic_complexity": 15,
-        "avg_method_length": 20
+        "avg_method_length": 20,
     }
 
     summary = display_metrics_summary(codebase_metrics)
@@ -222,12 +218,15 @@ def test_display_metrics_summary():
     summary = display_metrics_summary(codebase_metrics)
     assert "Overall Codebase Health: 75.0%" in summary
 
+
 def test_integration():
     """Basic integration test for core functionality."""
     # Create a test directory with a sample Python file
     with tempfile.TemporaryDirectory() as temp_dir:
         # Get sample file path
-        sample_path = os.path.join(os.path.dirname(__file__), "code_samples", "sample.py")
+        sample_path = os.path.join(
+            os.path.dirname(__file__), "code_samples", "sample.py"
+        )
 
         # Create output directory
         output_dir = os.path.join(temp_dir, "output")
@@ -244,9 +243,7 @@ def test_integration():
         try:
             # Run the analysis
             results, errors = analyze_files(
-                directory=temp_dir,
-                output_dir=output_dir,
-                max_workers=1
+                directory=temp_dir, output_dir=output_dir, max_workers=1
             )
 
             # Check results
@@ -257,9 +254,7 @@ def test_integration():
             # Create and check summary
             summary_path = os.path.join(output_dir, "summary.json")
             summary = create_analysis_summary(
-                results=results,
-                errors=errors,
-                output_path=summary_path
+                results=results, errors=errors, output_path=summary_path
             )
 
             assert summary.analyzed_files == 1

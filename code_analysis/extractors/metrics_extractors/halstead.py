@@ -9,16 +9,21 @@ A suite of software metrics that measure the complexity of code based on operato
 - Difficulty: How difficult the code is to write or understand.
 - Effort: Estimated effort required to implement or maintain the code.
 
-Halstead metrics help software engineers quantify code complexity, 
+Halstead metrics help software engineers quantify code complexity,
 estimate maintainability, and identify potentially error-prone modules.
 """
 
+import math
+import re
+
+
 def calculate_halstead_metrics(code: str):
     """Halstead metrics (see Halstead, 1977; Elements of Software Science)."""
-    import math
-    import re
-    operators = re.findall(r'\b(if|for|while|case|catch|&&|\|\||\?|\+|-|\*|/|=|==|!=|<=|>=|<|>|!|%|\^|~|&|\||\+=|-=|\*=|/=|%=|\^=|&=|\|=)\b', code)
-    operands = re.findall(r'\b[a-zA-Z_][a-zA-Z0-9_]*\b', code)
+    operators = re.findall(
+        r"\b(if|for|while|case|catch|&&|\|\||\?|\+|-|\*|/|=|==|!=|<=|>=|<|>|!|%|\^|~|&|\||\+=|-=|\*=|/=|%=|\^=|&=|\|=)\b",
+        code,
+    )
+    operands = re.findall(r"\b[a-zA-Z_][a-zA-Z0-9_]*\b", code)
     n1 = len(set(operators))
     n2 = len(set(operands))
     N1 = len(operators)
@@ -33,5 +38,5 @@ def calculate_halstead_metrics(code: str):
         "halstead_length": length,
         "halstead_volume": round(volume, 2),
         "halstead_difficulty": round(difficulty, 2),
-        "halstead_effort": round(effort, 2)
+        "halstead_effort": round(effort, 2),
     }

@@ -1,15 +1,24 @@
-import pytest
-from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
+"""
+Test module for Halstead metrics calculations.
+Tests cover basic and complex code examples, operator variety, and correlations between code complexity and metric values.
+"""
+
+from code_analysis.extractors.metrics_extractors.metrics_calculator import (
+    calculate_metrics,
+)
+
 
 def test_halstead_metrics_basic():
-    code = '''
+    """Test Halstead metrics calculation with simple expressions and basic control flow.
+    Verifies all metric categories are present and have positive values."""
+    code = """
     int a = 1;
     int b = 2;
     int c = a + b;
     if (c > 2) {
         c = c - 1;
     }
-    '''
+    """
     metrics = calculate_metrics(code)
     # Halstead metrics should be present
     assert "halstead_vocabulary" in metrics
@@ -23,9 +32,12 @@ def test_halstead_metrics_basic():
     assert metrics["halstead_volume"] > 0
     assert metrics["halstead_effort"] > 0
 
+
 def test_halstead_metrics_complex():
-    """Test Halstead metrics with more complex code"""
-    code = '''
+    """Test Halstead metrics with more complex code.
+    Uses a Calculator class with multiple methods to verify metrics increase with complexity.
+    """
+    code = """
     public class Calculator {
         private int result;
 
@@ -60,7 +72,7 @@ def test_halstead_metrics_complex():
             return result;
         }
     }
-    '''
+    """
     metrics = calculate_metrics(code)
 
     # Verify all required metrics exist
@@ -77,9 +89,11 @@ def test_halstead_metrics_complex():
     # Adjust threshold based on actual implementation
     assert metrics["halstead_difficulty"] > 1.5
 
+
 def test_halstead_metrics_with_operators():
-    """Test Halstead metrics with different operators"""
-    code = '''
+    """Test Halstead metrics with a comprehensive set of operators.
+    Covers arithmetic, comparison, logical, and bitwise operators."""
+    code = """
     public void testOperators() {
         int a = 5;
         int b = 10;
@@ -112,7 +126,7 @@ def test_halstead_metrics_with_operators():
         int leftShift = a << 2;
         int rightShift = b >> 1;
     }
-    '''
+    """
     metrics = calculate_metrics(code)
 
     # Check for higher number of unique operators due to diverse operations
@@ -120,8 +134,10 @@ def test_halstead_metrics_with_operators():
     assert metrics["halstead_length"] >= 70
     assert metrics["halstead_volume"] >= 400
 
+
 def test_halstead_empty_code():
-    """Test Halstead metrics with empty code"""
+    """Test Halstead metrics with minimal code.
+    Verifies metrics can handle edge case of nearly empty input."""
     # Since the implementation requires non-empty code, test with minimal code
     minimal_code = "int x;"
     metrics = calculate_metrics(minimal_code)
@@ -132,12 +148,14 @@ def test_halstead_empty_code():
     assert "halstead_difficulty" in metrics
     assert "halstead_effort" in metrics
 
+
 def test_halstead_correlation():
-    """Test the correlation between code complexity and Halstead metrics"""
-    simple_code = '''int x = 1 + 2;'''
+    """Test the correlation between code complexity and Halstead metrics.
+    Compares simple and complex code to verify that metrics increase with complexity."""
+    simple_code = """int x = 1 + 2;"""
     simple_metrics = calculate_metrics(simple_code)
 
-    complex_code = '''
+    complex_code = """
     public int fibonacci(int n) {
         if (n <= 1) return n;
         int a = 0, b = 1, c = 0;
@@ -148,12 +166,16 @@ def test_halstead_correlation():
         }
         return b;
     }
-    '''
+    """
     complex_metrics = calculate_metrics(complex_code)
 
     # Complex code should have higher Halstead metrics
-    assert complex_metrics["halstead_vocabulary"] > simple_metrics["halstead_vocabulary"]
+    assert (
+        complex_metrics["halstead_vocabulary"] > simple_metrics["halstead_vocabulary"]
+    )
     assert complex_metrics["halstead_length"] > simple_metrics["halstead_length"]
     assert complex_metrics["halstead_volume"] > simple_metrics["halstead_volume"]
-    assert complex_metrics["halstead_difficulty"] > simple_metrics["halstead_difficulty"]
+    assert (
+        complex_metrics["halstead_difficulty"] > simple_metrics["halstead_difficulty"]
+    )
     assert complex_metrics["halstead_effort"] > simple_metrics["halstead_effort"]

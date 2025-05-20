@@ -3,8 +3,8 @@ Logging Utilities
 ----------------
 Provides consistent logging setup and helper functions for the code analysis toolkit.
 """
-import sys
 import logging
+import sys
 from typing import Optional, Union
 
 # Define log levels dictionary for easy reference
@@ -13,8 +13,9 @@ LOG_LEVELS = {
     "INFO": logging.INFO,
     "WARNING": logging.WARNING,
     "ERROR": logging.ERROR,
-    "CRITICAL": logging.CRITICAL
+    "CRITICAL": logging.CRITICAL,
 }
+
 
 def get_logger(name: str, level: Optional[Union[str, int]] = None) -> logging.Logger:
     """
@@ -37,6 +38,7 @@ def get_logger(name: str, level: Optional[Union[str, int]] = None) -> logging.Lo
 
     return logger
 
+
 def get_cli_logger() -> logging.Logger:
     """
     Get a special logger for CLI output that always shows
@@ -52,7 +54,7 @@ def get_cli_logger() -> logging.Logger:
         # Always show CLI output regardless of root logger level
         cli_handler = logging.StreamHandler(sys.stdout)
         cli_handler.setLevel(logging.INFO)
-        cli_formatter = logging.Formatter('%(message)s')
+        cli_formatter = logging.Formatter("%(message)s")
         cli_handler.setFormatter(cli_formatter)
         cli_logger.addHandler(cli_handler)
         cli_logger.setLevel(logging.INFO)
@@ -60,11 +62,12 @@ def get_cli_logger() -> logging.Logger:
 
     return cli_logger
 
+
 def configure_file_logger(
-    logger_name: str, 
-    file_path: str, 
+    logger_name: str,
+    file_path: str,
     level: Union[str, int] = logging.DEBUG,
-    format_str: str = '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format_str: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 ) -> logging.Logger:
     """
     Configure a logger to write to a file.

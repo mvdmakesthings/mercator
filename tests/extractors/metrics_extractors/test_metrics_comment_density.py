@@ -1,7 +1,18 @@
-from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
+"""
+Test module for comment density metrics.
+Tests measure the ratio of comments to code and identify comment patterns.
+"""
+
+from code_analysis.extractors.metrics_extractors.metrics_calculator import (
+    calculate_metrics,
+)
+
 
 def test_comment_density():
-    code = '''
+    """Test calculation of comment density metrics.
+    Verifies detection of different comment styles and density calculation."""
+
+    code = """
     // This is a comment
     class A {
         // Another comment
@@ -10,7 +21,7 @@ def test_comment_density():
         # Python style comment
         void baz() {}
     }
-    '''
+    """
     metrics = calculate_metrics(code)
     assert "comment_density" in metrics
     assert metrics["comment_density"] > 0

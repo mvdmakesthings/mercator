@@ -4,11 +4,16 @@ metrics_summary.py
 This module provides functions for formatting and displaying codebase metrics summaries for Mercator code analysis toolkit.
 """
 import logging
-from typing import Dict, Any
+from typing import Any, Dict
+
 from tabulate import tabulate
+
 from code_analysis.config import settings
 
-def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = False) -> str:
+
+def display_metrics_summary(
+    codebase_metrics: Dict[str, Any], detailed: bool = False
+) -> str:
     """
     Create a human-readable summary of codebase metrics with thresholds and status.
     Now displays metrics in a table format for better readability.
@@ -26,7 +31,8 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
 
     try:
         metrics_config = settings.load_metrics_config()["metrics"]
-    except Exception as e:
+    except (ValueError, TypeError) as e:
+        # Handle specific exceptions instead of broad Exception
         metrics_config = {}
         logging.warning("Failed to load metrics configuration: %s", e)
 
@@ -43,7 +49,9 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
     summary_lines = []
 
     if "overall_codebase_health" in codebase_metrics:
-        health_score = codebase_metrics["overall_codebase_health"] * 100  # Convert to percentage
+        health_score = (
+            codebase_metrics["overall_codebase_health"] * 100
+        )  # Convert to percentage
         summary_lines.append(f"Overall Codebase Health: {health_score:.1f}%")
 
     summary_lines.append(f"Files Analyzed: {codebase_metrics.get('files_analyzed', 0)}")
@@ -55,15 +63,20 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
         "high": [],
         "warning": [],
         "normal": [],
-        "unknown": []
+        "unknown": [],
     }
 
     # Collect metrics with their details
     for metric_name, value in sorted(codebase_metrics.items()):
         # Skip special keys and derived metrics
-        if (metric_name in ["files_analyzed", "file_metrics", "overall_codebase_health"] or
-            any(metric_name.endswith(suffix) for suffix in ["_min", "_max", "_avg", "_total"]) or
-            metric_name.endswith("_evaluation")):
+        if (
+            metric_name in ["files_analyzed", "file_metrics", "overall_codebase_health"]
+            or any(
+                metric_name.endswith(suffix)
+                for suffix in ["_min", "_max", "_avg", "_total"]
+            )
+            or metric_name.endswith("_evaluation")
+        ):
             continue
 
         # Get evaluation results if available
@@ -77,7 +90,7 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
             "value": value,
             "severity": severity,
             "config": metrics_config.get(metric_name, {}),
-            "evaluation": evaluation
+            "evaluation": evaluation,
         }
 
         # Group by severity
@@ -96,20 +109,21 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
             threshold_val = config.get("severity", {}).get(group_name, 0)
             threshold = _fmt_metric_value(threshold_val, metric_type)
             value = metric["value"]
-            value_disp = _fmt_metric_value(value, metric_type) if metric_type == "percentage" else f"{value:.2f}"
+            value_disp = (
+                _fmt_metric_value(value, metric_type)
+                if metric_type == "percentage"
+                else f"{value:.2f}"
+            )
             description = config.get("description", "")
-            rows.append([
-                metric["name"],
-                value_disp,
-                threshold,
-                description
-            ])
-        return tabulate(rows, headers, tablefmt="fancy_grid", maxcolwidths=[None, None, None, 30])
+            rows.append([metric["name"], value_disp, threshold, description])
+        return tabulate(
+            rows, headers, tablefmt="fancy_grid", maxcolwidths=[None, None, None, 30]
+        )
 
     for severity, group in [
         ("critical", metric_groups["critical"]),
         ("high", metric_groups["high"]),
-        ("warning", metric_groups["warning"])
+        ("warning", metric_groups["warning"]),
     ]:
         if group:
             summary_lines.append(f"\n{severity.upper()} ISSUES:")
@@ -124,11 +138,15 @@ def display_metrics_summary(codebase_metrics: Dict[str, Any], detailed: bool = F
         worst_files = []
         for file_metric in codebase_metrics["file_metrics"]:
             if "overall_code_health" in file_metric and "filepath" in file_metric:
-                worst_files.append((file_metric["filepath"], file_metric["overall_code_health"]))
+                worst_files.append(
+                    (file_metric["filepath"], file_metric["overall_code_health"])
+                )
         if worst_files:
             worst_files.sort(key=lambda x: x[1])
             summary_lines.append("\nFILES NEEDING MOST ATTENTION:")
             file_rows = [[fp, f"{health*100:.1f}%"] for fp, health in worst_files[:5]]
-            summary_lines.append(tabulate(file_rows, ["File", "Health Score"], tablefmt="fancy_grid"))
+            summary_lines.append(
+                tabulate(file_rows, ["File", "Health Score"], tablefmt="fancy_grid")
+            )
 
     return "\n".join(summary_lines)

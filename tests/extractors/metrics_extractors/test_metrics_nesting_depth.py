@@ -1,7 +1,18 @@
-from code_analysis.extractors.metrics_extractors.nesting_depth import calculate_nesting_depth
+"""
+Test module for code nesting depth metrics.
+Tests measure the depth and patterns of nested control structures in code.
+"""
+
+from code_analysis.extractors.metrics_extractors.nesting_depth import (
+    calculate_nesting_depth,
+)
+
 
 def test_nesting_depth_simple():
-    code = '''
+    """Test nesting depth calculation for simple nested structures.
+    Verifies correct counting of basic control structure nesting."""
+
+    code = """
     class Foo {
         void bar() {
             if (x) {
@@ -13,13 +24,17 @@ def test_nesting_depth_simple():
             }
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["Foo"])
     assert result["max_nesting_depth"] == 3
     assert result["avg_nesting_depth"] == 3.0
 
+
 def test_nesting_depth_multiple_methods():
-    code = '''
+    """Test nesting depth across multiple methods.
+    Verifies average and maximum nesting calculations across a class."""
+
+    code = """
     class Bar {
         void a() {
             if (x) {
@@ -34,26 +49,33 @@ def test_nesting_depth_multiple_methods():
             }
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["Bar"])
     assert result["max_nesting_depth"] == 2
     assert result["avg_nesting_depth"] == 1.5
 
+
 def test_nesting_depth_no_control():
-    code = '''
+    """Test nesting depth for code without control structures.
+    Verifies zero depth is reported for flat code."""
+
+    code = """
     class Baz {
         void foo() {
             int x = 1;
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["Baz"])
     assert result["max_nesting_depth"] == 0
     assert result["avg_nesting_depth"] == 0.0
 
+
 def test_deep_nesting():
-    """Test extremely deep nesting levels"""
-    code = '''
+    """Test extremely deep nesting levels.
+    Verifies correct counting of deeply nested control structures"""
+
+    code = """
     class DeepNesting {
         void deeplyNested() {
             if (cond1) {
@@ -73,14 +95,16 @@ def test_deep_nesting():
             }
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["DeepNesting"])
     assert result["max_nesting_depth"] == 7
     assert result["avg_nesting_depth"] == 7.0
 
+
 def test_mixed_nesting_structures():
     """Test nesting depth with mixed control structures"""
-    code = '''
+
+    code = """
     class MixedNesting {
         void mixedControls() {
             if (cond1) {
@@ -104,14 +128,18 @@ def test_mixed_nesting_structures():
             }
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["MixedNesting"])
-    assert result["max_nesting_depth"] == 7  # Actual depth may vary depending on implementation
+    assert (
+        result["max_nesting_depth"] == 7
+    )  # Actual depth may vary depending on implementation
     assert result["avg_nesting_depth"] > 0
+
 
 def test_try_catch_finally_nesting():
     """Test nesting depth with try-catch-finally blocks"""
-    code = '''
+
+    code = """
     class ExceptionNesting {
         void exceptionHandling() {
             try {
@@ -133,14 +161,16 @@ def test_try_catch_finally_nesting():
             }
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["ExceptionNesting"])
     assert result["max_nesting_depth"] >= 2  # Adjusted based on actual implementation
     assert result["avg_nesting_depth"] > 0
 
+
 def test_multiple_classes_nesting():
     """Test nesting depth across multiple classes"""
-    code = '''
+
+    code = """
     class ClassA {
         void methodA() {
             if (x) {
@@ -160,15 +190,18 @@ def test_multiple_classes_nesting():
             }
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["ClassA", "ClassB"])
     assert result["max_nesting_depth"] == 3  # From ClassB
     # Allow for slight difference in avg calculation
     assert 2.0 <= result["avg_nesting_depth"] <= 2.5
 
+
 def test_no_nesting():
-    """Test with code that has no nesting"""
-    code = '''
+    """Test with code that has no nesting.
+    Verifies flat code structures report appropriate zero metrics."""
+
+    code = """
     class FlatClass {
         void flatMethod1() {
             int x = 1;
@@ -181,14 +214,16 @@ def test_no_nesting():
             return;
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["FlatClass"])
     assert result["max_nesting_depth"] == 0
     assert result["avg_nesting_depth"] == 0.0
 
+
 def test_lambda_nesting():
     """Test nesting depth with lambda expressions"""
-    code = '''
+
+    code = """
     class LambdaNesting {
         void lambdaMethod() {
             process(() -> {
@@ -202,7 +237,7 @@ def test_lambda_nesting():
             });
         }
     }
-    '''
+    """
     result = calculate_nesting_depth(code, ["LambdaNesting"])
     assert result["max_nesting_depth"] >= 3  # Depending on how lambdas are counted
     assert result["avg_nesting_depth"] > 0
