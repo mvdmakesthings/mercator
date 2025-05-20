@@ -17,24 +17,7 @@ from code_analysis.utils.streaming import (
 )
 from code_analysis.config import settings
 from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_codebase_metrics
-
-def detect_language(filepath: str) -> str:
-    """
-    Detect the programming language based on file extension.
-    Supports Python, JavaScript, TypeScript, C#, and Ruby.
-    """
-    ext = os.path.splitext(filepath)[1].lower()
-    if ext == ".py":
-        return "python"
-    if ext in [".js", ".jsx"]:
-        return "javascript"
-    if ext in [".ts", ".tsx"]:
-        return "typescript"
-    if ext in [".cs"]:
-        return "csharp"
-    if ext in [".rb"]:
-        return "ruby"
-    return "unknown"
+from code_analysis.language_detection import detect_language, get_glob_patterns
 
 def analyze_file(filepath: str, output_dir: Optional[str] = None, use_streaming: bool = True) -> Optional[FileAnalysisResult]:
     """
@@ -105,7 +88,7 @@ def analyze_files(
     """
     results = []
     errors = []
-    patterns = ["**/*.py", "**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.cs", "**/*.rb"]
+    patterns = get_glob_patterns()
 
     # Estimate total repository size for progress reporting
     file_count, _ = estimate_repository_size(directory)
