@@ -12,7 +12,8 @@ import argparse
 import time
 import logging
 from code_analysis.config import settings as config_settings  # Renamed to avoid conflict
-from code_analysis.core import analyze_files, create_analysis_summary, display_metrics_summary
+from code_analysis.core import analyze_and_display, analyze_files, create_analysis_summary
+from code_analysis.metrics_summary import display_metrics_summary
 from code_analysis.utils.streaming import estimate_repository_size
 from code_analysis.utils.logging_utils import get_logger, get_cli_logger
 
@@ -44,6 +45,31 @@ def progress_callback(progress_bar, current, total):
         sys.stdout.write('\r' + format_progress_bar(current, total))
         sys.stdout.flush()
 
+def print_pretty_summary(summary_str: str):
+    """
+    Print the analysis summary to the console with pretty formatting.
+    """
+    import re
+    import sys
+    from colorama import Fore, Style, init
+    init(autoreset=True)
+
+    # Highlight section headers
+    summary_str = re.sub(r"^=+ Analysis Summary =+$", lambda m: f"{Style.BRIGHT}{Fore.CYAN}{m.group(0)}{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(r"^(CRITICAL ISSUES:)", f"{Fore.RED}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(r"^(HIGH ISSUES:)", f"{Fore.MAGENTA}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(r"^(WARNING ISSUES:)", f"{Fore.YELLOW}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(r"^(NORMAL METRICS:)", f"{Fore.GREEN}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(r"^(FILES NEEDING MOST ATTENTION:)", f"{Fore.RED}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(r"^(Overall Codebase Health:)", f"{Fore.CYAN}{Style.BRIGHT}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+    summary_str = re.sub(r"^(Files Analyzed:)", f"{Fore.CYAN}\\1{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+
+    # Highlight bullet points
+    summary_str = re.sub(r"^\s*•", f"{Fore.WHITE}{Style.BRIGHT}•{Style.RESET_ALL}", summary_str, flags=re.MULTILINE)
+
+    # Print to stdout
+    print(summary_str)
+
 def main():
     """
     Main entry point for the CLI.
@@ -54,7 +80,7 @@ def main():
     parser.add_argument("--chunk-size", type=int, default=100, help="Number of files to process in each chunk")
     parser.add_argument("--no-progress", action="store_true", help="Disable progress bar")
     parser.add_argument("--log-file", type=str, help="Path to log file for detailed logging")
-    parser.add_argument("-v", "--verbose", action="count", default=0, 
+    parser.add_argument("-v", "--verbose", action="count", default=0,
                       help="Increase verbosity (can be used multiple times: -v, -vv, -vvv)")
     parser.add_argument("directory", type=str, nargs="?", default=".", help="Directory to analyze (default: current directory)")
     args = parser.parse_args()
@@ -88,21 +114,30 @@ def main():
         callback = lambda current, total: progress_callback(progress_bar, current, total)
     elif not args.no_progress:
         logger.info("Analysis progress:")
-        callback = lambda current, total: progress_callback(None, current, total) 
+        callback = lambda current, total: progress_callback(None, current, total)
     else:
         callback = None
 
     # Start timer
     start_time = time.time()
 
-    # Run analysis
+    # --- Analysis phase ---
     results, errors = analyze_files(
         directory=args.directory,
         language=args.language,
-        output_dir=config_settings.ANALYSIS_OUTPUT_DIR,  # Use renamed import
-        max_workers=config_settings.MAX_WORKERS,  # Use renamed import
+        output_dir=config_settings.ANALYSIS_OUTPUT_DIR,
+        max_workers=config_settings.MAX_WORKERS,
         chunk_size=args.chunk_size,
         progress_callback=callback
+    )
+
+    # --- Summary phase ---
+    output_path = os.path.join(config_settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")
+    summary = create_analysis_summary(
+        results=results,
+        errors=errors,
+        output_path=output_path,
+        output_format=args.output_format
     )
 
     # Calculate elapsed time
@@ -114,33 +149,16 @@ def main():
     elif not args.no_progress:
         cli_logger.info("")  # New line after progress bar
 
-    # Create and save summary
-    output_path = os.path.join(config_settings.ANALYSIS_OUTPUT_DIR, f"summary.{args.output_format}")  # Use renamed import
-
-    summary = create_analysis_summary(
-        results=results,
-        errors=errors,
-        output_path=output_path,
-        output_format=args.output_format
+    cli_logger.info("")
+    print_pretty_summary(
+        "===== Analysis Summary =====\n"
+        + f"Analyzed files: {summary.analyzed_files}\n"
+        + f"Failed files: {summary.failed_files}\n"
+        + f"Total time: {elapsed:.2f} seconds\n"
+        + ("\nErrors:\n" + "\n".join(f"  - {e}" for e in summary.errors[:10]) + (f"\n  ... and {len(summary.errors) - 10} more errors" if len(summary.errors) > 10 else "") if summary.errors else "No errors.\n")
+        + "\n"
+        + display_metrics_summary(summary.codebase_metrics, detailed=True)
     )
-
-    # Print summary to console
-    cli_logger.info("\n===== Analysis Summary =====")
-    cli_logger.info("Analyzed files: %d", summary.analyzed_files)
-    cli_logger.info("Failed files: %d", summary.failed_files)
-    cli_logger.info("Total time: %.2f seconds (%.1f files/sec)", elapsed, summary.analyzed_files / elapsed)
-
-    if summary.errors:
-        cli_logger.info("Errors:")
-        for err in summary.errors[:10]:  # Only show first 10 errors
-            cli_logger.info("  - %s", err)
-        if len(summary.errors) > 10:
-            cli_logger.info("  ... and %d more errors", len(summary.errors) - 10)
-    else:
-        cli_logger.info("No errors.")
-
-    # Print weighted health score and metrics summary
-    cli_logger.info("\n" + display_metrics_summary(summary.codebase_metrics, detailed=True))
 
 if __name__ == "__main__":
     main()

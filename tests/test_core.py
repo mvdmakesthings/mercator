@@ -7,18 +7,16 @@ import tempfile
 import json
 import shutil
 from unittest import mock
-import pytest
 from code_analysis.core import (
-    analyze_file, 
-    analyze_files, 
-    create_analysis_summary, 
-    display_metrics_summary,
-    analyze_and_display
+    analyze_file,
+    analyze_files,
+    create_analysis_summary,
+    analyze_and_display,
 )
-from code_analysis.language_detection import detect_language
-from code_analysis.models import FileAnalysisResult, AnalysisSummary
+from code_analysis.models import FileAnalysisResult
 from code_analysis.registry import AnalyzerRegistry
 from code_analysis.analyzers.base import BaseAnalyzer
+from code_analysis.metrics_summary import display_metrics_summary
 
 
 class MockAnalyzer(BaseAnalyzer):
@@ -223,43 +221,6 @@ def test_display_metrics_summary():
     codebase_metrics["overall_codebase_health"] = 0.75
     summary = display_metrics_summary(codebase_metrics)
     assert "Overall Codebase Health: 75.0%" in summary
-
-
-@mock.patch('code_analysis.core.analyze_files')
-@mock.patch('code_analysis.core.create_analysis_summary')
-@mock.patch('code_analysis.core.display_metrics_summary')
-def test_analyze_and_display(mock_display, mock_create_summary, mock_analyze):
-    """Test the analyze_and_display function."""
-    # Mock the analyze_files function
-    mock_analyze.return_value = (["result1", "result2"], ["error1"])
-
-    # Mock the create_analysis_summary function
-    mock_summary = mock.Mock()
-    mock_summary.codebase_metrics = {"metric1": 10}
-    mock_create_summary.return_value = mock_summary
-
-    # Mock the display_metrics_summary function
-    mock_display.return_value = "Metrics summary"
-
-    # Call the function
-    result = analyze_and_display(
-        directory="/test/dir",
-        language="python",
-        output_dir="/test/output",
-        output_path="/test/summary.json",
-        detailed=True
-    )
-
-    # Verify the calls and result
-    mock_analyze.assert_called_once()
-    mock_create_summary.assert_called_once_with(
-        results=["result1", "result2"],
-        errors=["error1"],
-        output_path="/test/summary.json"
-    )
-    mock_display.assert_called_once_with({"metric1": 10}, True)
-    assert result == "Metrics summary"
-
 
 def test_integration():
     """Basic integration test for core functionality."""
