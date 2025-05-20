@@ -59,10 +59,16 @@ class CSharpAnalyzer(BaseAnalyzer):
             errors=[],
         )
 
-    def extract_classes(self, root):
+    def extract_classes(self, root) -> list:
         """
         Extract class information from class declaration nodes.
         This includes the class name, doc comments, methods, fields, and base types.
+        
+        Args:
+            root: The root AST node
+            
+        Returns:
+            List of ClassInfo objects
         """
         classes = []
         for node, siblings, idx, ns in self._walk_with_context(root):
@@ -75,10 +81,16 @@ class CSharpAnalyzer(BaseAnalyzer):
                 classes.append(self.extract_class_info(node, siblings, idx, ns))
         return classes
 
-    def extract_functions(self, root):
+    def extract_functions(self, root) -> list:
         """
         Extract function information from method declaration nodes.
         This includes the method name, return type, parameters, and doc comments.
+        
+        Args:
+            root: The root AST node
+            
+        Returns:
+            List of FunctionInfo objects
         """
         self.current_namespace = None
         functions = []
@@ -250,15 +262,30 @@ class CSharpAnalyzer(BaseAnalyzer):
             is_override=is_override,
         )
 
-    def get_text(self, node):
+    def get_text(self, node) -> str:
         """
         Get the text of a node.
         For example, to get the text of a class name.
+        
+        Args:
+            node: The AST node
+            
+        Returns:
+            The text content of the node
         """
         return self._get_text(node)
 
-    def get_preceding_comment(self, siblings, idx):
-        """Get the preceding comment for a node."""
+    def get_preceding_comment(self, siblings, idx) -> Documentation:
+        """
+        Get the preceding comment for a node.
+        
+        Args:
+            siblings: List of sibling nodes
+            idx: Index of the current node in its siblings list
+            
+        Returns:
+            Documentation object or None if no comment is found
+        """
         summary = self._get_preceding_comment(siblings, idx)
         if summary:
             return Documentation(summary=summary)
@@ -283,8 +310,16 @@ class CSharpAnalyzer(BaseAnalyzer):
                 child, node.children, c_idx, current_namespace
             )
 
-    def is_class_child(self, node):
-        """Check if a node is a child of a class/struct/interface/enum."""
+    def is_class_child(self, node) -> bool:
+        """
+        Check if a node is a child of a class/struct/interface/enum.
+        
+        Args:
+            node: The AST node to check
+            
+        Returns:
+            True if the node is a child of a class/struct/interface/enum, False otherwise
+        """
         # Returns True if node is a child of a class/struct/interface/enum
         parent = getattr(node, "parent", None)
         while parent:
@@ -298,20 +333,36 @@ class CSharpAnalyzer(BaseAnalyzer):
             parent = getattr(parent, "parent", None)
         return False
 
-    def get_language(self):
+    def get_language(self) -> str:
         """Return the language this analyzer is for."""
         return "csharp"
 
-    def get_modifiers(self, node):
-        """Get the modifiers for a node."""
+    def get_modifiers(self, node) -> list:
+        """
+        Get the modifiers for a node.
+        
+        Args:
+            node: The AST node
+            
+        Returns:
+            List of modifier strings
+        """
         mods = []
         for child in node.children:
             if child.type == "modifier":
                 mods.append(self.get_text(child))
         return mods
 
-    def get_attributes(self, node):
-        """Get the attributes for a node."""
+    def get_attributes(self, node) -> list:
+        """
+        Get the attributes for a node.
+        
+        Args:
+            node: The AST node
+            
+        Returns:
+            List of attribute strings
+        """
         attrs = []
         for child in node.children:
             if child.type == "attribute_list":
@@ -320,8 +371,16 @@ class CSharpAnalyzer(BaseAnalyzer):
                         attrs.append(self.get_text(attr))
         return attrs
 
-    def get_parameters(self, node):
-        """Get the parameters for a method declaration node."""
+    def get_parameters(self, node) -> list:
+        """
+        Get the parameters for a method declaration node.
+        
+        Args:
+            node: The AST node representing a parameter list
+            
+        Returns:
+            List of MethodParameter objects
+        """
         params = []
         for child in node.children:
             if child.type == "parameter":

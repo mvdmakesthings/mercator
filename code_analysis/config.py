@@ -6,7 +6,7 @@ import os
 from typing import Any, Dict
 
 
-def get_env(key, default, cast_type: Any = str):
+def get_env(key: str, default: Any, cast_type: Any = str) -> Any:
     """Get an environment variable and cast it to the given type."""
     value = os.environ.get(key, default)
     try:
@@ -29,7 +29,7 @@ class Settings:
         os.path.join(os.path.dirname(os.path.dirname(__file__)), "metricsConfig.json"),
     )
 
-    def as_dict(self):
+    def as_dict(self) -> Dict[str, Any]:
         """Return settings as a dictionary."""
         return {
             "ANALYSIS_OUTPUT_DIR": self.ANALYSIS_OUTPUT_DIR,
