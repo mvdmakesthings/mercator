@@ -11,7 +11,24 @@ from typing import Any, Dict, Generator, List, Optional, Tuple, TypeVar, Union
 
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
-from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
+
+# Try new metrics system first, fall back to old if not available
+try:
+    from code_analysis.metrics import MetricsPipeline, MetricsRegistry
+    from code_analysis.metrics.extractors import LocExtractor, CyclomaticComplexityExtractor
+
+    # Register extractors on import
+    if not MetricsRegistry.has("loc"):
+        MetricsRegistry.register(LocExtractor())
+    if not MetricsRegistry.has("cyclomatic_complexity"):
+        MetricsRegistry.register(CyclomaticComplexityExtractor())
+
+    USE_NEW_METRICS = True
+except ImportError:
+    USE_NEW_METRICS = False
+    # Fallback to old system
+    from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
+
 from code_analysis.models import (
     ClassInfo,
     Documentation,
@@ -115,8 +132,29 @@ class BaseAnalyzer(ABC):
         # Calculate metrics if enabled
         metrics = {}
         if self.config.calculate_metrics:
-            metrics = calculate_metrics(self.code)
-            self._calculate_member_metrics(classes, functions)
+            if USE_NEW_METRICS:
+                # Use new metrics pipeline
+                try:
+                    pipeline = MetricsPipeline()
+                    result = pipeline.calculate_file_metrics(
+                        code=self.code,
+                        classes=classes,
+                        functions=functions,
+                        ast_root=root,
+                        filepath=self.filepath,
+                    )
+                    metrics = result.metrics
+                    # Note: evaluations are available in result.evaluations if needed
+                except Exception as e:
+                    # Fall back to old system on error
+                    import logging
+                    logging.warning(f"New metrics system failed, falling back: {e}")
+                    from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics as old_calc
+                    metrics = old_calc(self.code)
+            else:
+                # Use old metrics system
+                metrics = calculate_metrics(self.code)
+                self._calculate_member_metrics(classes, functions)
         
         # Detect code smells if enabled
         code_smells = []

@@ -1,0 +1,297 @@
+"""
+Metrics Pipeline Orchestrator.
+
+This module provides the main interface for calculating metrics.
+It orchestrates the entire metrics calculation process including:
+- Dependency resolution
+- Extractor execution
+- Context management
+- Error handling
+- Evaluation
+
+The pipeline is the primary entry point for metrics calculation
+from analyzers and other components.
+"""
+
+import logging
+from typing import Any, Dict, List, Optional
+
+from code_analysis.metrics.config import get_config_loader
+from code_analysis.metrics.evaluator import MetricEvaluator
+from code_analysis.metrics.models import (
+    CodebaseMetricsResult,
+    FileMetricsResult,
+    MetricCalculationError,
+)
+from code_analysis.metrics.registry import MetricsRegistry
+from code_analysis.models import ClassInfo, FunctionInfo
+
+logger = logging.getLogger(__name__)
+
+
+class MetricsPipeline:
+    """
+    Orchestrates metric calculation for files and codebases.
+
+    The pipeline:
+    1. Resolves metric calculation order based on dependencies
+    2. Executes extractors in correct sequence
+    3. Manages context passing between dependent metrics
+    4. Evaluates results against thresholds
+    5. Handles errors gracefully
+
+    Example:
+        >>> from code_analysis.metrics import MetricsPipeline
+        >>> pipeline = MetricsPipeline()
+        >>> result = pipeline.calculate_file_metrics(code, classes, functions)
+        >>> print(result.metrics['cyclomatic_complexity'])
+        5
+    """
+
+    def __init__(self):
+        """Initialize the metrics pipeline."""
+        self.config_loader = get_config_loader()
+        self.evaluator = MetricEvaluator()
+
+    def calculate_file_metrics(
+        self,
+        code: str,
+        classes: List[ClassInfo],
+        functions: List[FunctionInfo],
+        ast_root: Optional[Any] = None,
+        filepath: str = "",
+    ) -> FileMetricsResult:
+        """
+        Calculate all metrics for a single file.
+
+        This is the main entry point for file-level metrics calculation.
+        It orchestrates the entire process from extraction to evaluation.
+
+        Args:
+            code: Source code string
+            classes: List of extracted class information
+            functions: List of extracted function information
+            ast_root: Optional AST root node from Tree-sitter
+            filepath: Optional file path for context
+
+        Returns:
+            FileMetricsResult containing metrics, evaluations, and any errors
+
+        Example:
+            >>> pipeline = MetricsPipeline()
+            >>> result = pipeline.calculate_file_metrics(
+            ...     code="def foo(): pass",
+            ...     classes=[],
+            ...     functions=[FunctionInfo(name="foo", ...)],
+            ...     filepath="example.py"
+            ... )
+            >>> print(result.metrics)
+            {'loc': 1, 'sloc': 1, ...}
+        """
+        metrics: Dict[str, Any] = {}
+        errors: List[str] = []
+        context: Dict[str, Any] = {}
+
+        # Get all registered extractors
+        extractors = MetricsRegistry.get_all()
+
+        if not extractors:
+            logger.warning("No metric extractors registered")
+            return FileMetricsResult(
+                filepath=filepath,
+                metrics={},
+                evaluations=[],
+                errors=["No metric extractors registered"],
+            )
+
+        # Resolve calculation order
+        try:
+            extractor_names = [e.name for e in extractors]
+            ordered_names = MetricsRegistry.resolve_order(extractor_names)
+        except ValueError as e:
+            error_msg = f"Failed to resolve metric dependencies: {e}"
+            logger.error(error_msg)
+            return FileMetricsResult(
+                filepath=filepath,
+                metrics={},
+                evaluations=[],
+                errors=[error_msg],
+            )
+
+        # Execute extractors in dependency order
+        for name in ordered_names:
+            extractor = MetricsRegistry.get(name)
+
+            if extractor is None:
+                logger.warning(f"Extractor not found: {name}")
+                continue
+
+            try:
+                # Execute extractor with context from previous extractors
+                result = extractor.extract(
+                    code=code,
+                    classes=classes,
+                    functions=functions,
+                    ast_root=ast_root,
+                    context=context.copy(),  # Pass copy to prevent mutation
+                )
+
+                # Merge results into metrics and context
+                if isinstance(result, dict):
+                    metrics.update(result)
+                    context.update(result)
+                else:
+                    logger.warning(
+                        f"Extractor {name} returned non-dict result: {type(result)}"
+                    )
+
+                logger.debug(f"Successfully extracted metrics from {name}")
+
+            except MetricCalculationError as e:
+                error_msg = f"Metric calculation error in {e.metric_name}: {str(e)}"
+                logger.error(error_msg)
+                errors.append(error_msg)
+
+            except Exception as e:
+                error_msg = f"Unexpected error in {name}: {str(e)}"
+                logger.error(error_msg, exc_info=True)
+                errors.append(error_msg)
+
+        # Evaluate metrics against thresholds
+        evaluations = []
+        try:
+            config = self.config_loader.load()
+            evaluations = self.evaluator.evaluate_batch(
+                metrics=metrics,
+                configs=config.metrics,
+            )
+        except Exception as e:
+            error_msg = f"Failed to evaluate metrics: {str(e)}"
+            logger.error(error_msg)
+            errors.append(error_msg)
+
+        return FileMetricsResult(
+            filepath=filepath,
+            metrics={k: float(v) if isinstance(v, (int, float)) else v for k, v in metrics.items()},
+            evaluations=evaluations,
+            errors=errors,
+        )
+
+    def calculate_codebase_metrics(
+        self,
+        file_metrics: List[Dict[str, Any]],
+    ) -> CodebaseMetricsResult:
+        """
+        Aggregate file-level metrics to codebase-level metrics.
+
+        Takes a list of file-level metric dictionaries and computes
+        summary statistics across the entire codebase.
+
+        Args:
+            file_metrics: List of metric dicts from all files.
+                         Each dict should have 'filepath' and metric values.
+
+        Returns:
+            CodebaseMetricsResult with aggregated metrics and evaluations
+
+        Example:
+            >>> file_metrics = [
+            ...     {'filepath': 'a.py', 'loc': 100, 'sloc': 80},
+            ...     {'filepath': 'b.py', 'loc': 150, 'sloc': 120},
+            ... ]
+            >>> result = pipeline.calculate_codebase_metrics(file_metrics)
+            >>> print(result.metrics['total_loc'])
+            250
+        """
+        if not file_metrics:
+            return CodebaseMetricsResult(
+                total_files=0,
+                metrics={},
+                evaluations=[],
+                distributions={},
+                errors=[],
+            )
+
+        # Import aggregator here to avoid circular imports
+        from code_analysis.metrics.aggregator import MetricsAggregator
+
+        aggregator = MetricsAggregator()
+
+        try:
+            # Aggregate metrics
+            aggregated = aggregator.aggregate(file_metrics)
+
+            # Evaluate aggregated metrics
+            config = self.config_loader.load()
+            evaluations = self.evaluator.evaluate_batch(
+                metrics=aggregated["metrics"],
+                configs=config.metrics,
+            )
+
+            return CodebaseMetricsResult(
+                total_files=len(file_metrics),
+                metrics=aggregated["metrics"],
+                evaluations=evaluations,
+                distributions=aggregated.get("distributions", {}),
+                errors=[],
+            )
+
+        except Exception as e:
+            error_msg = f"Failed to aggregate metrics: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            return CodebaseMetricsResult(
+                total_files=len(file_metrics),
+                metrics={},
+                evaluations=[],
+                distributions={},
+                errors=[error_msg],
+            )
+
+    def register_extractor(self, extractor: Any) -> None:
+        """
+        Register a new metric extractor with the pipeline.
+
+        This is a convenience method that delegates to MetricsRegistry.
+
+        Args:
+            extractor: MetricExtractor instance to register
+        """
+        MetricsRegistry.register(extractor)
+        logger.info(f"Registered metric extractor: {extractor.name}")
+
+    def get_registered_metrics(self) -> List[str]:
+        """
+        Get names of all registered metrics.
+
+        Returns:
+            List of metric names
+        """
+        return MetricsRegistry.get_names()
+
+    def validate_pipeline(self) -> List[str]:
+        """
+        Validate the pipeline configuration.
+
+        Checks for:
+        - Missing dependencies
+        - Circular dependencies
+        - Configuration issues
+
+        Returns:
+            List of warning messages (empty if no issues)
+        """
+        warnings = []
+
+        # Validate registry
+        registry_warnings = MetricsRegistry.validate_registry()
+        warnings.extend(registry_warnings)
+
+        # Validate configuration
+        try:
+            config = self.config_loader.load()
+            if not config.metrics:
+                warnings.append("No metrics configured in metricsConfig.json")
+        except Exception as e:
+            warnings.append(f"Failed to load configuration: {e}")
+
+        return warnings
