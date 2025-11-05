@@ -80,15 +80,25 @@ class LocExtractor:
         comment = 0
         sloc = 0
         in_block_comment = False
+        docstring_quote_style = None  # Track which quote style opened the docstring
 
         for line in lines:
             stripped = line.strip()
 
-            # Handle block comments
-            if in_block_comment:
+            # Handle block comments (C-style /* */)
+            if in_block_comment and docstring_quote_style is None:
                 comment += 1
                 if "*/" in stripped:
                     in_block_comment = False
+                continue
+
+            # Handle Python docstrings (track quote style)
+            if in_block_comment and docstring_quote_style is not None:
+                comment += 1
+                # Check if this line closes the docstring with matching quotes
+                if docstring_quote_style in stripped:
+                    in_block_comment = False
+                    docstring_quote_style = None
                 continue
 
             # Blank line
@@ -101,7 +111,7 @@ class LocExtractor:
                 comment += 1
                 continue
 
-            # Block comment start
+            # Block comment start (C-style /* */)
             if "/*" in stripped:
                 comment += 1
                 if "*/" not in stripped:
@@ -111,11 +121,20 @@ class LocExtractor:
             # Python docstrings (triple quotes)
             if stripped.startswith('"""') or stripped.startswith("'''"):
                 comment += 1
-                if (
-                    stripped.count('"""') < 2
-                    and stripped.count("'''") < 2
-                ):
-                    in_block_comment = True  # Multi-line docstring
+                # Determine quote style
+                if stripped.startswith('"""'):
+                    quote_style = '"""'
+                else:
+                    quote_style = "'''"
+                
+                # Check if it's a single-line docstring (opens and closes on same line)
+                if stripped.count(quote_style) >= 2:
+                    # Single-line docstring, already counted as comment
+                    pass
+                else:
+                    # Multi-line docstring, track the quote style
+                    in_block_comment = True
+                    docstring_quote_style = quote_style
                 continue
 
             # Source line
