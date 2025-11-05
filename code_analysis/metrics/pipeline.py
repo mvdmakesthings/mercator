@@ -239,7 +239,7 @@ class MetricsPipeline:
                 total_files=len(file_metrics),
                 metrics=aggregated["metrics"],
                 evaluations=evaluations,
-                distributions=aggregated.get("distributions", {}),
+                distributions=aggregated["distributions"],
                 errors=[],
             )
 

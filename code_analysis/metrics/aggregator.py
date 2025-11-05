@@ -8,12 +8,18 @@ calculates statistical distributions.
 
 import logging
 import statistics
-from typing import Any, Dict, List
+from typing import Any, Dict, List, TypedDict
 
 from code_analysis.metrics.config import get_config_loader
 from code_analysis.metrics.models import MetricDistribution
 
 logger = logging.getLogger(__name__)
+
+
+class AggregatedMetrics(TypedDict):
+    """Type definition for aggregated metrics result."""
+    metrics: Dict[str, float]
+    distributions: Dict[str, MetricDistribution]
 
 
 class MetricsAggregator:
@@ -45,7 +51,7 @@ class MetricsAggregator:
     def aggregate(
         self,
         file_metrics: List[Dict[str, Any]],
-    ) -> Dict[str, Any]:
+    ) -> AggregatedMetrics:
         """
         Aggregate file-level metrics to codebase-level.
 
