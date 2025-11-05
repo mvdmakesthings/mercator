@@ -104,4 +104,4 @@ class MetricAggregator(Protocol):
             >>> print(result)
             {'total_loc': 1000, 'avg_loc': 100, 'max_loc': 250}
         """
-        ...
+        pass
