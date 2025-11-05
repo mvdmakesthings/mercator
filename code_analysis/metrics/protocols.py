@@ -72,7 +72,7 @@ class MetricExtractor(Protocol):
             >>> print(result)
             {'cyclomatic_complexity': 5, 'max_cyclomatic_complexity': 8}
         """
-        ...
+        pass
 
 
 class MetricAggregator(Protocol):
