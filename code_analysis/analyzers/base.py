@@ -28,6 +28,8 @@ except ImportError:
     USE_NEW_METRICS = False
     # Fallback to old system
     from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
+    # Import with alias for use in exception handler
+    old_calculate_metrics = calculate_metrics
 
 from code_analysis.models import (
     ClassInfo,
@@ -149,8 +151,7 @@ class BaseAnalyzer(ABC):
                     # Fall back to old system on error
                     import logging
                     logging.warning(f"New metrics system failed, falling back: {e}")
-                    from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics as old_calc
-                    metrics = old_calc(self.code)
+                    metrics = old_calculate_metrics(self.code)
             else:
                 # Use old metrics system
                 metrics = calculate_metrics(self.code)
