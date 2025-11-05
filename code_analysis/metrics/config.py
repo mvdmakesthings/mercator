@@ -8,6 +8,7 @@ configuration from metricsConfig.json.
 import json
 import logging
 import os
+import threading
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -33,12 +34,16 @@ class ConfigLoader:
 
     _instance: Optional["ConfigLoader"] = None
     _config: Optional[MetricsConfiguration] = None
+    _lock: threading.Lock = threading.Lock()
 
     def __new__(cls, config_path: Optional[str] = None) -> "ConfigLoader":
         """Singleton pattern to ensure single config instance."""
         if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._config_path = config_path or "metricsConfig.json"
+            with cls._lock:
+                # Double-check locking pattern
+                if cls._instance is None:
+                    cls._instance = super().__new__(cls)
+                    cls._instance._config_path = config_path or "metricsConfig.json"
         return cls._instance
 
     def __init__(self, config_path: Optional[str] = None):
