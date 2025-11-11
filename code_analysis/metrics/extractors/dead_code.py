@@ -27,6 +27,11 @@ Note: This analysis is conservative. It may report false positives for:
 from typing import Any, Dict, List, Optional, Set
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import (
+    validate_context,
+    create_empty_metrics_result,
+    safe_divide,
+)
 
 
 class DeadCodeExtractor:
@@ -72,13 +77,11 @@ class DeadCodeExtractor:
             - percent_dead_methods: Percentage of dead methods (0-100)
             - dead_methods_details: List of {class, method} for each dead method
         """
-        if not context:
-            # No call graph available - cannot determine dead code
-            return {
-                "dead_methods": 0,
-                "percent_dead_methods": 0.0,
-                "dead_methods_details": [],
-            }
+        # Validate context and return empty result if invalid
+        if not validate_context(context, ["call_graph", "entry_points"]):
+            return create_empty_metrics_result(
+                ["dead_methods", "percent_dead_methods", "dead_methods_details"]
+            )
 
         # Get call graph and entry points from CallGraphExtractor
         call_graph = context.get("call_graph", {})
@@ -87,11 +90,9 @@ class DeadCodeExtractor:
 
         if not call_graph:
             # Empty call graph - no methods to analyze
-            return {
-                "dead_methods": 0,
-                "percent_dead_methods": 0.0,
-                "dead_methods_details": [],
-            }
+            return create_empty_metrics_result(
+                ["dead_methods", "percent_dead_methods", "dead_methods_details"]
+            )
 
         # Perform reachability analysis from entry points
         reachable_methods = self._compute_reachable_methods(call_graph, entry_points)
@@ -100,9 +101,9 @@ class DeadCodeExtractor:
         all_methods = set(call_graph.keys())
         dead_methods = all_methods - reachable_methods
 
-        # Calculate percentage
+        # Calculate percentage using safe_divide
         total_methods = len(all_methods)
-        percent_dead = (len(dead_methods) / total_methods * 100) if total_methods > 0 else 0.0
+        percent_dead = safe_divide(len(dead_methods), total_methods) * 100
 
         # Build detailed list with class and method names
         dead_methods_details = self._build_details_list(dead_methods, method_locations)

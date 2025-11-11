@@ -23,6 +23,10 @@ including:
 from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import (
+    create_empty_metrics_result,
+    safe_divide,
+)
 
 
 class MethodLengthExtractor:
@@ -91,12 +95,9 @@ class MethodLengthExtractor:
 
         # If no methods found, return zeros
         if not method_lengths:
-            return {
-                "max_method_length": 0,
-                "min_method_length": 0,
-                "avg_method_length": 0.0,
-                "method_length_per_class": {},
-            }
+            return create_empty_metrics_result(
+                ["max_method_length", "min_method_length", "avg_method_length", "method_length_per_class"]
+            )
 
         # Calculate aggregates
         all_lengths = [length for _, length in method_lengths]
@@ -111,7 +112,7 @@ class MethodLengthExtractor:
         return {
             "max_method_length": max(all_lengths),
             "min_method_length": min(all_lengths),
-            "avg_method_length": round(sum(all_lengths) / len(all_lengths), 2),
+            "avg_method_length": round(safe_divide(sum(all_lengths), len(all_lengths)), 2),
             "method_length_per_class": class_totals,
         }
 
@@ -242,12 +243,9 @@ class MethodLengthExtractor:
             total_methods += len(cls.methods)
 
         if total_methods == 0:
-            return {
-                "max_method_length": 0,
-                "min_method_length": 0,
-                "avg_method_length": 0.0,
-                "method_length_per_class": {},
-            }
+            return create_empty_metrics_result(
+                ["max_method_length", "min_method_length", "avg_method_length", "method_length_per_class"]
+            )
 
         # Rough estimate: assume average method is 10 lines
         estimated_avg = 10

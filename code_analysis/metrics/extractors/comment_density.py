@@ -23,6 +23,10 @@ for accurate, language-aware comment detection.
 from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import (
+    validate_context,
+    safe_divide,
+)
 
 
 class CommentDensityExtractor:
@@ -67,19 +71,16 @@ class CommentDensityExtractor:
             Dictionary containing:
             - comment_density: Percentage of lines that are comments (0-100)
         """
-        if not context:
-            # No context means LocExtractor hasn't run - return 0
+        # Validate context - if invalid, return 0
+        if not validate_context(context):
             return {"comment_density": 0.0}
 
         # Get comment_lines and total_lines from LocExtractor via context
         comment_lines = context.get("comment_lines", 0)
         total_lines = context.get("total_lines", 0)
 
-        # Calculate percentage
-        if total_lines == 0:
-            comment_density = 0.0
-        else:
-            comment_density = (comment_lines / total_lines) * 100
+        # Calculate percentage using safe_divide to handle zero total_lines
+        comment_density = safe_divide(comment_lines, total_lines) * 100
 
         return {
             "comment_density": round(comment_density, 2),
