@@ -82,8 +82,5 @@ def test_csharp_metrics_and_code_smells():
     # Check code smells
     smells = result.code_smells
     assert isinstance(smells, list), "Expected code_smells to be a list."
-    # Check that metrics are present for at least one method
-    method_metrics = [m.metrics for c in result.classes for m in c.methods if m.metrics]
-    assert any(
-        m for m in method_metrics
-    ), "Expected at least one method to have metrics."
+    # Note: The new Metrics v2.0 system focuses on file-level and codebase-level metrics,
+    # not individual method-level metrics, so we don't check method.metrics here.

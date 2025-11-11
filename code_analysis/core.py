@@ -13,10 +13,8 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Protocol, Tuple, Union
 
 from code_analysis.config import AnalysisConfig
-from code_analysis.extractors.metrics_extractors.metrics_calculator import (
-    calculate_codebase_metrics,
-)
 from code_analysis.language_detection import detect_language, get_glob_patterns
+from code_analysis.metrics.aggregator import MetricsAggregator
 from code_analysis.models import AnalysisSummary, FileAnalysisResult
 from code_analysis.registry import AnalyzerRegistry
 from code_analysis.utils.progress import ProgressReporter, create_progress_reporter
@@ -315,7 +313,9 @@ def create_analysis_summary(
     if file_metrics_list:
         try:
             logging.debug("Attempting to calculate metrics with list: %s", file_metrics_list)
-            codebase_metrics = calculate_codebase_metrics(file_metrics_list)
+            aggregator = MetricsAggregator()
+            result = aggregator.aggregate(file_metrics_list)
+            codebase_metrics = result['metrics']
             logging.debug("Successfully calculated codebase metrics")
         except Exception as e:
             error_msg = f"Failed to calculate codebase metrics: {str(e)}"

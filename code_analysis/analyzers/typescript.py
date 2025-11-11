@@ -3,17 +3,11 @@ Analyzer for TypeScript source files.
 """
 
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
-from code_analysis.detectors.code_smells import detect_code_smells
-from code_analysis.extractors.metrics_extractors.metrics_calculator import (
-    calculate_metrics
-)
 
 from code_analysis.models import (
     ClassInfo,
     Documentation,
     FieldInfo,
-    FileAnalysisResult,
-    FunctionInfo,
     MethodParameter,
 )
 
@@ -25,31 +19,6 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
     def get_language(self) -> str:
         return "typescript"
-
-    def analyze(self) -> FileAnalysisResult:
-        """
-        Analyze the file and return a FileAnalysisResult.
-        """
-        root = self.ast  # Use the base class's AST property
-        classes = self.extract_classes(root)
-        functions = self.extract_functions(root)
-        file_metrics = calculate_metrics(self.code)
-        file_code_smells = detect_code_smells(self.code, language="typescript")
-        for cls in classes:
-            for method in cls.methods:
-                method.metrics = calculate_metrics(method.signature)
-        for func in functions:
-            func.metrics = calculate_metrics(func.signature)
-        return FileAnalysisResult(
-            filepath=self.filepath,
-            language="typescript",
-            classes=classes,
-            functions=functions,
-            dependencies=self.extract_dependencies(),
-            metrics=file_metrics,
-            code_smells=file_code_smells,
-            errors=[],
-        )
 
     def extract_class_info(self, node, siblings, idx):
         """

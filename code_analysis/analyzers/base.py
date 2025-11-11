@@ -12,25 +12,60 @@ from typing import Any, Dict, Generator, List, Optional, Tuple, TypeVar, Union
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
 
-# Try new metrics system first, fall back to old if not available
-try:
-    from code_analysis.metrics import MetricsPipeline, MetricsRegistry
-    from code_analysis.metrics.extractors import LocExtractor, CyclomaticComplexityExtractor
-    from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
+# Import Metrics v2.0 system
+from code_analysis.metrics import MetricsPipeline, MetricsRegistry
+from code_analysis.metrics.extractors import (
+    LocExtractor,
+    CyclomaticComplexityExtractor,
+    MethodLengthExtractor,
+    CommentDensityExtractor,
+    APISurfaceExtractor,
+    NestingDepthExtractor,
+    CBOExtractor,
+    RFCExtractor,
+    LCOMExtractor,
+    InheritanceExtractor,
+    HalsteadExtractor,
+    CallGraphExtractor,
+    FanInOutExtractor,
+    DuplicationExtractor,
+    DeadCodeExtractor,
+)
+from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
 
-    # Register extractors on import
-    if not MetricsRegistry.has("loc"):
-        MetricsRegistry.register(LocExtractor())
-    if not MetricsRegistry.has("cyclomatic_complexity"):
-        MetricsRegistry.register(CyclomaticComplexityExtractor())
-    if not MetricsRegistry.has("maintainability_index"):
-        MetricsRegistry.register(MaintainabilityIndexExtractor())
-
-    USE_NEW_METRICS = True
-except ImportError:
-    USE_NEW_METRICS = False
-    # Fallback to old system
-    from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics
+# Register extractors on import
+if not MetricsRegistry.has("loc"):
+    MetricsRegistry.register(LocExtractor())
+if not MetricsRegistry.has("cyclomatic_complexity"):
+    MetricsRegistry.register(CyclomaticComplexityExtractor())
+if not MetricsRegistry.has("maintainability_index"):
+    MetricsRegistry.register(MaintainabilityIndexExtractor())
+if not MetricsRegistry.has("method_length"):
+    MetricsRegistry.register(MethodLengthExtractor())
+if not MetricsRegistry.has("comment_density"):
+    MetricsRegistry.register(CommentDensityExtractor())
+if not MetricsRegistry.has("api_surface"):
+    MetricsRegistry.register(APISurfaceExtractor())
+if not MetricsRegistry.has("nesting_depth"):
+    MetricsRegistry.register(NestingDepthExtractor())
+if not MetricsRegistry.has("cbo"):
+    MetricsRegistry.register(CBOExtractor())
+if not MetricsRegistry.has("rfc"):
+    MetricsRegistry.register(RFCExtractor())
+if not MetricsRegistry.has("lcom"):
+    MetricsRegistry.register(LCOMExtractor())
+if not MetricsRegistry.has("inheritance"):
+    MetricsRegistry.register(InheritanceExtractor())
+if not MetricsRegistry.has("halstead"):
+    MetricsRegistry.register(HalsteadExtractor())
+if not MetricsRegistry.has("call_graph"):
+    MetricsRegistry.register(CallGraphExtractor())
+if not MetricsRegistry.has("fan_in_out"):
+    MetricsRegistry.register(FanInOutExtractor())
+if not MetricsRegistry.has("duplication"):
+    MetricsRegistry.register(DuplicationExtractor())
+if not MetricsRegistry.has("dead_code"):
+    MetricsRegistry.register(DeadCodeExtractor())
 
 from code_analysis.models import (
     ClassInfo,
@@ -135,29 +170,16 @@ class BaseAnalyzer(ABC):
         # Calculate metrics if enabled
         metrics = {}
         if self.config.calculate_metrics:
-            if USE_NEW_METRICS:
-                # Use new metrics pipeline
-                try:
-                    pipeline = MetricsPipeline()
-                    result = pipeline.calculate_file_metrics(
-                        code=self.code,
-                        classes=classes,
-                        functions=functions,
-                        ast_root=root,
-                        filepath=self.filepath,
-                    )
-                    metrics = result.metrics
-                    # Note: evaluations are available in result.evaluations if needed
-                except Exception as e:
-                    # Fall back to old system on error
-                    import logging
-                    logging.warning(f"New metrics system failed, falling back: {e}")
-                    from code_analysis.extractors.metrics_extractors.metrics_calculator import calculate_metrics as old_calc
-                    metrics = old_calc(self.code)
-            else:
-                # Use old metrics system
-                metrics = calculate_metrics(self.code)
-                self._calculate_member_metrics(classes, functions)
+            pipeline = MetricsPipeline()
+            result = pipeline.calculate_file_metrics(
+                code=self.code,
+                classes=classes,
+                functions=functions,
+                ast_root=root,
+                filepath=self.filepath,
+            )
+            metrics = result.metrics
+            # Note: evaluations are available in result.evaluations if needed
         
         # Detect code smells if enabled
         code_smells = []
@@ -177,21 +199,7 @@ class BaseAnalyzer(ABC):
             code_smells=code_smells,
             errors=[],
         )
-        
-    def _calculate_member_metrics(self, classes: List[ClassInfo], functions: List[FunctionInfo]) -> None:
-        """
-        Calculate metrics for class methods and standalone functions.
-        
-        Args:
-            classes: List of extracted classes
-            functions: List of extracted functions
-        """
-        for cls in classes:
-            for method in cls.methods:
-                method.metrics = calculate_metrics(method.signature)
-        for func in functions:
-            func.metrics = calculate_metrics(func.signature)
-            
+
     def extract_class_info(self, node: Node, siblings: List[Node], idx: int) -> ClassInfo:
         """
         Extract class information from a class definition/declaration node.

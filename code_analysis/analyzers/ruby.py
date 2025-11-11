@@ -6,15 +6,10 @@ from typing import List, Any
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.ast_parser import get_ast_parser
-from code_analysis.detectors.code_smells import detect_code_smells
-from code_analysis.extractors.metrics_extractors.metrics_calculator import (
-    calculate_metrics,
-)
 from code_analysis.models import (
     ClassInfo,
     Documentation,
     FieldInfo,
-    FileAnalysisResult,
     FunctionInfo,
     MethodParameter,
 )
@@ -28,33 +23,6 @@ class RubyAnalyzer(BaseAnalyzer):
 
     def get_language(self) -> str:
         return "ruby"
-
-    def analyze(self) -> FileAnalysisResult:
-        """
-        Analyze the file and return a FileAnalysisResult.
-        """
-        root = self.ast
-        classes = self.extract_classes(root)
-        functions = self.extract_functions(root)
-        file_metrics = calculate_metrics(self.code)
-        file_code_smells = detect_code_smells(self.code, language="ruby")
-
-        for cls in classes:
-            for method in cls.methods:
-                method.metrics = calculate_metrics(method.signature)
-        for func in functions:
-            func.metrics = calculate_metrics(func.signature)
-
-        return FileAnalysisResult(
-            filepath=self.filepath,
-            language="ruby",
-            classes=classes,
-            functions=functions,
-            dependencies=self.extract_dependencies(),
-            metrics=file_metrics,
-            code_smells=file_code_smells,
-            errors=[],
-        )
 
     def extract_classes(self, root) -> List[ClassInfo]:
         """
