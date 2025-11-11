@@ -28,6 +28,10 @@ unlike regex-based approaches which are fragile and language-specific.
 from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import (
+    create_empty_metrics_result,
+    safe_divide,
+)
 
 
 class NestingDepthExtractor:
@@ -117,10 +121,7 @@ class NestingDepthExtractor:
         method_nodes = self._find_method_nodes(ast_root)
 
         if not method_nodes:
-            return {
-                "max_nesting_depth": 0,
-                "avg_nesting_depth": 0.0,
-            }
+            return create_empty_metrics_result(["max_nesting_depth", "avg_nesting_depth"])
 
         # Calculate nesting depth for each method
         method_depths = []
@@ -130,7 +131,7 @@ class NestingDepthExtractor:
 
         # Calculate aggregates
         max_nesting = max(method_depths)
-        avg_nesting = sum(method_depths) / len(method_depths)
+        avg_nesting = safe_divide(sum(method_depths), len(method_depths))
 
         return {
             "max_nesting_depth": max_nesting,
@@ -223,10 +224,7 @@ class NestingDepthExtractor:
             total_methods += len(cls.methods)
 
         if total_methods == 0:
-            return {
-                "max_nesting_depth": 0,
-                "avg_nesting_depth": 0.0,
-            }
+            return create_empty_metrics_result(["max_nesting_depth", "avg_nesting_depth"])
 
         # Conservative estimates: assume moderate nesting
         return {

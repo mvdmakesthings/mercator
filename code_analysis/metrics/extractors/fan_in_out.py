@@ -34,6 +34,11 @@ Fan-out:
 from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import (
+    validate_context,
+    create_empty_metrics_result,
+    safe_divide,
+)
 
 
 class FanInOutExtractor:
@@ -81,8 +86,11 @@ class FanInOutExtractor:
             - max_fan_out: Highest fan-out value
             - avg_fan_out: Average fan-out value
         """
-        if not context:
-            return self._empty_result()
+        # Validate context and return empty result if invalid
+        if not validate_context(context, ["call_graph"]):
+            return create_empty_metrics_result(
+                ["max_fan_in", "avg_fan_in", "max_fan_out", "avg_fan_out"]
+            )
 
         # Extract call graphs from context (provided by CallGraphExtractor)
         call_graph = context.get("call_graph", {})
@@ -90,7 +98,9 @@ class FanInOutExtractor:
 
         # Handle empty graphs
         if not call_graph:
-            return self._empty_result()
+            return create_empty_metrics_result(
+                ["max_fan_in", "avg_fan_in", "max_fan_out", "avg_fan_out"]
+            )
 
         # Calculate fan-out for each method in call_graph
         # Only count methods that are actually defined/analyzed (keys in call_graph)
@@ -106,30 +116,16 @@ class FanInOutExtractor:
             callers = reverse_call_graph.get(method, [])
             fan_in_values.append(len(callers))
 
-        # Calculate max and avg
+        # Calculate max and avg using safe_divide
         max_fan_out = max(fan_out_values) if fan_out_values else 0
-        avg_fan_out = sum(fan_out_values) / len(fan_out_values) if fan_out_values else 0.0
+        avg_fan_out = safe_divide(sum(fan_out_values), len(fan_out_values))
 
         max_fan_in = max(fan_in_values) if fan_in_values else 0
-        avg_fan_in = sum(fan_in_values) / len(fan_in_values) if fan_in_values else 0.0
+        avg_fan_in = safe_divide(sum(fan_in_values), len(fan_in_values))
 
         return {
             "max_fan_in": max_fan_in,
             "avg_fan_in": round(avg_fan_in, 2),
             "max_fan_out": max_fan_out,
             "avg_fan_out": round(avg_fan_out, 2),
-        }
-
-    def _empty_result(self) -> Dict[str, Any]:
-        """
-        Return empty result when no call graph available.
-
-        Returns:
-            Dictionary with all metrics set to 0
-        """
-        return {
-            "max_fan_in": 0,
-            "avg_fan_in": 0.0,
-            "max_fan_out": 0,
-            "avg_fan_out": 0.0,
         }

@@ -25,6 +25,10 @@ languages, avoiding regex false positives for constructors, property accesses, e
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import (
+    create_empty_metrics_result,
+    safe_divide,
+)
 
 
 class RFCExtractor:
@@ -85,11 +89,7 @@ class RFCExtractor:
             - rfc_per_class: Per-class RFC values
         """
         if not classes:
-            return {
-                "max_rfc": 0,
-                "avg_rfc": 0.0,
-                "rfc_per_class": {},
-            }
+            return create_empty_metrics_result(["max_rfc", "avg_rfc", "rfc_per_class"])
 
         rfc_per_class: Dict[str, int] = {}
 
@@ -126,7 +126,7 @@ class RFCExtractor:
         # Calculate aggregates
         rfc_values = list(rfc_per_class.values())
         max_rfc = max(rfc_values) if rfc_values else 0
-        avg_rfc = sum(rfc_values) / len(rfc_values) if rfc_values else 0.0
+        avg_rfc = safe_divide(sum(rfc_values), len(rfc_values))
 
         return {
             "max_rfc": max_rfc,
