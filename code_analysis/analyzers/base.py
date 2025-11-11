@@ -427,8 +427,196 @@ class BaseAnalyzer(ABC):
     def get_filepath(self) -> str:
         """
         Get the path of the file being analyzed.
-        
+
         Returns:
             File path string
         """
         return self.filepath
+
+    # =========================================================================
+    # Shared Helper Methods (Phase 1 Refactoring)
+    # =========================================================================
+    # The following methods provide generic implementations for common
+    # extraction patterns across multiple language analyzers.
+    # =========================================================================
+
+    def _check_syntax_errors(self, root: Node) -> bool:
+        """
+        Check if the AST contains syntax errors.
+
+        Walks the AST looking for ERROR nodes, which indicate syntax errors
+        detected by the Tree-sitter parser.
+
+        Args:
+            root: Root node of the AST to check
+
+        Returns:
+            True if syntax errors found, False otherwise
+
+        Example:
+            >>> if self._check_syntax_errors(root):
+            >>>     return FileAnalysisResult(errors=["Syntax error detected"])
+        """
+        from code_analysis.ast_node_types import ERROR_NODE_TYPES
+
+        def check_node(node: Node) -> bool:
+            if self.get_node_type(node) in ERROR_NODE_TYPES:
+                return True
+            for child in self.get_node_children(node):
+                if check_node(child):
+                    return True
+            return False
+
+        return check_node(root)
+
+    def _extract_parameters_generic(
+        self,
+        node: Node,
+        param_node_types: Optional[List[str]] = None,
+    ) -> List[MethodParameter]:
+        """
+        Generic parameter extraction for methods/functions.
+
+        Provides a common implementation that works across multiple languages
+        by iterating through a parameter_list node and extracting parameter names/types.
+
+        Args:
+            node: AST node representing the function/method (must contain parameter_list child)
+            param_node_types: Optional list of node types to search for parameters.
+                            If None, uses default: ["parameter_list", "formal_parameters"]
+
+        Returns:
+            List of MethodParameter objects
+
+        Usage in subclass:
+            >>> parameters = self._extract_parameters_generic(node)
+            >>> # Or with custom node types:
+            >>> parameters = self._extract_parameters_generic(node, ["parameters", "parameter_list"])
+
+        Note:
+            Subclasses can override this method to handle language-specific
+            parameter patterns, or call this as a fallback.
+        """
+        from code_analysis.ast_node_types import PARAMETER_NODE_TYPES, IDENTIFIER_NODE_TYPES
+
+        if param_node_types is None:
+            param_node_types = ["parameter_list", "formal_parameters", "parameters"]
+
+        params = []
+
+        # Find parameter_list node
+        for child in self.get_node_children(node):
+            if self.get_node_type(child) in param_node_types:
+                # Iterate through parameters
+                for param_child in self.get_node_children(child):
+                    param_type_str = self.get_node_type(param_child)
+
+                    # Check if this is a parameter node
+                    if param_type_str in PARAMETER_NODE_TYPES:
+                        param_name = None
+                        param_type = None
+
+                        # Extract name and type from parameter node
+                        for p_child in self.get_node_children(param_child):
+                            p_child_type = self.get_node_type(p_child)
+
+                            if p_child_type in IDENTIFIER_NODE_TYPES:
+                                param_name = self.get_text(p_child)
+                            elif p_child_type == "type" or "type_annotation" in p_child_type:
+                                param_type = self.get_text(p_child)
+
+                        if param_name:
+                            params.append(MethodParameter(name=param_name, type=param_type))
+
+                    # Handle simpler cases (just identifiers)
+                    elif param_type_str in IDENTIFIER_NODE_TYPES:
+                        params.append(MethodParameter(name=self.get_text(param_child)))
+
+        return params
+
+    def _extract_fields_generic(
+        self,
+        class_node: Node,
+        field_node_types: Optional[List[str]] = None,
+    ) -> List[FieldInfo]:
+        """
+        Generic field extraction for classes.
+
+        Provides a common implementation for extracting field/property information
+        from class nodes across multiple languages.
+
+        Args:
+            class_node: AST node representing the class
+            field_node_types: Optional list of node types representing fields.
+                            If None, uses default: ["field_declaration", "property_declaration"]
+
+        Returns:
+            List of FieldInfo objects
+
+        Usage in subclass:
+            >>> fields = self._extract_fields_generic(class_node)
+            >>> # Or with custom node types:
+            >>> fields = self._extract_fields_generic(class_node, ["variable_declaration", "field"])
+
+        Note:
+            This is a basic implementation. Subclasses should override for
+            language-specific field patterns (e.g., C# properties, Python class variables).
+        """
+        from code_analysis.ast_node_types import IDENTIFIER_NODE_TYPES
+
+        if field_node_types is None:
+            field_node_types = ["field_declaration", "property_declaration", "variable_declaration"]
+
+        fields = []
+
+        # Walk through class body looking for field declarations
+        for child in self.get_node_children(class_node):
+            child_type = self.get_node_type(child)
+
+            # Check for declaration_list, class_body, or similar containers
+            if child_type in ["declaration_list", "class_body", "block"]:
+                for member in self.get_node_children(child):
+                    member_type = self.get_node_type(member)
+
+                    if member_type in field_node_types:
+                        field = self._extract_single_field(member)
+                        if field:
+                            fields.append(field)
+
+            # Direct field declaration (some languages)
+            elif child_type in field_node_types:
+                field = self._extract_single_field(child)
+                if field:
+                    fields.append(field)
+
+        return fields
+
+    def _extract_single_field(self, field_node: Node) -> Optional[FieldInfo]:
+        """
+        Extract a single field from a field declaration node.
+
+        Helper method for _extract_fields_generic().
+
+        Args:
+            field_node: AST node representing a field/property declaration
+
+        Returns:
+            FieldInfo object if extraction successful, None otherwise
+        """
+        from code_analysis.ast_node_types import IDENTIFIER_NODE_TYPES
+
+        field_name = None
+        field_type = None
+
+        for child in self.get_node_children(field_node):
+            child_type = self.get_node_type(child)
+
+            if child_type in IDENTIFIER_NODE_TYPES:
+                field_name = self.get_text(child)
+            elif child_type == "type" or "type" in child_type:
+                field_type = self.get_text(child)
+
+        if field_name:
+            return FieldInfo(name=field_name, type=field_type)
+
+        return None
