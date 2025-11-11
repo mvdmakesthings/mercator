@@ -255,9 +255,30 @@ class CSharpAnalyzer(BaseAnalyzer):
             elif child_type == "parameter_list":
                 parameters = self._get_parameters(child)
 
+        # Build proper C# method signature
+        signature_parts = []
+        if access:
+            signature_parts.append(access)
+        if is_static:
+            signature_parts.append("static")
+        if is_abstract:
+            signature_parts.append("abstract")
+        if is_virtual:
+            signature_parts.append("virtual")
+        if is_override:
+            signature_parts.append("override")
+        if is_async:
+            signature_parts.append("async")
+        if return_type:
+            signature_parts.append(return_type)
+
+        # Build parameter list
+        param_list = ", ".join(p.name for p in parameters if p.name) if parameters else ""
+        method_signature = f"{' '.join(signature_parts)} {method_name}({param_list})"
+
         return FunctionInfo(
             name=method_name or "",
-            signature=method_name or "",  # TODO: Build proper signature
+            signature=method_signature,
             doc=method_doc,
             metrics=None,  # Metrics are calculated later
             access=access,
