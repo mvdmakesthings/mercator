@@ -58,6 +58,10 @@ References:
 from typing import Any, Dict, List, Optional, Set
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import (
+    create_empty_metrics_result,
+    safe_divide,
+)
 
 
 class InheritanceExtractor:
@@ -124,11 +128,9 @@ class InheritanceExtractor:
             2.0
         """
         if not classes:
-            return {
-                "max_inheritance_depth": 0,
-                "avg_children": 0.0,
-                "max_children": 0,
-            }
+            return create_empty_metrics_result(
+                ["max_inheritance_depth", "avg_children", "max_children"]
+            )
 
         # Build inheritance mappings
         class_parents, class_children = self._build_inheritance_tree(classes)
@@ -140,11 +142,8 @@ class InheritanceExtractor:
         children_counts = [len(children) for children in class_children.values()]
         max_children = max(children_counts) if children_counts else 0
 
-        # Average children across all classes
-        if children_counts:
-            avg_children = sum(children_counts) / len(children_counts)
-        else:
-            avg_children = 0.0
+        # Average children across all classes using safe_divide
+        avg_children = safe_divide(sum(children_counts), len(children_counts))
 
         return {
             "max_inheritance_depth": max_depth,

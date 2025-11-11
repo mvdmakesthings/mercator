@@ -53,6 +53,7 @@ Classes with 0-1 methods always have LCOM = 0.
 from typing import Any, Dict, List, Optional, Set
 
 from code_analysis.models import ClassInfo, FieldInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import safe_divide
 
 
 class LCOMExtractor:
@@ -109,7 +110,7 @@ class LCOMExtractor:
         # Calculate aggregates
         if all_lcom_values:
             max_lcom = max(all_lcom_values)
-            avg_lcom = sum(all_lcom_values) / len(all_lcom_values)
+            avg_lcom = safe_divide(sum(all_lcom_values), len(all_lcom_values))
         else:
             max_lcom = 0
             avg_lcom = 0.0

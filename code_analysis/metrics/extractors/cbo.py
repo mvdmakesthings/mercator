@@ -30,6 +30,10 @@ Note: This implementation focuses on static type coupling. It does not capture:
 from typing import Any, Dict, List, Optional, Set
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.extractor_helpers import (
+    create_empty_metrics_result,
+    safe_divide,
+)
 
 
 class CBOExtractor:
@@ -76,11 +80,7 @@ class CBOExtractor:
             - cbo_per_class: Per-class coupling counts
         """
         if not classes:
-            return {
-                "max_cbo": 0,
-                "avg_cbo": 0.0,
-                "cbo_per_class": {},
-            }
+            return create_empty_metrics_result(["max_cbo", "avg_cbo", "cbo_per_class"])
 
         # Build set of all class names in this file
         class_names = {cls.name for cls in classes}
@@ -95,7 +95,7 @@ class CBOExtractor:
         # Calculate aggregates
         cbo_values = list(cbo_per_class.values())
         max_cbo = max(cbo_values) if cbo_values else 0
-        avg_cbo = sum(cbo_values) / len(cbo_values) if cbo_values else 0.0
+        avg_cbo = safe_divide(sum(cbo_values), len(cbo_values))
 
         return {
             "max_cbo": max_cbo,
