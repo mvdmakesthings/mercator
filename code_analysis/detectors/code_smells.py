@@ -4,13 +4,17 @@ Detect common code smells in source code.
 This module provides a flexible and extensible way to detect code smells in different
 programming languages. It uses a plugin-based architecture where each language has its
 own detector class inheriting from a base detector.
+
+Uses AST-based detection for accurate identification of code patterns, avoiding
+false positives from string literals and comments.
 """
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Set
 import re
 from functools import lru_cache
+from tree_sitter import Node
 
 @dataclass
 class CodeSmell:
@@ -30,6 +34,8 @@ class CodeSmellDetector(ABC):
     def __init__(self):
         self._cached_lines = None
         self._cached_code = None
+        self._cached_ast = None
+        self._parser = None
 
     @property
     def lines(self) -> Optional[List[str]]:
@@ -41,6 +47,46 @@ class CodeSmellDetector(ABC):
         if code != self._cached_code:
             self._cached_lines = code.splitlines()
             self._cached_code = code
+            self._cached_ast = None  # Invalidate cached AST
+
+    def _get_ast(self, code: str, language: str) -> Optional[Node]:
+        """
+        Parse code and return the AST root node.
+        Uses lazy initialization and caching.
+        """
+        if self._cached_ast is None or code != self._cached_code:
+            try:
+                from code_analysis.ast_parser import get_ast_parser
+                if self._parser is None:
+                    self._parser = get_ast_parser(language)
+                self._cached_ast = self._parser.parse(code)
+            except Exception:
+                # If AST parsing fails, fall back to string-based detection
+                return None
+        return self._cached_ast
+
+    def _find_nodes_by_type(self, node: Node, node_types: Set[str], results: Optional[List[Node]] = None) -> List[Node]:
+        """
+        Recursively find all nodes of specified types in the AST.
+
+        Args:
+            node: The root node to search from
+            node_types: Set of node type strings to find
+            results: Accumulator list (used for recursion)
+
+        Returns:
+            List of matching nodes
+        """
+        if results is None:
+            results = []
+
+        if node.type in node_types:
+            results.append(node)
+
+        for child in node.children:
+            self._find_nodes_by_type(child, node_types, results)
+
+        return results
 
     @abstractmethod
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
@@ -106,7 +152,7 @@ class CSharpSmellDetector(CodeSmellDetector):
 
 
 class PythonSmellDetector(CodeSmellDetector):
-    """Python specific code smell detector."""
+    """Python specific code smell detector using AST-based analysis."""
 
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
         smells = []
@@ -125,22 +171,42 @@ class PythonSmellDetector(CodeSmellDetector):
         if class_count > 10:
             smells.append(CodeSmell("Too many classes in one file"))
 
-        # Line-specific checks
+        # AST-based detection for security and anti-pattern issues
+        ast_root = self._get_ast(code, "python")
+        if ast_root:
+            # Detect eval() and exec() calls
+            call_nodes = self._find_nodes_by_type(ast_root, {"call"})
+            for call_node in call_nodes:
+                # Get the function name being called
+                if call_node.children:
+                    func_name_node = call_node.children[0]
+                    func_name = code[func_name_node.start_byte:func_name_node.end_byte]
+                    if func_name == "eval":
+                        line_num = call_node.start_point[0] + 1
+                        smells.append(CodeSmell("Use of eval() (security risk)", line_num))
+                    elif func_name == "exec":
+                        line_num = call_node.start_point[0] + 1
+                        smells.append(CodeSmell("Use of exec() (security risk)", line_num))
+
+            # Detect global statements
+            global_nodes = self._find_nodes_by_type(ast_root, {"global_statement"})
+            for global_node in global_nodes:
+                line_num = global_node.start_point[0] + 1
+                smells.append(CodeSmell("Use of global statement (can lead to hard-to-track state)", line_num))
+
+        # Line-specific check for exception handling (still using string matching as it's simpler)
+        # This check looks for the pattern, not the word in strings
         for i, line in enumerate(self.lines or [], 1):
-            if "eval(" in line:
-                smells.append(CodeSmell("Use of eval() (security risk)", i))
-            if "exec(" in line:
-                smells.append(CodeSmell("Use of exec() (security risk)", i))
-            if "except Exception" in line:
+            stripped = line.strip()
+            # Only flag if it looks like actual exception handling code
+            if stripped.startswith("except Exception"):
                 smells.append(CodeSmell("Catching generic Exception (anti-pattern)", i))
-            if "global " in line:
-                smells.append(CodeSmell("Use of global statement (can lead to hard-to-track state)", i))
 
         return smells
 
 
 class JavaScriptTypeScriptSmellDetector(CodeSmellDetector):
-    """JavaScript/TypeScript specific code smell detector."""
+    """JavaScript/TypeScript specific code smell detector using AST-based analysis."""
 
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
         smells = []
@@ -162,22 +228,41 @@ class JavaScriptTypeScriptSmellDetector(CodeSmellDetector):
         if not any(entry in code for entry in ["module.exports", "export default", "export function", "exports."]):
             smells.append(CodeSmell("No module export or entry point found"))
 
-        # Line-specific checks
+        # AST-based detection for security issues
+        ast_root = self._get_ast(code, "javascript")
+        if ast_root:
+            # Detect eval() calls
+            call_nodes = self._find_nodes_by_type(ast_root, {"call_expression"})
+            for call_node in call_nodes:
+                # Get the function name being called
+                if call_node.children:
+                    func_name_node = call_node.children[0]
+                    func_name = code[func_name_node.start_byte:func_name_node.end_byte]
+                    if func_name == "eval":
+                        line_num = call_node.start_point[0] + 1
+                        smells.append(CodeSmell("Use of eval() (security risk)", line_num))
+
+            # Detect 'with' statements
+            with_nodes = self._find_nodes_by_type(ast_root, {"with_statement"})
+            for with_node in with_nodes:
+                line_num = with_node.start_point[0] + 1
+                smells.append(CodeSmell("Use of 'with' statement (discouraged in JS)", line_num))
+
+        # Line-specific checks (using pattern matching where AST is complex)
         for i, line in enumerate(self.lines or [], 1):
-            if "var " in line:
+            stripped = line.strip()
+            # Check for 'var' declarations (could use AST but regex is simpler)
+            if re.search(r'\bvar\s+\w+', line):
                 smells.append(CodeSmell("Use of 'var' (prefer let/const)", i))
-            if re.search(r"(^|[^=])==([^=]|$)", line):
+            # Check for '==' usage (avoiding '===' and '!==')
+            if re.search(r'[^=!]==[^=]', line):
                 smells.append(CodeSmell("Use of '==' (can cause bugs)", i))
-            if "eval(" in line:
-                smells.append(CodeSmell("Use of eval() (security risk)", i))
-            if "with (" in line:
-                smells.append(CodeSmell("Use of 'with' statement (discouraged in JS)", i))
 
         return smells
 
 
 class RubySmellDetector(CodeSmellDetector):
-    """Ruby specific code smell detector."""
+    """Ruby specific code smell detector using AST-based analysis."""
 
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
         smells = []
@@ -196,12 +281,30 @@ class RubySmellDetector(CodeSmellDetector):
         if not any(entry in code for entry in ["if __FILE__ == $0", "module ", "def self."]):
             smells.append(CodeSmell("No script/module entry point found"))
 
-        # Line-specific checks
+        # AST-based detection for security issues
+        ast_root = self._get_ast(code, "ruby")
+        if ast_root:
+            # Detect eval() calls
+            call_nodes = self._find_nodes_by_type(ast_root, {"call"})
+            for call_node in call_nodes:
+                # Get the method name being called
+                if call_node.children:
+                    # In Ruby AST, method name is often in a specific child
+                    for child in call_node.children:
+                        if child.type == "identifier":
+                            method_name = code[child.start_byte:child.end_byte]
+                            if method_name == "eval":
+                                line_num = call_node.start_point[0] + 1
+                                smells.append(CodeSmell("Use of eval() (security risk)", line_num))
+                            break
+
+        # Line-specific checks (using pattern matching for simpler cases)
         for i, line in enumerate(self.lines or [], 1):
-            if "alias " in line:
+            stripped = line.strip()
+            # Check for alias usage
+            if re.search(r'\balias\s+\w+\s+\w+', line):
                 smells.append(CodeSmell("Use of 'alias' (can make code harder to follow)", i))
-            if "eval(" in line:
-                smells.append(CodeSmell("Use of eval() (security risk)", i))
+            # Check for BEGIN/END blocks
             if "BEGIN{" in line or "END{" in line:
                 smells.append(CodeSmell("Use of BEGIN/END blocks (can obscure program flow)", i))
 

@@ -39,7 +39,10 @@ class CallbackProgressReporter(ProgressReporter):
         try:
             self.callback(current, total)
         except Exception as e:
-            logging.warning("Progress callback failed: %s", e)
+            # Catching broad Exception here is intentional:
+            # User-provided callbacks can fail in unpredictable ways.
+            # Progress failures shouldn't crash analysis.
+            logging.warning("Progress callback failed: %s", e, exc_info=True)
 
 
 def create_progress_reporter(

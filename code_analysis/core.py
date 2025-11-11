@@ -255,10 +255,13 @@ def analyze_files(
                     else:
                         errors.append(f"Analysis failed for {futures[future]}")
                 except FileAnalysisError as e:
-                    logging.error("Analysis error: %s", e)
+                    logging.error("Analysis error: %s", e, exc_info=True)
                     errors.append(str(e))
                 except Exception as e:
-                    logging.error("Unexpected error analyzing %s: %s", futures[future], e)
+                    # Catching broad Exception here is intentional for resilience:
+                    # One file failure shouldn't crash the entire analysis run.
+                    # Full stack trace logged for debugging.
+                    logging.error("Unexpected error analyzing %s: %s", futures[future], e, exc_info=True)
                     errors.append(f"Unexpected error in {futures[future]}: {e}")
 
                 # Update progress
@@ -318,8 +321,11 @@ def create_analysis_summary(
             codebase_metrics = result['metrics']
             logging.debug("Successfully calculated codebase metrics")
         except Exception as e:
+            # Catching broad Exception here is intentional for graceful degradation:
+            # Metrics calculation can fail in many ways (missing data, calculation errors, etc.)
+            # Analysis should continue with empty metrics rather than failing entirely.
             error_msg = f"Failed to calculate codebase metrics: {str(e)}"
-            logging.error("Error in metric calculation: %s\nMetrics list was: %s", str(e), file_metrics_list)
+            logging.error("Error in metric calculation: %s\nMetrics list was: %s", str(e), file_metrics_list, exc_info=True)
             # Append the error to the passed in errors list
             errors.append(error_msg)
             # Create empty metrics result to avoid None

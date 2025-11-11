@@ -73,7 +73,9 @@ class MetricsAggregator:
         try:
             config = self.config_loader.load()
         except Exception as e:
-            logger.warning(f"Failed to load config, using defaults: {e}")
+            # Catching broad Exception here is intentional for graceful degradation:
+            # Config loading can fail, but aggregation can still proceed with default behavior.
+            logger.warning(f"Failed to load config, using defaults: {e}", exc_info=True)
             config = None
 
         # Collect all metric names
@@ -147,8 +149,12 @@ class MetricsAggregator:
                         std_dev=statistics.stdev(values) if len(values) > 1 else 0.0,
                     )
                 except Exception as e:
+                    # Catching broad Exception here is intentional:
+                    # Distribution calculation can fail for various reasons (insufficient data, outliers, etc.)
+                    # Skip this distribution and continue with others.
                     logger.warning(
-                        f"Failed to calculate distribution for {metric_name}: {e}"
+                        f"Failed to calculate distribution for {metric_name}: {e}",
+                        exc_info=True
                     )
 
         return {

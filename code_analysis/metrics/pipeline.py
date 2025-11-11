@@ -179,8 +179,11 @@ class MetricsPipeline:
                 configs=config.metrics,
             )
         except Exception as e:
+            # Catching broad Exception here is intentional:
+            # Evaluation can fail due to config issues, missing metrics, or calculation errors.
+            # Continue analysis with empty evaluations rather than failing.
             error_msg = f"Failed to evaluate metrics: {str(e)}"
-            logger.error(error_msg)
+            logger.error(error_msg, exc_info=True)
             errors.append(error_msg)
 
         return FileMetricsResult(
@@ -305,6 +308,10 @@ class MetricsPipeline:
             if not config.metrics:
                 warnings.append("No metrics configured in metricsConfig.json")
         except Exception as e:
+            # Catching broad Exception here is intentional:
+            # Config loading can fail in multiple ways (file not found, parse errors, validation errors).
+            # Log the error with stack trace for debugging, but just warn the user.
+            logger.error(f"Failed to load configuration: {e}", exc_info=True)
             warnings.append(f"Failed to load configuration: {e}")
 
         return warnings

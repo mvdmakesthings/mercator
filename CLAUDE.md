@@ -222,3 +222,56 @@ Each file result includes:
 3. **Namespace handling**: Language-specific (e.g., C# has explicit namespaces, Python uses modules)
 4. **Memory issues**: Enable streaming for large codebases or increase chunk size
 5. **Parallel analysis**: Be mindful of shared state; analyzers should be stateless per-file
+
+## Understanding "Dead Code" Warnings in Registry Patterns
+
+When running Mercator on its own codebase, you may see warnings about "dead methods" that are actually used. This is a known limitation of static analysis when dealing with **registry patterns**.
+
+### Why Registry Methods Appear as Dead Code
+
+The codebase uses registry patterns in two key locations:
+- **`code_analysis/registry.py`**: AnalyzerRegistry for language analyzers
+- **`code_analysis/metrics/registry.py`**: MetricsRegistry for metric extractors
+
+Registry methods appear unused because:
+
+1. **Module-level Initialization**: Methods like `register()` are called at module import time:
+   ```python
+   # Lines 38-43 in registry.py
+   AnalyzerRegistry.register("python", PythonAnalyzer)
+   AnalyzerRegistry.register("javascript", JavaScriptAnalyzer)
+   ```
+   Static call graphs don't capture module-level code execution.
+
+2. **Dynamic Dictionary Lookups**: Methods like `get()` and `get_all()` are accessed through dictionary patterns:
+   ```python
+   # Dynamic lookup in core.py
+   analyzer_class = AnalyzerRegistry.get_analyzer(language)
+   ```
+   Static analysis can't trace runtime dictionary access.
+
+3. **Test Code Usage**: Many registry methods (`.clear()`, `.unregister()`, `.has()`) are primarily used in test fixtures and aren't visible to production code analysis.
+
+4. **Property Decorators**: `@property` methods like `BaseAnalyzer.ast` are accessed as attributes, not method calls, so they don't appear in call graphs.
+
+5. **Abstract Method Definitions**: Abstract methods in ABC classes are flagged as unused, but their concrete implementations are actually called.
+
+### Why This is Acceptable
+
+These "false positive" dead code warnings are intentional and beneficial:
+- **Public API Surface**: Registry methods form the public API for extensibility
+- **Test Interfaces**: Methods like `.clear()` are essential for test isolation
+- **Plugin Architecture**: The registry pattern enables adding new analyzers/metrics without modifying core code
+
+### How to Verify Usage
+
+If uncertain whether a method is truly unused:
+```bash
+# Search for usage across the codebase
+grep -r "method_name" code_analysis/ tests/
+```
+
+For registry methods specifically, check:
+- Module-level initialization code (bottom of registry files)
+- Test files in `tests/` directory
+- Usage in `core.py`, `pipeline.py`, and analyzer base classes

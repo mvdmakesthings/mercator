@@ -135,8 +135,12 @@ def stream_process_file(file_path: str, processor_func, **kwargs) -> Any:
             content = mm.read().decode("utf-8")
             return processor_func(content, **kwargs)
     except Exception as e:
+        # Catching broad Exception here is intentional:
+        # mmap can fail for many reasons (decode errors, OS limits, permission issues, etc.)
+        # Fallback to chunk processing ensures files can still be analyzed.
         logger.warning(
-            f"Error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing."
+            f"Error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing.",
+            exc_info=True
         )
 
         # Fallback to chunk processing
