@@ -188,7 +188,7 @@ class MetricsRegistry:
         for metric in metrics:
             for dep in graph[metric]:
                 if dep in in_degree:
-                    in_degree[dep] += 1
+                    in_degree[metric] += 1
 
         # Find metrics with no dependencies
         queue = [m for m in metrics if in_degree[m] == 0]

@@ -170,9 +170,16 @@ class MetricsPipeline:
             logger.error(error_msg)
             errors.append(error_msg)
 
+        # Filter out non-numeric metric values and log a warning
+        filtered_metrics = {}
+        for k, v in metrics.items():
+            if isinstance(v, (int, float)):
+                filtered_metrics[k] = float(v)
+            else:
+                logger.warning(f"Metric '{k}' has non-numeric value '{v}' and will be excluded from results.")
         return FileMetricsResult(
             filepath=filepath,
-            metrics={k: float(v) if isinstance(v, (int, float)) else v for k, v in metrics.items()},
+            metrics=filtered_metrics,
             evaluations=evaluations,
             errors=errors,
         )
