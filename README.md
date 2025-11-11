@@ -29,8 +29,8 @@ Mercator is a modular, extensible toolkit for analyzing source code repositories
 ## Installation
 
 ```zsh
-# Using Poetry
-poetry install
+# Using UV
+uv sync
 ```
 
 ### Python Environment Setup
@@ -40,23 +40,33 @@ poetry install
    pyenv install 3.11.8
    pyenv local 3.11.8
    ```
-2. **Install Poetry**
+2. **Install UV**
+
+   UV is a fast Python package installer and resolver. Install it using one of these methods:
+
    ```zsh
-   curl -sSL https://install.python-poetry.org | python3 -
+   # macOS/Linux (recommended)
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+
+   # Or via pip
+   pip install uv
+
+   # Or via Homebrew (macOS)
+   brew install uv
    ```
+
 3. **Install Project Dependencies**
    ```zsh
-   poetry install
+   uv sync
    ```
-4. **Activate the Poetry Shell**
-   ```zsh
-   poetry shell
-   ```
-5. **Verify Installation**
+
+   This will create a virtual environment and install all dependencies (including dev dependencies).
+
+4. **Verify Installation**
    ```zsh
    python --version
-   poetry run pytest
-   poetry run pylint code_analysis
+   uv run pytest
+   uv run pylint code_analysis
    ```
 
 ---
@@ -111,10 +121,10 @@ If you prefer to set up manually, follow these steps:
 Analyze a directory (default: current directory):
 
 ```zsh
-poetry run analyze [DIRECTORY]
+uv run analyze [DIRECTORY]
 ```
 
-- Example: `poetry run analyze ./src`
+- Example: `uv run analyze ./src`
 - Output: Results are written to `analysis_results/` as JSON files, with a summary printed to the console.
 
 #### CLI Options
@@ -204,17 +214,17 @@ The toolkit uses Python's logging system:
 - Command output and analysis summaries are always shown regardless of log level
 - Use the `-v` flag to increase verbosity levels:
   ```zsh
-  poetry run analyze /path/to/repo -v       # INFO level (basic process info)
-  poetry run analyze /path/to/repo -vv      # DEBUG level (detailed diagnostics)
-  poetry run analyze /path/to/repo -vvv     # All messages
+  uv run analyze /path/to/repo -v       # INFO level (basic process info)
+  uv run analyze /path/to/repo -vv      # DEBUG level (detailed diagnostics)
+  uv run analyze /path/to/repo -vvv     # All messages
   ```
 - Use the `--log-file` option to enable detailed logging to a file:
   ```zsh
-  poetry run analyze /path/to/repo --log-file=analysis.log
+  uv run analyze /path/to/repo --log-file=analysis.log
   ```
 - Set the `LOG_LEVEL` environment variable as an alternative to the `-v` flag:
   ```zsh
-  LOG_LEVEL=DEBUG poetry run analyze /path/to/repo
+  LOG_LEVEL=DEBUG uv run analyze /path/to/repo
   ```
 
 ---
@@ -223,15 +233,15 @@ The toolkit uses Python's logging system:
 
 - **Linting:**
   ```zsh
-  poetry run lint
+  uv run pylint code_analysis
   ```
 - **Testing:**
   ```zsh
-  poetry run test
+  uv run pytest
   ```
 - **Run Analysis:**
   ```zsh
-  poetry run analyze [DIRECTORY]
+  uv run analyze [DIRECTORY]
   ```
 
 ---
@@ -281,11 +291,11 @@ To add support for a new language or analysis type:
 
 1. **Install dependencies:**
    ```zsh
-   poetry install
+   uv sync
    ```
 2. **Run analysis:**
    ```zsh
-   poetry run analyze ./my_project
+   uv run analyze ./my_project
    ```
 3. **View results:**
    - Check the console for a summary and metrics.

@@ -9,8 +9,8 @@
 .venv/*
 .pyenv/
 
-# Poetry environment
-.poetry/
+# UV cache
+.python-version-uv
 
 # IDE and editor files
 .vscode/

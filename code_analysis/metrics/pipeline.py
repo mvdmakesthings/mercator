@@ -157,12 +157,25 @@ class MetricsPipeline:
                 logger.error(error_msg, exc_info=True)
                 errors.append(error_msg)
 
-        # Evaluate metrics against thresholds
+        # Separate numeric and non-numeric metrics
+        # Keep ALL metrics in results, but only evaluate numeric ones
+        numeric_metrics = {}
+        all_metrics = {}
+        for k, v in metrics.items():
+            if isinstance(v, (int, float)):
+                numeric_metrics[k] = float(v)
+                all_metrics[k] = float(v)
+            else:
+                # Preserve non-numeric metrics (e.g., per-class/per-method dicts)
+                all_metrics[k] = v
+                logger.debug(f"Metric '{k}' has non-numeric value and will be skipped for evaluation.")
+
+        # Evaluate only numeric metrics against thresholds
         evaluations = []
         try:
             config = self.config_loader.load()
             evaluations = self.evaluator.evaluate_batch(
-                metrics=metrics,
+                metrics=numeric_metrics,  # Only pass numeric metrics
                 configs=config.metrics,
             )
         except Exception as e:
@@ -170,16 +183,9 @@ class MetricsPipeline:
             logger.error(error_msg)
             errors.append(error_msg)
 
-        # Filter out non-numeric metric values and log a warning
-        filtered_metrics = {}
-        for k, v in metrics.items():
-            if isinstance(v, (int, float)):
-                filtered_metrics[k] = float(v)
-            else:
-                logger.warning(f"Metric '{k}' has non-numeric value '{v}' and will be excluded from results.")
         return FileMetricsResult(
             filepath=filepath,
-            metrics=filtered_metrics,
+            metrics=all_metrics,  # Return all metrics including dicts
             evaluations=evaluations,
             errors=errors,
         )

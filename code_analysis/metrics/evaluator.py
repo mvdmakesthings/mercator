@@ -281,6 +281,11 @@ class MetricEvaluator:
         evaluations = []
 
         for metric_name, value in metrics.items():
+            # Skip non-numeric metrics (defense in depth)
+            if not isinstance(value, (int, float)):
+                logger.debug(f"Skipping evaluation for non-numeric metric '{metric_name}'")
+                continue
+
             config = configs.get(metric_name)
 
             if config is None:

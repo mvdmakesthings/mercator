@@ -16,12 +16,15 @@ from code_analysis.detectors.code_smells import detect_code_smells
 try:
     from code_analysis.metrics import MetricsPipeline, MetricsRegistry
     from code_analysis.metrics.extractors import LocExtractor, CyclomaticComplexityExtractor
+    from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
 
     # Register extractors on import
     if not MetricsRegistry.has("loc"):
         MetricsRegistry.register(LocExtractor())
     if not MetricsRegistry.has("cyclomatic_complexity"):
         MetricsRegistry.register(CyclomaticComplexityExtractor())
+    if not MetricsRegistry.has("maintainability_index"):
+        MetricsRegistry.register(MaintainabilityIndexExtractor())
 
     USE_NEW_METRICS = True
 except ImportError:

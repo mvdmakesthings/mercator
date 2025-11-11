@@ -12,27 +12,31 @@ Before contributing, set up your development environment:
      pyenv install 3.11.8
      pyenv local 3.11.8
      ```
-2. **Install Poetry**
-   - If you don't have Poetry, install it:
+2. **Install UV**
+   - UV is a fast Python package installer and resolver. Install using:
      ```zsh
-     curl -sSL https://install.python-poetry.org | python3 -
+     # macOS/Linux (recommended)
+     curl -LsSf https://astral.sh/uv/install.sh | sh
+
+     # Or via pip
+     pip install uv
+
+     # Or via Homebrew (macOS)
+     brew install uv
      ```
-   - Or see [Poetry installation docs](https://python-poetry.org/docs/#installation).
+   - Or see [UV installation docs](https://docs.astral.sh/uv/).
 3. **Install Project Dependencies**
    - From the project root:
      ```zsh
-     poetry install
+     uv sync
      ```
-4. **Activate the Poetry Shell** (optional, but recommended):
-   ```zsh
-   poetry shell
-   ```
-5. **Verify Installation**
-   - Check that you can run Python, pytest, and pylint:
+   - This will create a virtual environment and install all dependencies (including dev dependencies).
+4. **Verify Installation**
+   - Check that you can run Python and the test suite:
      ```zsh
      python --version
-     poetry run pytest
-     poetry run pylint code_analysis
+     uv run pytest
+     uv run pylint code_analysis
      ```
 
 ## How to Contribute
@@ -47,9 +51,9 @@ Before contributing, set up your development environment:
      ```
 
 3. **Install Dependencies**
-   - Use Poetry to install dependencies:
+   - Use UV to install dependencies:
      ```zsh
-     poetry install
+     uv sync
      ```
 
 4. **Write Code**
@@ -57,11 +61,11 @@ Before contributing, set up your development environment:
    - Add or update tests for your changes (see the `tests/` directory).
    - Ensure your code passes linting:
      ```zsh
-     poetry run lint
+     uv run pylint code_analysis
      ```
    - Run all tests:
      ```zsh
-     poetry run test
+     uv run pytest
      ```
 
 5. **Document Your Changes**

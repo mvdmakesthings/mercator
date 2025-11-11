@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Mercator is a modular, extensible toolkit for analyzing source code repositories using Abstract Syntax Trees (ASTs) powered by Tree-Sitter. It generates actionable code quality metrics and provides deep code structure understanding.
 
 **Primary Language:** Python 3.11.8
-**Build Tool:** Poetry
+**Build Tool:** UV
 **Supported Analysis Languages:** C# (full), Python, JavaScript, TypeScript, Ruby (extensible)
 
 ## Essential Commands
@@ -15,58 +15,55 @@ Mercator is a modular, extensible toolkit for analyzing source code repositories
 ### Environment Setup
 ```bash
 # Install dependencies
-poetry install
-
-# Activate poetry shell (recommended for development)
-poetry shell
+uv sync
 
 # Verify installation
 python --version  # Should be 3.11.8
-poetry run pytest
+uv run pytest
 ```
 
 ### Running Analysis
 ```bash
 # Analyze a directory (basic)
-poetry run analyze ./path/to/code
+uv run analyze ./path/to/code
 
 # Analyze with language filter
-poetry run analyze ./src --language csharp
+uv run analyze ./src --language csharp
 
 # Analyze with verbose output
-poetry run analyze ./src -v      # INFO level
-poetry run analyze ./src -vv     # DEBUG level
-poetry run analyze ./src -vvv    # All messages
+uv run analyze ./src -v      # INFO level
+uv run analyze ./src -vv     # DEBUG level
+uv run analyze ./src -vvv    # All messages
 
 # Analyze with logging to file
-poetry run analyze ./src --log-file=analysis.log
+uv run analyze ./src --log-file=analysis.log
 ```
 
 ### Testing
 ```bash
 # Run all tests
-poetry run test
+uv run pytest
 
 # Run specific test file
-poetry run pytest tests/test_core.py
+uv run pytest tests/test_core.py
 
 # Run specific test class or method
-poetry run pytest tests/test_core.py::TestClassName::test_method_name
+uv run pytest tests/test_core.py::TestClassName::test_method_name
 
 # Run with verbose output
-poetry run pytest -v
+uv run pytest -v
 
 # Run with coverage
-poetry run pytest --cov=code_analysis
+uv run pytest --cov=code_analysis
 ```
 
 ### Linting
 ```bash
 # Lint all code
-poetry run lint
+uv run pylint code_analysis
 
 # Lint specific module
-poetry run pylint code_analysis/core.py
+uv run pylint code_analysis/core.py
 ```
 
 ## Architecture
@@ -203,7 +200,7 @@ Each file result includes:
 
 ## Important Notes
 
-- **Tree-sitter Parsers**: Language parsers installed via Poetry dependencies (e.g., `tree-sitter-c-sharp`)
+- **Tree-sitter Parsers**: Language parsers installed via UV dependencies (e.g., `tree-sitter-c-sharp`)
 - **Streaming Mode**: Automatically enabled for files >1MB to prevent memory issues
 - **.gitignore Handling**: Mercator respects .gitignore by default
 - **Resumable Analysis**: Set `CACHE_ANALYSIS=True` to skip already-analyzed files (checks output dir)

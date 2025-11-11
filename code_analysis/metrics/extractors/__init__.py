@@ -7,6 +7,7 @@ Each extractor implements the MetricExtractor protocol.
 Current Extractors:
 - LocExtractor: Lines of code metrics
 - CyclomaticComplexityExtractor: Cyclomatic complexity metrics
+- MaintainabilityIndexExtractor: Maintainability index metric
 
 TODO: Migrate remaining extractors from code_analysis/extractors/metrics_extractors/:
 - HalsteadExtractor (halstead.py)
@@ -16,7 +17,6 @@ TODO: Migrate remaining extractors from code_analysis/extractors/metrics_extract
 - InheritanceExtractor (inheritance.py)
 - NestingDepthExtractor (nesting_depth.py)
 - MethodLengthExtractor (method_length.py)
-- MaintainabilityIndexExtractor (maintainability_index.py)
 - CommentDensityExtractor (comment_density.py)
 - DeadCodeExtractor (dead_code.py)
 - DuplicationExtractor (duplication.py)
@@ -33,8 +33,10 @@ When migrating extractors:
 
 from code_analysis.metrics.extractors.cyclomatic import CyclomaticComplexityExtractor
 from code_analysis.metrics.extractors.loc import LocExtractor
+from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
 
 __all__ = [
     "LocExtractor",
     "CyclomaticComplexityExtractor",
+    "MaintainabilityIndexExtractor",
 ]

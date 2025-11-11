@@ -1,6 +1,6 @@
 """
 ASTParser wraps Tree-Sitter for parsing source code into ASTs.
-Supports multiple languages via poetry-installed language packages.
+Supports multiple languages via uv-managed language packages.
 """
 from tree_sitter_c_sharp import language as csharp_language
 from tree_sitter_javascript import language as javascript_language

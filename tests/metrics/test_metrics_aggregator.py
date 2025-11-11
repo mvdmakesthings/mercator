@@ -1,0 +1,353 @@
+"""
+Tests for MetricsAggregator.
+
+This module tests metrics aggregation across files, including
+different aggregation strategies and statistical distributions.
+"""
+
+import pytest
+from unittest.mock import Mock, patch
+
+from code_analysis.metrics.aggregator import MetricsAggregator
+from code_analysis.metrics.models import MetricConfig
+
+
+class TestMetricsAggregator:
+    """Test suite for MetricsAggregator."""
+
+    def setup_method(self):
+        """Set up test fixtures."""
+        self.aggregator = MetricsAggregator()
+
+    def test_aggregate_empty_list(self):
+        """Test aggregating empty file metrics list."""
+        result = self.aggregator.aggregate([])
+
+        assert result["metrics"] == {}
+        assert result["distributions"] == {}
+
+    def test_aggregate_single_file(self):
+        """Test aggregating metrics from a single file."""
+        file_metrics = [
+            {"filepath": "test.py", "loc": 100, "cyclomatic_complexity": 5}
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Should have aggregated metrics
+        assert "loc" in str(result["metrics"])  # Could be total_loc, avg_loc, etc.
+        # With single file, no distributions (need >1 value per metric)
+        assert result["distributions"] == {}
+
+    def test_aggregate_multiple_files_total_metrics(self):
+        """Test aggregating total-type metrics (e.g., LOC)."""
+        file_metrics = [
+            {"filepath": "a.py", "loc": 100, "sloc": 80},
+            {"filepath": "b.py", "loc": 200, "sloc": 160},
+            {"filepath": "c.py", "loc": 150, "sloc": 120},
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # LOC is a total metric - should have total and average
+        assert result["metrics"]["total_loc"] == 450  # 100 + 200 + 150
+        assert result["metrics"]["avg_loc"] == 150.0  # 450 / 3
+
+    def test_aggregate_multiple_files_average_metrics(self):
+        """Test aggregating average-type metrics."""
+        # Create a mock config that marks a metric as "average" type
+        mock_config = Mock()
+        mock_config.metrics = {
+            "cyclomatic_complexity": Mock(type="average")
+        }
+
+        with patch.object(self.aggregator.config_loader, "load", return_value=mock_config):
+            file_metrics = [
+                {"filepath": "a.py", "cyclomatic_complexity": 5},
+                {"filepath": "b.py", "cyclomatic_complexity": 10},
+                {"filepath": "c.py", "cyclomatic_complexity": 15},
+            ]
+
+            result = self.aggregator.aggregate(file_metrics)
+
+            # Average metrics: should take mean
+            assert result["metrics"]["cyclomatic_complexity"] == 10.0
+
+    def test_aggregate_max_prefixed_metrics(self):
+        """Test aggregating metrics with 'max_' prefix."""
+        file_metrics = [
+            {"filepath": "a.py", "max_complexity": 8},
+            {"filepath": "b.py", "max_complexity": 12},
+            {"filepath": "c.py", "max_complexity": 6},
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Max metrics: should take maximum
+        assert result["metrics"]["max_complexity"] == 12
+
+    def test_aggregate_min_prefixed_metrics(self):
+        """Test aggregating metrics with 'min_' prefix."""
+        file_metrics = [
+            {"filepath": "a.py", "min_value": 3},
+            {"filepath": "b.py", "min_value": 1},
+            {"filepath": "c.py", "min_value": 2},
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Min metrics: should take minimum
+        assert result["metrics"]["min_value"] == 1
+
+    def test_aggregate_percentage_metrics(self):
+        """Test aggregating percentage-type metrics."""
+        mock_config = Mock()
+        mock_config.metrics = {
+            "test_coverage": Mock(type="percentage")
+        }
+
+        with patch.object(self.aggregator.config_loader, "load", return_value=mock_config):
+            file_metrics = [
+                {"filepath": "a.py", "test_coverage": 80.0},
+                {"filepath": "b.py", "test_coverage": 90.0},
+                {"filepath": "c.py", "test_coverage": 70.0},
+            ]
+
+            result = self.aggregator.aggregate(file_metrics)
+
+            # Percentage metrics: weighted average (mean)
+            assert result["metrics"]["test_coverage"] == 80.0
+
+    def test_aggregate_density_suffix_metrics(self):
+        """Test aggregating metrics with '_density' suffix."""
+        file_metrics = [
+            {"filepath": "a.py", "comment_density": 20.0},
+            {"filepath": "b.py", "comment_density": 30.0},
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Density metrics treated as percentage: mean
+        assert result["metrics"]["comment_density"] == 25.0
+
+    def test_aggregate_default_strategy(self):
+        """Test default aggregation strategy for unknown metric types."""
+        file_metrics = [
+            {"filepath": "a.py", "custom_metric": 10},
+            {"filepath": "b.py", "custom_metric": 20},
+            {"filepath": "c.py", "custom_metric": 30},
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Default: provide sum, average, max, min
+        assert result["metrics"]["total_custom_metric"] == 60
+        assert result["metrics"]["avg_custom_metric"] == 20.0
+        assert result["metrics"]["max_custom_metric"] == 30
+        assert result["metrics"]["min_custom_metric"] == 10
+
+    def test_aggregate_skips_non_numeric_values(self):
+        """Test that non-numeric values are skipped during aggregation."""
+        file_metrics = [
+            {
+                "filepath": "a.py",
+                "loc": 100,
+                "per_class_complexity": {"ClassA": 10},  # Non-numeric
+                "description": "Test file",  # Non-numeric
+            },
+            {
+                "filepath": "b.py",
+                "loc": 200,
+                "per_class_complexity": {"ClassB": 20},
+            },
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Should only aggregate numeric metrics
+        assert "total_loc" in result["metrics"]
+        assert "per_class_complexity" not in result["metrics"]
+        assert "description" not in result["metrics"]
+
+    def test_aggregate_distributions_calculated(self):
+        """Test that statistical distributions are calculated."""
+        file_metrics = [
+            {"filepath": "a.py", "loc": 100},
+            {"filepath": "b.py", "loc": 200},
+            {"filepath": "c.py", "loc": 150},
+            {"filepath": "d.py", "loc": 250},
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Should have distribution for loc
+        assert "loc" in result["distributions"]
+        dist = result["distributions"]["loc"]
+
+        assert dist.metric_name == "loc"
+        assert dist.min == 100
+        assert dist.max == 250
+        assert dist.mean == 175.0
+        assert dist.median == 175.0
+        assert dist.p75 > dist.median
+        assert dist.p90 > dist.p75
+        assert dist.p95 > dist.p90
+        assert dist.std_dev > 0
+
+    def test_aggregate_config_load_failure(self):
+        """Test aggregation when config loading fails."""
+        with patch.object(self.aggregator.config_loader, "load", side_effect=RuntimeError("Config error")):
+            file_metrics = [
+                {"filepath": "a.py", "loc": 100},
+                {"filepath": "b.py", "loc": 200},
+            ]
+
+            result = self.aggregator.aggregate(file_metrics)
+
+            # Should still aggregate using defaults
+            assert "total_loc" in result["metrics"]
+            assert result["metrics"]["total_loc"] == 300
+
+    def test_percentile_calculation(self):
+        """Test _percentile() calculation method."""
+        values = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+
+        p50 = self.aggregator._percentile(values, 50)  # Median
+        assert p50 == 55.0  # Interpolated between 50 and 60
+
+        p75 = self.aggregator._percentile(values, 75)
+        assert p75 == 77.5  # Interpolated between 70 and 80
+
+        p90 = self.aggregator._percentile(values, 90)
+        assert p90 == 91.0
+
+    def test_percentile_with_empty_list(self):
+        """Test _percentile() with empty list."""
+        result = self.aggregator._percentile([], 50)
+        assert result == 0.0
+
+    def test_percentile_with_single_value(self):
+        """Test _percentile() with single value."""
+        result = self.aggregator._percentile([42], 75)
+        assert result == 42
+
+    def test_aggregate_by_directory(self):
+        """Test aggregating metrics grouped by directory."""
+        file_metrics = [
+            {"filepath": "src/a.py", "loc": 100},
+            {"filepath": "src/b.py", "loc": 200},
+            {"filepath": "tests/test_a.py", "loc": 50},
+            {"filepath": "tests/test_b.py", "loc": 75},
+        ]
+
+        result = self.aggregator.aggregate_by_directory(file_metrics)
+
+        # Should have separate aggregations for src and tests
+        assert "src" in result
+        assert "tests" in result
+
+        # Check aggregated values
+        src_metrics = result["src"]["metrics"]
+        assert src_metrics["total_loc"] == 300  # 100 + 200
+
+        tests_metrics = result["tests"]["metrics"]
+        assert tests_metrics["total_loc"] == 125  # 50 + 75
+
+    def test_aggregate_by_directory_missing_filepath(self):
+        """Test aggregate_by_directory handles missing filepath."""
+        file_metrics = [
+            {"loc": 100},  # No filepath
+            {"filepath": "src/a.py", "loc": 200},
+        ]
+
+        result = self.aggregator.aggregate_by_directory(file_metrics)
+
+        # Should only include directory with valid filepath
+        assert "src" in result
+        assert len(result) == 1
+
+    def test_compare_to_baseline(self):
+        """Test comparing current metrics to baseline."""
+        current = {
+            "loc": 100,
+            "cyclomatic_complexity": 15,
+            "test_coverage": 85,
+        }
+        baseline = {
+            "loc": 120,
+            "cyclomatic_complexity": 20,
+            "test_coverage": 80,
+        }
+
+        result = self.aggregator.compare_to_baseline(current, baseline)
+
+        # LOC decreased
+        assert result["loc"]["current"] == 100
+        assert result["loc"]["baseline"] == 120
+        assert result["loc"]["absolute_change"] == -20
+        assert result["loc"]["percent_change"] < 0
+
+        # Complexity decreased
+        assert result["cyclomatic_complexity"]["absolute_change"] == -5
+
+        # Coverage increased
+        assert result["test_coverage"]["absolute_change"] == 5
+
+    def test_compare_to_baseline_zero_baseline(self):
+        """Test comparison when baseline value is zero."""
+        current = {"loc": 100}
+        baseline = {"loc": 0}
+
+        result = self.aggregator.compare_to_baseline(current, baseline)
+
+        # Should handle division by zero gracefully
+        assert result["loc"]["percent_change"] == 0.0
+
+    def test_compare_to_baseline_missing_metric(self):
+        """Test comparison skips metrics not in baseline."""
+        current = {"loc": 100, "new_metric": 50}
+        baseline = {"loc": 120}
+
+        result = self.aggregator.compare_to_baseline(current, baseline)
+
+        # Should only compare metrics in both
+        assert "loc" in result
+        assert "new_metric" not in result
+
+    def test_is_improvement_lower_is_better(self):
+        """Test _is_improvement for 'lower is better' metrics."""
+        # Mock config with lower_is_better (higher_is_better=False)
+        with patch.object(self.aggregator.config_loader, "get_metric_config") as mock_get:
+            mock_config = Mock(higher_is_better=False)
+            mock_get.return_value = mock_config
+
+            # Lower is better: current < baseline = improvement
+            result = self.aggregator._is_improvement("complexity", 10, 15)
+            assert result is True
+
+            result = self.aggregator._is_improvement("complexity", 20, 15)
+            assert result is False
+
+    def test_is_improvement_higher_is_better(self):
+        """Test _is_improvement for 'higher is better' metrics."""
+        # Mock config with higher_is_better=True
+        with patch.object(self.aggregator.config_loader, "get_metric_config") as mock_get:
+            mock_config = Mock(higher_is_better=True)
+            mock_get.return_value = mock_config
+
+            # Higher is better: current > baseline = improvement
+            result = self.aggregator._is_improvement("coverage", 90, 80)
+            assert result is True
+
+            result = self.aggregator._is_improvement("coverage", 70, 80)
+            assert result is False
+
+    def test_is_improvement_no_config(self):
+        """Test _is_improvement defaults to 'lower is better' when no config."""
+        with patch.object(self.aggregator.config_loader, "get_metric_config", return_value=None):
+            # No config: defaults to lower is better
+            result = self.aggregator._is_improvement("unknown_metric", 10, 15)
+            assert result is True
+
+            result = self.aggregator._is_improvement("unknown_metric", 20, 15)
+            assert result is False
