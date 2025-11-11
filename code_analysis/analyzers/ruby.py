@@ -31,7 +31,7 @@ class RubyAnalyzer(BaseAnalyzer):
         """
         classes = []
         for node, siblings, idx, parent in self.walk_ast(root):
-            if node.type == "class":
+            if self.get_node_type(node) == "class":
                 classes.append(self.extract_class_info(node, siblings, idx))
         return classes
 
@@ -42,31 +42,40 @@ class RubyAnalyzer(BaseAnalyzer):
         """
         functions = []
         for node, siblings, idx, parent in self.walk_ast(root):
-            if node.type == "method" and not self.is_class_child(node):
+            if self.get_node_type(node) == "method" and not self.is_class_child(node):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
 
     def is_class_child(self, node: Any) -> bool:
-        """Check if a node is a direct child of a class definition."""
+        """
+        Check if a node is a direct child of a class definition.
+
+        Uses BaseAnalyzer helper methods for consistency.
+        """
         current = node
-        while current.parent:
-            if current.parent.type == "class":
+        parent = self.get_node_parent(current)
+        while parent:
+            if self.get_node_type(parent) == "class":
                 return True
-            current = current.parent
+            current = parent
+            parent = self.get_node_parent(current)
         return False
 
     def extract_class_info(self, node: Any, siblings: List[Any], idx: int) -> ClassInfo:
         """
         Extract class information from a class definition node.
+
+        Uses BaseAnalyzer helper methods for consistency.
         """
         class_name = ""
         methods = []
         fields = []
 
         # Get class name from constant path node
-        for child in node.named_children:
-            if child.type == "constant_path":
-                class_name = child.text.decode('utf-8')
+        children = self.get_node_children(node)
+        for child in children:
+            if self.get_node_type(child) == "constant_path":
+                class_name = self.get_text(child)
                 break
 
         # Get doc comment
@@ -74,10 +83,11 @@ class RubyAnalyzer(BaseAnalyzer):
         doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
 
         # Extract methods and fields from class body
-        for m_idx, child in enumerate(node.named_children):
-            if child.type == "method":
-                methods.append(self.extract_function_info(child, node.named_children, m_idx))
-            elif child.type == "instance_variable":
+        for m_idx, child in enumerate(children):
+            child_type = self.get_node_type(child)
+            if child_type == "method":
+                methods.append(self.extract_function_info(child, children, m_idx))
+            elif child_type == "instance_variable":
                 fields.append(self.extract_field_info(child))
 
         return ClassInfo(
@@ -88,8 +98,12 @@ class RubyAnalyzer(BaseAnalyzer):
         )
 
     def extract_field_info(self, node: Any) -> FieldInfo:
-        """Extract field information from an instance variable node."""
-        name = node.text.decode('utf-8')
+        """
+        Extract field information from an instance variable node.
+
+        Uses BaseAnalyzer helper methods for consistency.
+        """
+        name = self.get_text(node)
         doc_text = self.get_doc_comment(node)
         doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
         return FieldInfo(
@@ -101,23 +115,27 @@ class RubyAnalyzer(BaseAnalyzer):
     def extract_function_info(self, node: Any, siblings: List[Any], idx: int) -> FunctionInfo:
         """
         Extract function information from a method definition node.
+
+        Uses BaseAnalyzer helper methods for consistency.
         """
         func_name = ""
         parameters = []
 
         # Get method name
-        for child in node.named_children:
-            if child.type == "identifier":
-                func_name = child.text.decode('utf-8')
+        children = self.get_node_children(node)
+        for child in children:
+            if self.get_node_type(child) == "identifier":
+                func_name = self.get_text(child)
                 break
 
         # Get parameters from parameters list
-        for child in node.named_children:
-            if child.type == "method_parameters":
-                for param in child.named_children:
-                    if param.type == "identifier":
+        for child in children:
+            if self.get_node_type(child) == "method_parameters":
+                param_children = self.get_node_children(child)
+                for param in param_children:
+                    if self.get_node_type(param) == "identifier":
                         parameters.append(MethodParameter(
-                            name=param.text.decode('utf-8'),
+                            name=self.get_text(param),
                             type=None,  # Ruby is dynamically typed
                         ))
 
@@ -128,7 +146,7 @@ class RubyAnalyzer(BaseAnalyzer):
             name=func_name,
             parameters=parameters,
             doc=doc,
-            signature=node.text.decode('utf-8'),
+            signature=self.get_text(node),
             metrics={},  # Metrics will be calculated later in analyze()
         )
 
