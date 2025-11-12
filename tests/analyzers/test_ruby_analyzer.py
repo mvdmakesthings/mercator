@@ -15,7 +15,6 @@ def test_ruby_analyzer_initialization():
     assert analyzer.get_class_node_types() == ["class"]
 
 
-@pytest.mark.xfail(reason="Class name extraction from constant_path needs refinement")
 def test_class_extraction():
     """Test extraction of Ruby classes."""
     code = '''class Person
@@ -37,7 +36,6 @@ end'''
     assert len(person_class.methods) >= 2
 
 
-@pytest.mark.xfail(reason="Class name extraction needs refinement")
 def test_class_with_comments():
     """Test extraction of Ruby classes with documentation comments."""
     code = '''# Person class documentation
@@ -101,7 +99,6 @@ end'''
     assert "Calculate the sum" in calc.doc.summary
 
 
-@pytest.mark.xfail(reason="Class name extraction needs refinement")
 def test_multiple_classes():
     """Test extraction of multiple Ruby classes."""
     code = '''class Animal
@@ -125,7 +122,6 @@ end'''
     assert "Dog" in class_names
 
 
-@pytest.mark.xfail(reason="Class name extraction needs refinement")
 def test_class_with_multiple_methods():
     """Test extraction of classes with multiple methods."""
     code = '''class Calculator
@@ -155,7 +151,6 @@ end'''
     assert "multiply" in method_names
 
 
-@pytest.mark.xfail(reason="Class name extraction needs refinement")
 def test_method_with_no_parameters():
     """Test extraction of methods with no parameters."""
     code = '''class Test
@@ -176,7 +171,6 @@ end'''
     assert len(method.parameters) == 0
 
 
-@pytest.mark.xfail(reason="Complete analysis needs refinement")
 def test_complete_analysis():
     """Test complete analysis of a Ruby file."""
     code = '''# Person class
@@ -233,7 +227,6 @@ end'''
     assert isinstance(result.functions, list)
 
 
-@pytest.mark.xfail(reason="Class name extraction needs refinement")
 def test_empty_class():
     """Test extraction of empty Ruby class."""
     code = '''class EmptyClass
@@ -248,7 +241,6 @@ end'''
     assert len(empty_class.methods) == 0
 
 
-@pytest.mark.xfail(reason="Class name extraction needs refinement")
 def test_class_with_instance_variables():
     """Test extraction of Ruby classes with instance variables."""
     code = '''class Counter
@@ -274,7 +266,6 @@ end'''
     assert len(counter_class.methods) == 3
 
 
-@pytest.mark.xfail(reason="Nested class handling needs implementation")
 def test_nested_classes():
     """Test handling of nested classes (may not be fully supported)."""
     code = '''class Outer
@@ -298,7 +289,6 @@ end'''
     assert "Outer" in class_names
 
 
-@pytest.mark.xfail(reason="Class name extraction needs refinement")
 def test_class_methods_vs_instance_methods():
     """Test extraction of class methods and instance methods."""
     code = '''class MyClass
@@ -340,7 +330,6 @@ end'''
     assert len(process_fn.parameters) == 1
 
 
-@pytest.mark.xfail(reason="Class name extraction needs refinement")
 def test_refactored_analyzer_works():
     """Test that the refactored Ruby analyzer works correctly."""
     code = '''# Test class

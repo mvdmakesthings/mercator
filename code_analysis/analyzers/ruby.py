@@ -17,7 +17,7 @@ from code_analysis.models import (
 
 # Ruby class extraction configuration
 RUBY_CLASS_CONFIG = ClassExtractionConfig(
-    name_node_types={"constant_path"},
+    name_node_types={"constant", "constant_path"},
     base_node_types=set(),  # Ruby doesn't use same structure for bases
     body_node_types=set(),  # Ruby class body is different
     method_node_types={"method"},
@@ -43,21 +43,41 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
         methods = []
         fields = []
 
-        # Get class name from constant path node
+        # Get class name from constant or constant_path node
         children = self.analyzer.get_node_children(node)
         for child in children:
-            if self.analyzer.get_node_type(child) == "constant_path":
+            child_type = self.analyzer.get_node_type(child)
+            if child_type in {"constant", "constant_path"}:
                 class_name = self.analyzer.get_text(child)
                 break
+
+        # Skip if this is just the "class" keyword token (no class name found)
+        if not class_name:
+            return None
 
         # Get doc comment
         doc_text = self.analyzer.get_doc_comment(node)
         doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
 
-        # Extract methods and fields from direct children
+        # Extract methods and fields from body_statement or direct children
         for m_idx, child in enumerate(children):
             child_type = self.analyzer.get_node_type(child)
-            if child_type == "method":
+
+            # Methods are typically inside body_statement
+            if child_type == "body_statement":
+                body_children = self.analyzer.get_node_children(child)
+                for b_idx, body_child in enumerate(body_children):
+                    body_child_type = self.analyzer.get_node_type(body_child)
+                    if body_child_type == "method":
+                        method = self.analyzer.extract_function_info(body_child, body_children, b_idx)
+                        methods.append(method)
+                    elif body_child_type == "instance_variable":
+                        field = self._extract_field(body_child, body_children, b_idx)
+                        if field:
+                            fields.append(field)
+
+            # Also check direct children (for simpler cases)
+            elif child_type == "method":
                 method = self.analyzer.extract_function_info(child, children, m_idx)
                 methods.append(method)
             elif child_type == "instance_variable":
@@ -101,7 +121,10 @@ class RubyAnalyzer(BaseAnalyzer):
         classes = []
         for node, siblings, idx, parent in self.walk_ast(root):
             if self.get_node_type(node) == "class":
-                classes.append(self.extract_class_info(node, siblings, idx))
+                class_info = self.extract_class_info(node, siblings, idx)
+                # Filter out None values (e.g., "class" keyword tokens)
+                if class_info is not None:
+                    classes.append(class_info)
         return classes
 
     def extract_functions(self, root) -> List[FunctionInfo]:
