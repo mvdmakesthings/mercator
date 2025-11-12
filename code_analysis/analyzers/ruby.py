@@ -2,9 +2,10 @@
 Analyzer for Ruby source files.
 """
 
-from typing import List, Any
+from typing import List, Any, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer
+from code_analysis.analyzers.utils import ClassExtractionConfig, ClassInfoBuilder
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.models import (
     ClassInfo,
@@ -13,6 +14,74 @@ from code_analysis.models import (
     FunctionInfo,
     MethodParameter,
 )
+
+# Ruby class extraction configuration
+RUBY_CLASS_CONFIG = ClassExtractionConfig(
+    name_node_types={"constant_path"},
+    base_node_types=set(),  # Ruby doesn't use same structure for bases
+    body_node_types=set(),  # Ruby class body is different
+    method_node_types={"method"},
+    field_node_types={"instance_variable"}
+)
+
+
+class RubyClassInfoBuilder(ClassInfoBuilder):
+    """Ruby-specific class info builder."""
+
+    def extract(self, node, siblings, idx, post_process_method=None):
+        """
+        Ruby has a simpler structure - methods and fields are direct children.
+
+        Override to handle Ruby's flat structure without a body node.
+        """
+        from code_analysis.models import ClassInfo
+
+        if not self.config:
+            raise ValueError("Configuration must be set via with_config() before extraction")
+
+        class_name = ""
+        methods = []
+        fields = []
+
+        # Get class name from constant path node
+        children = self.analyzer.get_node_children(node)
+        for child in children:
+            if self.analyzer.get_node_type(child) == "constant_path":
+                class_name = self.analyzer.get_text(child)
+                break
+
+        # Get doc comment
+        doc_text = self.analyzer.get_doc_comment(node)
+        doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
+
+        # Extract methods and fields from direct children
+        for m_idx, child in enumerate(children):
+            child_type = self.analyzer.get_node_type(child)
+            if child_type == "method":
+                method = self.analyzer.extract_function_info(child, children, m_idx)
+                methods.append(method)
+            elif child_type == "instance_variable":
+                field = self._extract_field(child, children, m_idx)
+                if field:
+                    fields.append(field)
+
+        return ClassInfo(
+            name=class_name,
+            methods=methods,
+            fields=fields,
+            doc=doc,
+        )
+
+    def _extract_field(self, field_node, siblings, idx):
+        """Extract instance variable field."""
+        name = self.analyzer.get_text(field_node)
+        doc_text = self.analyzer.get_doc_comment(field_node)
+        doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
+        return FieldInfo(
+            name=name,
+            type=None,  # Ruby is dynamically typed
+            doc=doc,
+        )
 
 
 class RubyAnalyzer(BaseAnalyzer):
@@ -46,71 +115,14 @@ class RubyAnalyzer(BaseAnalyzer):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
 
-    def is_class_child(self, node: Any) -> bool:
-        """
-        Check if a node is a direct child of a class definition.
-
-        Uses BaseAnalyzer helper methods for consistency.
-        """
-        current = node
-        parent = self.get_node_parent(current)
-        while parent:
-            if self.get_node_type(parent) == "class":
-                return True
-            current = parent
-            parent = self.get_node_parent(current)
-        return False
-
     def extract_class_info(self, node: Any, siblings: List[Any], idx: int) -> ClassInfo:
         """
         Extract class information from a class definition node.
 
-        Uses BaseAnalyzer helper methods for consistency.
+        Uses RubyClassInfoBuilder for consistent extraction pattern.
         """
-        class_name = ""
-        methods = []
-        fields = []
-
-        # Get class name from constant path node
-        children = self.get_node_children(node)
-        for child in children:
-            if self.get_node_type(child) == "constant_path":
-                class_name = self.get_text(child)
-                break
-
-        # Get doc comment
-        doc_text = self.get_doc_comment(node)
-        doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
-
-        # Extract methods and fields from class body
-        for m_idx, child in enumerate(children):
-            child_type = self.get_node_type(child)
-            if child_type == "method":
-                methods.append(self.extract_function_info(child, children, m_idx))
-            elif child_type == "instance_variable":
-                fields.append(self.extract_field_info(child))
-
-        return ClassInfo(
-            name=class_name,
-            methods=methods,
-            fields=fields,
-            doc=doc,
-        )
-
-    def extract_field_info(self, node: Any) -> FieldInfo:
-        """
-        Extract field information from an instance variable node.
-
-        Uses BaseAnalyzer helper methods for consistency.
-        """
-        name = self.get_text(node)
-        doc_text = self.get_doc_comment(node)
-        doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
-        return FieldInfo(
-            name=name,
-            type=None,  # Ruby is dynamically typed
-            doc=doc,
-        )
+        builder = RubyClassInfoBuilder(self).with_config(RUBY_CLASS_CONFIG)
+        return builder.extract(node, siblings, idx)
 
     def extract_function_info(self, node: Any, siblings: List[Any], idx: int) -> FunctionInfo:
         """

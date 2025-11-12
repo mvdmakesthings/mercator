@@ -18,6 +18,15 @@ from code_analysis.models import (
     MethodParameter,
 )
 
+# C# parameter extraction configuration
+CSHARP_PARAM_CONFIG = {
+    "param_list_types": ["parameter_list"],
+    "param_node_types": ["parameter"],
+    "name_node_types": ["identifier"],
+    "type_node_types": ["type"],
+    "default_node_types": ["equals_value_clause"],
+}
+
 
 class CSharpAnalyzer(BaseAnalyzer):
     """
@@ -123,7 +132,7 @@ class CSharpAnalyzer(BaseAnalyzer):
         functions = []
         for node, siblings, idx, _ in self.walk_ast(root):
             if (self.get_node_type(node) == "method_declaration" and
-                not self._is_class_child(node)):
+                not self.is_class_child(node)):
                 functions.append(self._extract_function_info(node, siblings, idx))
         return functions
 
@@ -362,43 +371,12 @@ class CSharpAnalyzer(BaseAnalyzer):
         """
         Extract parameters from a parameter list node.
 
+        Uses the generic parameter extraction with C#-specific configuration.
+
         Args:
             node: AST node for parameter list
 
         Returns:
             List of MethodParameter objects
         """
-        params = []
-        for child in self.get_node_children(node):
-            if self.get_node_type(child) == "parameter":
-                pname = None
-                ptype = None
-                for pchild in self.get_node_children(child):
-                    if self.get_node_type(pchild) == "identifier":
-                        pname = self.get_text(pchild)
-                    elif self.get_node_type(pchild) == "type":
-                        ptype = self.get_text(pchild)
-                params.append(MethodParameter(name=pname or "", type=ptype))
-        return params
-
-    def _is_class_child(self, node) -> bool:
-        """
-        Check if a node is a child of a class/struct/interface/enum.
-
-        Args:
-            node: AST node to check
-
-        Returns:
-            True if the node is a child of a class-like declaration
-        """
-        parent = self.get_node_parent(node)
-        while parent:
-            if self.get_node_type(parent) in (
-                "class_declaration",
-                "struct_declaration",
-                "interface_declaration",
-                "enum_declaration",
-            ):
-                return True
-            parent = self.get_node_parent(parent)
-        return False
+        return self._extract_parameters_generic(node, CSHARP_PARAM_CONFIG)

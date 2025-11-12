@@ -152,17 +152,31 @@ class BaseAnalyzer(ABC):
     def analyze(self) -> FileAnalysisResult:
         """
         Perform complete analysis of the source file.
-        
+
         This method orchestrates the analysis process by:
-        1. Parsing the source code into an AST
-        2. Extracting classes and functions
-        3. Calculating metrics
-        4. Detecting code smells
-        5. Collecting dependencies
-        
+        1. Checking for syntax errors
+        2. Parsing the source code into an AST
+        3. Extracting classes and functions
+        4. Calculating metrics
+        5. Detecting code smells
+        6. Collecting dependencies
+
         Returns:
             FileAnalysisResult containing all analysis information
         """
+        # Check for syntax errors first
+        if self.has_syntax_errors():
+            return FileAnalysisResult(
+                filepath=self.filepath,
+                language=self.get_language(),
+                classes=[],
+                functions=[],
+                dependencies=[],
+                metrics={},
+                code_smells=[],
+                errors=[f"Syntax error in {self.get_language()} code"],
+            )
+
         root = self.ast  # Use lazy-loaded AST
         classes = self.extract_classes(root)
         functions = self.extract_functions(root)
@@ -469,68 +483,153 @@ class BaseAnalyzer(ABC):
 
         return check_node(root)
 
+    def has_syntax_errors(self) -> bool:
+        """
+        Check if the parsed code has syntax errors.
+
+        Returns:
+            True if syntax errors are detected, False otherwise
+        """
+        if not self.ast:
+            return True
+
+        return self._check_syntax_errors(self.ast)
+
     def _extract_parameters_generic(
         self,
         node: Node,
-        param_node_types: Optional[List[str]] = None,
+        config: Optional[dict] = None,
     ) -> List[MethodParameter]:
         """
         Generic parameter extraction for methods/functions.
 
-        Provides a common implementation that works across multiple languages
-        by iterating through a parameter_list node and extracting parameter names/types.
+        Provides a configurable implementation that works across multiple languages
+        by iterating through parameter list nodes and extracting parameter names/types.
 
         Args:
-            node: AST node representing the function/method (must contain parameter_list child)
-            param_node_types: Optional list of node types to search for parameters.
-                            If None, uses default: ["parameter_list", "formal_parameters"]
+            node: AST node representing the function/method (must contain parameter list child)
+            config: Optional configuration dictionary with keys:
+                   - param_list_types: list of node types for parameter lists
+                     (default: ["parameter_list", "formal_parameters", "parameters"])
+                   - param_node_types: list of node types for individual parameters
+                     (default: PARAMETER_NODE_TYPES from ast_node_types)
+                   - name_node_types: list of node types for parameter names
+                     (default: IDENTIFIER_NODE_TYPES from ast_node_types)
+                   - type_node_types: list of node types for parameter types
+                     (default: ["type", "type_annotation"])
+                   - default_node_types: list of node types for default values
+                     (e.g., ["equals_value_clause", "assignment_pattern"])
+                   - splat_types: list of special parameter types like *args, **kwargs
+                     (e.g., ["list_splat_pattern", "dictionary_splat_pattern", "rest_pattern"])
 
         Returns:
             List of MethodParameter objects
 
-        Usage in subclass:
-            >>> parameters = self._extract_parameters_generic(node)
-            >>> # Or with custom node types:
-            >>> parameters = self._extract_parameters_generic(node, ["parameters", "parameter_list"])
+        Usage examples:
+            >>> # C#: Simple usage with parameter nodes
+            >>> config = {
+            ...     "param_list_types": ["parameter_list"],
+            ...     "param_node_types": ["parameter"],
+            ...     "name_node_types": ["identifier"],
+            ...     "type_node_types": ["type"]
+            ... }
+            >>> parameters = self._extract_parameters_generic(node, config)
+
+            >>> # Python: Handle *args, **kwargs, and default parameters
+            >>> config = {
+            ...     "param_list_types": ["parameters"],
+            ...     "param_node_types": ["identifier", "default_parameter", "typed_parameter"],
+            ...     "splat_types": ["list_splat_pattern", "dictionary_splat_pattern"]
+            ... }
+            >>> parameters = self._extract_parameters_generic(node, config)
+
+            >>> # JavaScript: Handle rest parameters and default values
+            >>> config = {
+            ...     "param_list_types": ["formal_parameters"],
+            ...     "param_node_types": ["identifier", "assignment_pattern", "rest_pattern"]
+            ... }
+            >>> parameters = self._extract_parameters_generic(node, config)
 
         Note:
-            Subclasses can override this method to handle language-specific
-            parameter patterns, or call this as a fallback.
+            Subclasses should define language-specific configs and call this method.
         """
         from code_analysis.ast_node_types import PARAMETER_NODE_TYPES, IDENTIFIER_NODE_TYPES
 
-        if param_node_types is None:
-            param_node_types = ["parameter_list", "formal_parameters", "parameters"]
+        # Apply default configuration
+        if config is None:
+            config = {}
+
+        param_list_types = config.get("param_list_types",
+                                      ["parameter_list", "formal_parameters", "parameters"])
+        param_node_types = config.get("param_node_types", list(PARAMETER_NODE_TYPES))
+        name_node_types = config.get("name_node_types", list(IDENTIFIER_NODE_TYPES))
+        type_node_types = config.get("type_node_types", ["type", "type_annotation"])
+        default_node_types = config.get("default_node_types",
+                                       ["equals_value_clause", "assignment_pattern"])
+        splat_types = config.get("splat_types", [])
 
         params = []
 
-        # Find parameter_list node
-        for child in self.get_node_children(node):
-            if self.get_node_type(child) in param_node_types:
-                # Iterate through parameters
-                for param_child in self.get_node_children(child):
-                    param_type_str = self.get_node_type(param_child)
+        # Check if the node itself is a parameter list, or if we need to find one
+        param_list_nodes = []
+        if self.get_node_type(node) in param_list_types:
+            # Node itself is the parameter list
+            param_list_nodes = [node]
+        else:
+            # Find parameter_list node among children
+            for child in self.get_node_children(node):
+                if self.get_node_type(child) in param_list_types:
+                    param_list_nodes.append(child)
 
-                    # Check if this is a parameter node
-                    if param_type_str in PARAMETER_NODE_TYPES:
-                        param_name = None
-                        param_type = None
+        # Process each parameter list node
+        for param_list_node in param_list_nodes:
+            # Iterate through parameters
+            for param_child in self.get_node_children(param_list_node):
+                param_type_str = self.get_node_type(param_child)
 
-                        # Extract name and type from parameter node
-                        for p_child in self.get_node_children(param_child):
-                            p_child_type = self.get_node_type(p_child)
+                # Skip punctuation nodes (commas, parentheses, etc.)
+                if param_type_str in [",", "(", ")", ":", ";"]:
+                    continue
 
-                            if p_child_type in IDENTIFIER_NODE_TYPES:
-                                param_name = self.get_text(p_child)
-                            elif p_child_type == "type" or "type_annotation" in p_child_type:
-                                param_type = self.get_text(p_child)
+                # Handle splat/rest parameters (Python *args, **kwargs; JS ...rest)
+                if param_type_str in splat_types:
+                    for splat_child in self.get_node_children(param_child):
+                        splat_type = self.get_node_type(splat_child)
+                        if splat_type in name_node_types:
+                            params.append(MethodParameter(name=self.get_text(splat_child)))
+                            break
+                    continue
 
-                        if param_name:
-                            params.append(MethodParameter(name=param_name, type=param_type))
+                # Handle default/assignment patterns (Python name=value, JS name=value)
+                if param_type_str in default_node_types:
+                    for default_child in self.get_node_children(param_child):
+                        default_type = self.get_node_type(default_child)
+                        if default_type in name_node_types:
+                            params.append(MethodParameter(name=self.get_text(default_child)))
+                            break
+                    continue
 
-                    # Handle simpler cases (just identifiers)
-                    elif param_type_str in IDENTIFIER_NODE_TYPES:
-                        params.append(MethodParameter(name=self.get_text(param_child)))
+                # Handle simple identifiers first (direct parameter names without children)
+                if param_type_str in name_node_types:
+                    params.append(MethodParameter(name=self.get_text(param_child)))
+                    continue
+
+                # Check if this is a complex parameter node (C# parameter with identifier + type)
+                if param_type_str in param_node_types:
+                    param_name = None
+                    param_type = None
+
+                    # Extract name and type from parameter node
+                    for p_child in self.get_node_children(param_child):
+                        p_child_type = self.get_node_type(p_child)
+
+                        if p_child_type in name_node_types:
+                            param_name = self.get_text(p_child)
+                        elif any(type_pattern in p_child_type for type_pattern in type_node_types):
+                            param_type = self.get_text(p_child)
+
+                    if param_name:
+                        params.append(MethodParameter(name=param_name, type=param_type))
 
         return params
 

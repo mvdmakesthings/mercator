@@ -88,6 +88,131 @@ class CodeSmellDetector(ABC):
 
         return results
 
+    def _detect_dangerous_calls(
+        self,
+        code: str,
+        language: str,
+        call_node_types: Set[str],
+        dangerous_names: Set[str],
+        message_template: str = "Use of {name}() (security risk)"
+    ) -> List[CodeSmell]:
+        """
+        Generic dangerous call detector for all languages.
+
+        Args:
+            code: Source code to analyze
+            language: Language name for AST parsing
+            call_node_types: Set of node types representing function calls
+            dangerous_names: Set of dangerous function names to detect
+            message_template: Template for error message (use {name} placeholder)
+
+        Returns:
+            List of CodeSmell objects for detected dangerous calls
+        """
+        smells = []
+        ast_root = self._get_ast(code, language)
+        if not ast_root:
+            return smells
+
+        # Find all call nodes
+        call_nodes = self._find_nodes_by_type(ast_root, call_node_types)
+
+        for call_node in call_nodes:
+            if not call_node.children:
+                continue
+
+            # Extract function name from call node
+            func_name = None
+            for child in call_node.children:
+                if child.type == "identifier":
+                    func_name = code[child.start_byte:child.end_byte]
+                    break
+
+            # Check if it's a dangerous call
+            if func_name in dangerous_names:
+                line_num = call_node.start_point[0] + 1
+                message = message_template.format(name=func_name)
+                smells.append(CodeSmell(message, line_num))
+
+        return smells
+
+    def _check_line_patterns(
+        self,
+        patterns: List[tuple] = None
+    ) -> List[CodeSmell]:
+        """
+        Check lines for specific patterns and report code smells.
+
+        Args:
+            patterns: List of tuples (pattern, message, is_regex, strip_before_check)
+                - pattern: String or regex pattern to match
+                - message: Error message to report
+                - is_regex: If True, pattern is regex; if False, literal substring match
+                - strip_before_check: If True, strip line before checking (optional, default False)
+
+        Returns:
+            List of CodeSmell objects for detected patterns
+
+        Example:
+            >>> patterns = [
+            ...     (r'\\bgoto\\b', "Use of 'goto' statement", True, False),
+            ...     ("#region", "Use of #region (code smell)", False, False)
+            ... ]
+            >>> smells = self._check_line_patterns(patterns)
+        """
+        if patterns is None:
+            patterns = []
+
+        smells = []
+
+        for i, line in enumerate(self.lines or [], 1):
+            for pattern_tuple in patterns:
+                # Unpack tuple with default for optional 4th element
+                pattern = pattern_tuple[0]
+                message = pattern_tuple[1]
+                is_regex = pattern_tuple[2]
+                strip_before_check = pattern_tuple[3] if len(pattern_tuple) > 3 else False
+
+                check_line = line.strip() if strip_before_check else line
+
+                if is_regex:
+                    # Use regex matching
+                    if re.search(pattern, check_line):
+                        smells.append(CodeSmell(message, i))
+                else:
+                    # Use literal substring matching
+                    if pattern in check_line:
+                        smells.append(CodeSmell(message, i))
+
+        return smells
+
+    def _count_entities(
+        self,
+        code: str,
+        pattern: str,
+        threshold: int,
+        entity_name: str
+    ) -> List[CodeSmell]:
+        """
+        Count entities (classes, functions, methods) and warn if over threshold.
+
+        Args:
+            code: Source code to analyze
+            pattern: Regex pattern to match entities (should use MULTILINE flag)
+            threshold: Maximum allowed count
+            entity_name: Human-readable entity name for error message (e.g., "classes", "functions")
+
+        Returns:
+            List containing single CodeSmell if threshold exceeded, empty list otherwise
+
+        Example:
+            >>> smells = self._count_entities(code, r"^class ", 10, "classes")
+        """
+        count = len(re.findall(pattern, code, re.MULTILINE))
+        if count > threshold:
+            return [CodeSmell(f"Too many {entity_name} in one file")]
+        return []
+
     @abstractmethod
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
         """Detect language-specific code smells."""
@@ -103,10 +228,11 @@ class CodeSmellDetector(ABC):
             if len(line) > 120:
                 smells.append(CodeSmell("Long line detected (>120 chars)", i))
 
-        # Check for TODOs
-        for i, line in enumerate(self.lines or [], 1):
-            if "TODO" in line:
-                smells.append(CodeSmell("TODO comment present", i))
+        # Check for TODOs using shared pattern checking
+        common_patterns = [
+            ("TODO", "TODO comment present", False, False),
+        ]
+        smells.extend(self._check_line_patterns(common_patterns))
 
         return smells
 
@@ -127,24 +253,23 @@ class CSharpSmellDetector(CodeSmellDetector):
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
         smells = []
 
-        # Class count check
-        class_matches = re.finditer(r'^.*\bclass\b', code, re.MULTILINE)
-        class_count = sum(1 for _ in class_matches)
-        if class_count > 10:
-            smells.append(CodeSmell("Too many classes in one file"))
+        # Entity counting using shared helper
+        smells.extend(self._count_entities(code, r'^.*\bclass\b', 10, "classes"))
 
         # Entry point check
         if not re.search(r'(public\s+)?static\s+void\s+Main', code):
             smells.append(CodeSmell("No entry point (Main method) found"))
 
-        # Line-specific checks
+        # Line-specific checks using shared pattern checking
+        csharp_patterns = [
+            ("goto ", "Use of 'goto' statement (considered harmful)", False, False),
+            ("#region", "Use of #region (may indicate large/complex code blocks)", False, False),
+            ("catch (Exception", "Catching generic Exception (anti-pattern)", False, False),
+        ]
+        smells.extend(self._check_line_patterns(csharp_patterns))
+
+        # Special case: public static without readonly (requires negative condition)
         for i, line in enumerate(self.lines or [], 1):
-            if "goto " in line:
-                smells.append(CodeSmell("Use of 'goto' statement (considered harmful)", i))
-            if "#region" in line:
-                smells.append(CodeSmell("Use of #region (may indicate large/complex code blocks)", i))
-            if "catch (Exception" in line:
-                smells.append(CodeSmell("Catching generic Exception (anti-pattern)", i))
             if "public static" in line and "readonly" not in line:
                 smells.append(CodeSmell("Public static fields (can lead to global state)", i))
 
@@ -157,50 +282,36 @@ class PythonSmellDetector(CodeSmellDetector):
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
         smells = []
 
-        # Function count check
-        top_level_funcs = len(re.findall(r"^def ", code, re.MULTILINE))
-        if top_level_funcs > 20:
-            smells.append(CodeSmell("Too many functions in one file"))
+        # Entity counting using shared helper
+        smells.extend(self._count_entities(code, r"^def ", 20, "functions"))
+        smells.extend(self._count_entities(code, r"^class ", 10, "classes"))
 
         # Entry point check
         if "if __name__ == '__main__'" not in code:
             smells.append(CodeSmell("No script entry point found"))
 
-        # Class count check
-        class_count = len(re.findall(r"^class ", code, re.MULTILINE))
-        if class_count > 10:
-            smells.append(CodeSmell("Too many classes in one file"))
-
         # AST-based detection for security and anti-pattern issues
+        smells.extend(self._detect_dangerous_calls(
+            code=code,
+            language="python",
+            call_node_types={"call"},
+            dangerous_names={"eval", "exec"},
+            message_template="Use of {name}() (security risk)"
+        ))
+
         ast_root = self._get_ast(code, "python")
         if ast_root:
-            # Detect eval() and exec() calls
-            call_nodes = self._find_nodes_by_type(ast_root, {"call"})
-            for call_node in call_nodes:
-                # Get the function name being called
-                if call_node.children:
-                    func_name_node = call_node.children[0]
-                    func_name = code[func_name_node.start_byte:func_name_node.end_byte]
-                    if func_name == "eval":
-                        line_num = call_node.start_point[0] + 1
-                        smells.append(CodeSmell("Use of eval() (security risk)", line_num))
-                    elif func_name == "exec":
-                        line_num = call_node.start_point[0] + 1
-                        smells.append(CodeSmell("Use of exec() (security risk)", line_num))
-
             # Detect global statements
             global_nodes = self._find_nodes_by_type(ast_root, {"global_statement"})
             for global_node in global_nodes:
                 line_num = global_node.start_point[0] + 1
                 smells.append(CodeSmell("Use of global statement (can lead to hard-to-track state)", line_num))
 
-        # Line-specific check for exception handling (still using string matching as it's simpler)
-        # This check looks for the pattern, not the word in strings
-        for i, line in enumerate(self.lines or [], 1):
-            stripped = line.strip()
-            # Only flag if it looks like actual exception handling code
-            if stripped.startswith("except Exception"):
-                smells.append(CodeSmell("Catching generic Exception (anti-pattern)", i))
+        # Line-specific check for exception handling using shared pattern checking
+        python_patterns = [
+            (r'^except Exception', "Catching generic Exception (anti-pattern)", True, True),
+        ]
+        smells.extend(self._check_line_patterns(python_patterns))
 
         return smells
 
@@ -211,7 +322,7 @@ class JavaScriptTypeScriptSmellDetector(CodeSmellDetector):
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
         smells = []
 
-        # Function count checks
+        # Function count checks (regular + arrow functions)
         top_level_funcs = len(re.findall(r"^function ", code, re.MULTILINE))
         top_level_arrow = len(
             re.findall(r"^const [a-zA-Z0-9_]+\s*=\s*\([^)]*\)\s*=>", code, re.MULTILINE)
@@ -219,44 +330,36 @@ class JavaScriptTypeScriptSmellDetector(CodeSmellDetector):
         if top_level_funcs + top_level_arrow > 20:
             smells.append(CodeSmell("Too many functions in one file"))
 
-        # Class count check
-        class_count = len(re.findall(r"^class ", code, re.MULTILINE))
-        if class_count > 10:
-            smells.append(CodeSmell("Too many classes in one file"))
+        # Entity counting using shared helper
+        smells.extend(self._count_entities(code, r"^class ", 10, "classes"))
 
         # Entry point check
         if not any(entry in code for entry in ["module.exports", "export default", "export function", "exports."]):
             smells.append(CodeSmell("No module export or entry point found"))
 
         # AST-based detection for security issues
+        smells.extend(self._detect_dangerous_calls(
+            code=code,
+            language="javascript",
+            call_node_types={"call_expression"},
+            dangerous_names={"eval"},
+            message_template="Use of {name}() (security risk)"
+        ))
+
         ast_root = self._get_ast(code, "javascript")
         if ast_root:
-            # Detect eval() calls
-            call_nodes = self._find_nodes_by_type(ast_root, {"call_expression"})
-            for call_node in call_nodes:
-                # Get the function name being called
-                if call_node.children:
-                    func_name_node = call_node.children[0]
-                    func_name = code[func_name_node.start_byte:func_name_node.end_byte]
-                    if func_name == "eval":
-                        line_num = call_node.start_point[0] + 1
-                        smells.append(CodeSmell("Use of eval() (security risk)", line_num))
-
             # Detect 'with' statements
             with_nodes = self._find_nodes_by_type(ast_root, {"with_statement"})
             for with_node in with_nodes:
                 line_num = with_node.start_point[0] + 1
                 smells.append(CodeSmell("Use of 'with' statement (discouraged in JS)", line_num))
 
-        # Line-specific checks (using pattern matching where AST is complex)
-        for i, line in enumerate(self.lines or [], 1):
-            stripped = line.strip()
-            # Check for 'var' declarations (could use AST but regex is simpler)
-            if re.search(r'\bvar\s+\w+', line):
-                smells.append(CodeSmell("Use of 'var' (prefer let/const)", i))
-            # Check for '==' usage (avoiding '===' and '!==')
-            if re.search(r'[^=!]==[^=]', line):
-                smells.append(CodeSmell("Use of '==' (can cause bugs)", i))
+        # Line-specific checks using shared pattern checking
+        js_patterns = [
+            (r'\bvar\s+\w+', "Use of 'var' (prefer let/const)", True, False),
+            (r'[^=!]==[^=]', "Use of '==' (can cause bugs)", True, False),
+        ]
+        smells.extend(self._check_line_patterns(js_patterns))
 
         return smells
 
@@ -267,46 +370,30 @@ class RubySmellDetector(CodeSmellDetector):
     def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
         smells = []
 
-        # Method count check
-        top_level_methods = len(re.findall(r"^def ", code, re.MULTILINE))
-        if top_level_methods > 20:
-            smells.append(CodeSmell("Too many methods in one file"))
-
-        # Class count check
-        class_count = len(re.findall(r"^class ", code, re.MULTILINE))
-        if class_count > 10:
-            smells.append(CodeSmell("Too many classes in one file"))
+        # Entity counting using shared helper
+        smells.extend(self._count_entities(code, r"^def ", 20, "methods"))
+        smells.extend(self._count_entities(code, r"^class ", 10, "classes"))
 
         # Entry point check
         if not any(entry in code for entry in ["if __FILE__ == $0", "module ", "def self."]):
             smells.append(CodeSmell("No script/module entry point found"))
 
         # AST-based detection for security issues
-        ast_root = self._get_ast(code, "ruby")
-        if ast_root:
-            # Detect eval() calls
-            call_nodes = self._find_nodes_by_type(ast_root, {"call"})
-            for call_node in call_nodes:
-                # Get the method name being called
-                if call_node.children:
-                    # In Ruby AST, method name is often in a specific child
-                    for child in call_node.children:
-                        if child.type == "identifier":
-                            method_name = code[child.start_byte:child.end_byte]
-                            if method_name == "eval":
-                                line_num = call_node.start_point[0] + 1
-                                smells.append(CodeSmell("Use of eval() (security risk)", line_num))
-                            break
+        smells.extend(self._detect_dangerous_calls(
+            code=code,
+            language="ruby",
+            call_node_types={"call"},
+            dangerous_names={"eval"},
+            message_template="Use of {name}() (security risk)"
+        ))
 
-        # Line-specific checks (using pattern matching for simpler cases)
-        for i, line in enumerate(self.lines or [], 1):
-            stripped = line.strip()
-            # Check for alias usage
-            if re.search(r'\balias\s+\w+\s+\w+', line):
-                smells.append(CodeSmell("Use of 'alias' (can make code harder to follow)", i))
-            # Check for BEGIN/END blocks
-            if "BEGIN{" in line or "END{" in line:
-                smells.append(CodeSmell("Use of BEGIN/END blocks (can obscure program flow)", i))
+        # Line-specific checks using shared pattern checking
+        ruby_patterns = [
+            (r'\balias\s+\w+\s+\w+', "Use of 'alias' (can make code harder to follow)", True, False),
+            ("BEGIN{", "Use of BEGIN/END blocks (can obscure program flow)", False, False),
+            ("END{", "Use of BEGIN/END blocks (can obscure program flow)", False, False),
+        ]
+        smells.extend(self._check_line_patterns(ruby_patterns))
 
         return smells
 
