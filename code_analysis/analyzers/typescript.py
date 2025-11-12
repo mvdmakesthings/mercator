@@ -28,8 +28,8 @@ TYPESCRIPT_PARAM_CONFIG = {
 
 # TypeScript class extraction configuration
 TYPESCRIPT_CLASS_CONFIG = ClassExtractionConfig(
-    name_node_types={"identifier"},
-    base_node_types={"class_heritage"},
+    name_node_types={"identifier", "type_identifier"},
+    base_node_types={"extends_clause"},
     body_node_types={"class_body"},
     method_node_types={"method_definition"},
     field_node_types={"field_definition", "public_field_definition"},
@@ -52,20 +52,36 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             post_process_method: Optional callback for processing methods
 
         Returns:
-            ClassInfo with TypeScript-specific attributes (generics)
+            ClassInfo with TypeScript-specific attributes (generics, inheritance)
         """
         # Call parent implementation to get base class info
         class_info = super().extract(node, siblings, idx, post_process_method)
 
         # Extract TypeScript-specific generics (<T, U, etc.>)
         generics = []
+        base_types = []
+
         for child in self.analyzer.get_node_children(node):
-            if self.analyzer.get_node_type(child) == "type_parameters":
+            child_type = self.analyzer.get_node_type(child)
+
+            # Extract generics from type_parameters
+            if child_type == "type_parameters":
                 for param in self.analyzer.get_node_children(child):
                     if self.analyzer.get_node_type(param) == "type_parameter":
                         generics.append(self.analyzer.get_text(param))
 
+            # Extract base classes from class_heritage
+            elif child_type == "class_heritage":
+                # TypeScript has: class_heritage -> extends_clause -> identifier
+                for heritage_child in self.analyzer.get_node_children(child):
+                    if self.analyzer.get_node_type(heritage_child) == "extends_clause":
+                        for base_child in self.analyzer.get_node_children(heritage_child):
+                            base_type = self.analyzer.get_node_type(base_child)
+                            if base_type in {"identifier", "type_identifier"}:
+                                base_types.append(self.analyzer.get_text(base_child))
+
         class_info.generics = generics if generics else None
+        class_info.bases = base_types if base_types else class_info.bases
         return class_info
 
 
@@ -112,26 +128,12 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         # Use base class generic parameter extraction
         params = self._extract_parameters_generic(node, TYPESCRIPT_PARAM_CONFIG)
 
-        # Enhance with TypeScript-specific type annotations
-        for child in self.get_node_children(node):
-            if self.get_node_type(child) in ["required_parameter", "optional_parameter"]:
-                param_name = None
-                param_type = None
-                for pchild in self.get_node_children(child):
-                    if self.get_node_type(pchild) == "identifier":
-                        param_name = self.get_text(pchild)
-                    elif self.get_node_type(pchild) == "type_annotation":
-                        # Skip the colon, get the actual type
-                        type_children = self.get_node_children(pchild)
-                        if type_children:
-                            param_type = self.get_text(type_children[1])
-
-                # Update the corresponding parameter with type information
-                if param_name and param_type:
-                    for param in params:
-                        if param.name == param_name and not param.type:
-                            param.type = param_type
-                            break
+        # Fix parameter types to exclude the colon
+        # The generic extraction gets ': number' but we want 'number'
+        for param in params:
+            if param.type and param.type.startswith(':'):
+                # Remove leading colon and whitespace
+                param.type = param.type.lstrip(': ')
 
         return params
 
