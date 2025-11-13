@@ -6,7 +6,7 @@ multiple metric extractors, eliminating code duplication and ensuring
 consistent behavior.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 
 def validate_context(
@@ -59,7 +59,7 @@ def create_empty_metrics_result(metric_names: List[str]) -> Dict[str, Any]:
         >>> result = create_empty_metrics_result(["dead_methods", "percent_dead_methods", "dead_methods_details"])
         >>> # Returns: {"dead_methods": 0, "percent_dead_methods": 0.0, "dead_methods_details": []}
     """
-    result = {}
+    result: Dict[str, Any] = {}
 
     for metric_name in metric_names:
         metric_lower = metric_name.lower()
@@ -145,7 +145,7 @@ def round_metrics(
 
 def aggregate_class_metrics(
     classes: List[Any],
-    metric_fn: callable,
+    metric_fn: Callable[[Any], float],
     metric_name: str,
 ) -> Dict[str, Any]:
     """

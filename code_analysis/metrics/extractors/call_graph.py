@@ -149,7 +149,7 @@ class CallGraphExtractor:
         Returns:
             Dict mapping qualified_name -> (class_name, method_name)
         """
-        methods = {}
+        methods: Dict[str, Tuple[Optional[str], str]] = {}
 
         # Collect class methods
         for cls in classes:
@@ -219,7 +219,7 @@ class CallGraphExtractor:
         """
         nodes = []
 
-        def traverse(node: Any):
+        def traverse(node: Any) -> None:
             if hasattr(node, "type") and node.type in self.CLASS_NODE_TYPES:
                 class_name = self._extract_identifier_from_node(node)
                 if class_name:
@@ -249,7 +249,7 @@ class CallGraphExtractor:
 
         methods = []
 
-        def traverse(node: Any, depth: int = 0):
+        def traverse(node: Any, depth: int = 0) -> None:
             # Don't traverse too deep (avoid nested classes)
             if depth > 3:
                 return
@@ -299,7 +299,7 @@ class CallGraphExtractor:
         """
         method_names: Set[str] = set()
 
-        def traverse(n: Any):
+        def traverse(n: Any) -> None:
             if hasattr(n, "type") and n.type in self.METHOD_CALL_NODE_TYPES:
                 method_name = self._extract_method_name_from_call(n)
                 if method_name:

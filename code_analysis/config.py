@@ -97,6 +97,23 @@ class AnalysisConfig:
                 raise ValueError(f"Invalid log level: {self.log_level}")
             self.log_level = getattr(logging, level_name)
 
+    def _find_schema_file(self) -> Optional[str]:
+        """
+        Find the metricsConfig.schema.json file.
+
+        Returns:
+            Path to schema file, or None if not found.
+        """
+        potential_paths = [
+            "metricsConfig.schema.json",
+            os.path.join("..", "metricsConfig.schema.json"),
+            os.path.join(os.path.dirname(__file__), "..", "metricsConfig.schema.json"),
+        ]
+        for path in potential_paths:
+            if os.path.exists(path):
+                return path
+        return None
+
     def load_metrics_config(self) -> Dict[str, Any]:
         """
         Load metrics configuration from the JSON file.
@@ -134,7 +151,26 @@ class AnalysisConfig:
 
         try:
             with open(config_path, "r") as f:
-                return json.load(f)
+                config_data = json.load(f)
+
+            # Attempt schema validation if jsonschema is available
+            try:
+                import jsonschema
+                schema_path = self._find_schema_file()
+                if schema_path and os.path.exists(schema_path):
+                    with open(schema_path, "r") as schema_file:
+                        schema = json.load(schema_file)
+                    jsonschema.validate(config_data, schema)
+                    logging.debug("Metrics configuration validated against schema")
+            except ImportError:
+                logging.debug("jsonschema not available, skipping validation")
+            except jsonschema.ValidationError as e:
+                from code_analysis.exceptions import ConfigurationError
+                raise ConfigurationError(f"Invalid metrics configuration: {e.message}") from e
+            except FileNotFoundError:
+                logging.debug("Schema file not found, skipping validation")
+
+            return config_data  # type: ignore[no-any-return]
         except (json.JSONDecodeError, OSError) as e:
             logging.warning("Could not load metrics configuration: %s", e)
             return {"metrics": {}}

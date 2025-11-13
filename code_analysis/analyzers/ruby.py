@@ -86,8 +86,8 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
 
     def _extract_members(self, children):
         """Extract methods and fields from body_statement or direct children."""
-        methods = []
-        fields = []
+        methods: List[FunctionInfo] = []
+        fields: List[FieldInfo] = []
         current_access = "public"  # Ruby defaults to public
 
         for m_idx, child in enumerate(children):
@@ -164,7 +164,7 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
 
         Returns a list of FieldInfo objects representing the generated accessors.
         """
-        fields = []
+        fields: List[FieldInfo] = []
         children = self.analyzer.get_node_children(call_node)
 
         # Get the method name (attr_accessor, attr_reader, attr_writer)
@@ -241,7 +241,7 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
     def _extract_singleton_class_members(self, singleton_node):
         """Extract methods from singleton class (class << self) blocks."""
         methods = []
-        fields = []
+        fields: List[FieldInfo] = []
         current_access = "public"
 
         children = self.analyzer.get_node_children(singleton_node)
@@ -322,19 +322,19 @@ class RubyAnalyzer(BaseAnalyzer):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
 
-    def extract_class_info(self, node: Any, siblings: List[Any], idx: int) -> ClassInfo:
+    def extract_class_info(self, node: Any, siblings: List[Any], idx: int) -> Optional[ClassInfo]:
         """
         Extract class information from a class definition node.
 
         Uses RubyClassInfoBuilder for consistent extraction pattern.
         """
         builder = RubyClassInfoBuilder(self).with_config(RUBY_CLASS_CONFIG)
-        class_info = builder.extract(node, siblings, idx)
+        class_info: Optional[ClassInfo] = builder.extract(node, siblings, idx)
         if class_info:
             class_info.kind = "class"
         return class_info
 
-    def extract_module_info(self, node: Any, siblings: List[Any], idx: int) -> ClassInfo:
+    def extract_module_info(self, node: Any, siblings: List[Any], idx: int) -> Optional[ClassInfo]:
         """
         Extract module information from a module definition node.
 
@@ -342,7 +342,7 @@ class RubyAnalyzer(BaseAnalyzer):
         classes with kind="module" for consistency.
         """
         builder = RubyClassInfoBuilder(self).with_config(RUBY_CLASS_CONFIG)
-        module_info = builder.extract(node, siblings, idx)
+        module_info: Optional[ClassInfo] = builder.extract(node, siblings, idx)
         if module_info:
             module_info.kind = "module"
         return module_info
@@ -437,7 +437,7 @@ class RubyAnalyzer(BaseAnalyzer):
 
     def _extract_comment_text(self, comment_node: Any) -> str:
         """Extract text from a comment node, handling both # and =begin...=end styles."""
-        content = comment_node.text.decode('utf-8')
+        content: str = comment_node.text.decode('utf-8')
 
         # Handle =begin...=end multi-line comments
         if content.strip().startswith("=begin"):

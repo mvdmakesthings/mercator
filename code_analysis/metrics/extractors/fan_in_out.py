@@ -102,6 +102,9 @@ class FanInOutExtractor:
                 ["max_fan_in", "avg_fan_in", "max_fan_out", "avg_fan_out"]
             )
 
+        # After validation, context is guaranteed to be non-None
+        assert context is not None, "Context should not be None after validation"
+
         # Extract call graphs from context (provided by CallGraphExtractor)
         call_graph = context.get("call_graph", {})
         reverse_call_graph = context.get("reverse_call_graph", {})

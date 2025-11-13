@@ -108,30 +108,36 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         classes = []
         for node, siblings, idx, _ in self.walk_ast(root):
             if self.get_node_type(node) in self.get_class_node_types():
-                classes.append(self.extract_class_info(node, siblings, idx))
+                class_info = self.extract_class_info(node, siblings, idx)
+                if class_info is not None:
+                    classes.append(class_info)
         return classes
 
-    def extract_class_info(self, node, siblings, idx) -> ClassInfo:
+    def extract_class_info(self, node, siblings, idx) -> Optional[ClassInfo]:
         """
         Extract class information from a class declaration node.
 
         Uses JavaScriptClassInfoBuilder with custom base type handling and
         constructor field extraction. Also extracts decorators.
         """
+        builder = JavaScriptClassInfoBuilder(self).with_config(JAVASCRIPT_CLASS_CONFIG)
+
         def post_process_method(method, fields, member_node):
             """Extract fields from constructor method."""
             if method.name == "constructor":
                 constructor_fields = self.extract_fields_from_constructor(member_node)
                 # Use the builder's field_names set to avoid duplicates
                 for field in constructor_fields:
-                    if field.name not in builder.field_names:
-                        builder.field_names.add(field.name)
+                    if field.name not in builder.field_names:  # type: ignore[attr-defined]
+                        builder.field_names.add(field.name)  # type: ignore[attr-defined]
                         fields.append(field)
 
-        builder = JavaScriptClassInfoBuilder(self).with_config(JAVASCRIPT_CLASS_CONFIG)
-
         # Extract class info using builder
-        class_info = builder.extract(node, siblings, idx, post_process_method=post_process_method)
+        class_info: Optional[ClassInfo] = builder.extract(node, siblings, idx, post_process_method=post_process_method)
+
+        # Only process if class_info is not None
+        if class_info is None:
+            return None
 
         # Extract class-level decorators
         decorators = []

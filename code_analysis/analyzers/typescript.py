@@ -1,6 +1,7 @@
 """
 Analyzer for TypeScript source files.
 """
+from typing import List, Optional
 
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
 from code_analysis.analyzers.utils import (
@@ -9,6 +10,7 @@ from code_analysis.analyzers.utils import (
 )
 
 from code_analysis.models import (
+    ClassInfo,
     FieldInfo,
 )
 
@@ -177,7 +179,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         field_type = None
         access = None
         is_readonly = False
-        attributes = []
+        attributes: List[str] = []
 
         # Extract documentation
         doc = self.analyzer.get_documentation(field_node, siblings, idx)
@@ -288,14 +290,15 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         """Get TypeScript class node types including interfaces and abstract classes."""
         return ["class_declaration", "interface_declaration", "abstract_class_declaration"]
 
-    def extract_class_info(self, node, siblings, idx):
+    def extract_class_info(self, node, siblings, idx) -> Optional[ClassInfo]:
         """
         Extract class information from a class declaration node.
         Uses builder pattern with TypeScript-specific features (generics, type parameters).
         """
         # Use TypeScript-specific builder to extract class info
         builder = TypeScriptClassInfoBuilder(self).with_config(TYPESCRIPT_CLASS_CONFIG)
-        return builder.extract(node, siblings, idx)
+        result: Optional[ClassInfo] = builder.extract(node, siblings, idx)
+        return result
 
     def extract_function_info(self, node, siblings, idx):
         """
@@ -307,7 +310,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         # Check node type to determine if it's an abstract method
         node_type = self.get_node_type(node)
         is_abstract = node_type in ("abstract_method_signature", "method_signature")
-        attributes = []
+        attributes: List[str] = []
 
         # Look at preceding siblings for decorators (they come before the method in TypeScript)
         if siblings and idx > 0:

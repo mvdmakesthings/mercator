@@ -196,7 +196,7 @@ class MethodLengthExtractor:
         """
         nodes = []
 
-        def traverse(node: Any):
+        def traverse(node: Any) -> None:
             if hasattr(node, 'type') and node.type in self.METHOD_NODE_TYPES:
                 nodes.append(node)
             # Continue traversing children

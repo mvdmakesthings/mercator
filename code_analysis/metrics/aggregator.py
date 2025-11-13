@@ -9,7 +9,7 @@ calculates statistical distributions.
 import json
 import logging
 import statistics
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Set
 
 from code_analysis.exceptions import ExtractorError
 from code_analysis.metrics.config import get_config_loader
@@ -40,7 +40,7 @@ class MetricsAggregator:
         300
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the aggregator."""
         self.config_loader = get_config_loader()
 
@@ -89,7 +89,7 @@ class MetricsAggregator:
             config = None
 
         # Collect all metric names
-        all_metric_names = set()
+        all_metric_names: Set[str] = set()
         for file_dict in file_metrics:
             all_metric_names.update(
                 k for k in file_dict.keys() if k != "filepath" and isinstance(file_dict[k], (int, float))

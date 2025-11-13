@@ -9,7 +9,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Generator, List, Optional, Tuple, TypeVar
 
-from code_analysis.ast_parser import get_ast_parser
+from code_analysis.ast_parser import ASTParser, get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
 
 # Import Metrics v2.0 system
@@ -75,7 +75,7 @@ class BaseAnalyzer(ABC):
         self.code = code
         self.config = config or AnalyzerConfig()
         self._ast = None
-        self._parser = None
+        self._parser: Optional[ASTParser] = None
 
     @property
     def parser(self):
@@ -166,17 +166,17 @@ class BaseAnalyzer(ABC):
             errors=[],
         )
 
-    def extract_class_info(self, node: Node, siblings: List[Node], idx: int) -> ClassInfo:
+    def extract_class_info(self, node: Node, siblings: List[Node], idx: int) -> Optional[ClassInfo]:
         """
         Extract class information from a class definition/declaration node.
-        
+
         Args:
             node: AST node representing the class
             siblings: List of sibling nodes
             idx: Index of the node in siblings list
-            
+
         Returns:
-            ClassInfo object containing class details
+            ClassInfo object containing class details, or None if extraction fails
         """
         class_name = None
         doc = self.get_documentation(node, siblings, idx)
@@ -288,7 +288,7 @@ class BaseAnalyzer(ABC):
         Returns:
             Source text corresponding to the node
         """
-        return self.code[node.start_byte:node.end_byte]
+        return self.code[node.start_byte:node.end_byte]  # type: ignore[attr-defined]
 
     def get_documentation(self, node: Node, siblings: List[Node], idx: int) -> Optional[Documentation]:
         """
@@ -304,9 +304,9 @@ class BaseAnalyzer(ABC):
         """
         if not self.config.extract_documentation:
             return None
-            
+
         # Look for preceding comment
-        if idx > 0 and siblings[idx - 1].type == "comment":
+        if idx > 0 and siblings[idx - 1].type == "comment":  # type: ignore[attr-defined]
             summary = self.get_text(siblings[idx - 1]).strip()
             return Documentation(summary=summary)
         return None
@@ -343,12 +343,12 @@ class BaseAnalyzer(ABC):
             return
             
         yield (node, siblings, idx, namespace)
-        
+
         # Recursively walk children
-        for child_idx, child in enumerate(node.children):
+        for child_idx, child in enumerate(node.children):  # type: ignore[attr-defined]
             yield from self.walk_ast(
                 node=child,
-                siblings=node.children,
+                siblings=node.children,  # type: ignore[attr-defined]
                 idx=child_idx,
                 namespace=namespace,
                 depth=depth + 1

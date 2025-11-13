@@ -162,7 +162,7 @@ class RFCExtractor:
 
         nodes = []
 
-        def traverse(node: Any):
+        def traverse(node: Any) -> None:
             if hasattr(node, "type") and node.type in CLASS_NODE_TYPES:
                 # Try to extract class name from node
                 class_name = self._extract_class_name_from_node(node)
@@ -209,7 +209,7 @@ class RFCExtractor:
         """
         method_names: Set[str] = set()
 
-        def traverse(node: Any):
+        def traverse(node: Any) -> None:
             # Check if this is a method call node
             if hasattr(node, "type") and node.type in self.METHOD_CALL_NODE_TYPES:
                 # Try to extract the method name

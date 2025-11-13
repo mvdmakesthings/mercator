@@ -63,7 +63,7 @@ class CodeSmellDetector(ABC):
             except Exception:
                 # If AST parsing fails, fall back to string-based detection
                 return None
-        return self._cached_ast
+        return self._cached_ast  # type: ignore[no-any-return]
 
     def _find_nodes_by_type(self, node: Node, node_types: Set[str], results: Optional[List[Node]] = None) -> List[Node]:
         """
@@ -109,7 +109,7 @@ class CodeSmellDetector(ABC):
         Returns:
             List of CodeSmell objects for detected dangerous calls
         """
-        smells = []
+        smells: List[CodeSmell] = []
         ast_root = self._get_ast(code, language)
         if not ast_root:
             return smells
@@ -138,7 +138,7 @@ class CodeSmellDetector(ABC):
 
     def _check_line_patterns(
         self,
-        patterns: List[tuple] = None
+        patterns: List[tuple] | None = None
     ) -> List[CodeSmell]:
         """
         Check lines for specific patterns and report code smells.
@@ -416,7 +416,7 @@ def _get_detector(language: str) -> Optional[CodeSmellDetector]:
     """Get a cached instance of the appropriate detector for the language."""
     detector_class = _LANGUAGE_DETECTORS.get(language.lower())
     if detector_class:
-        return detector_class()
+        return detector_class()  # type: ignore[abstract]
     return None
 
 

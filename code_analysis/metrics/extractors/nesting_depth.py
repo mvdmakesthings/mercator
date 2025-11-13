@@ -170,7 +170,7 @@ class NestingDepthExtractor:
 
         nodes = []
 
-        def traverse(node: Any):
+        def traverse(node: Any) -> None:
             if hasattr(node, "type") and node.type in METHOD_NODE_TYPES:
                 nodes.append(node)
             # Continue traversing children
@@ -196,7 +196,7 @@ class NestingDepthExtractor:
         """
         max_depth = 0
 
-        def traverse(node: Any, current_depth: int = 0):
+        def traverse(node: Any, current_depth: int = 0) -> None:
             nonlocal max_depth
 
             # Check if this node is a control flow structure

@@ -4,7 +4,7 @@ metrics_summary.py
 This module provides functions for formatting and displaying codebase metrics summaries for Mercator code analysis toolkit.
 """
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from tabulate import tabulate
 
@@ -59,7 +59,7 @@ def display_metrics_summary(
     summary_lines.append("")
 
     # Group metrics by their evaluation status
-    metric_groups = {
+    metric_groups: Dict[str, List[Dict[str, Any]]] = {
         "critical": [],
         "high": [],
         "warning": [],

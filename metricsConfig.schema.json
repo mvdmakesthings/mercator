@@ -1,0 +1,163 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://mercator.dev/schemas/metricsConfig.json",
+  "title": "Mercator Metrics Configuration",
+  "description": "Configuration for code quality metrics and thresholds in Mercator code analysis toolkit",
+  "type": "object",
+  "required": ["metrics"],
+  "additionalProperties": false,
+  "properties": {
+    "metrics": {
+      "type": "object",
+      "description": "Collection of metric definitions with thresholds and severity levels",
+      "patternProperties": {
+        ".*": {
+          "type": "object",
+          "description": "Individual metric configuration",
+          "required": ["min", "max", "type"],
+          "additionalProperties": false,
+          "properties": {
+            "min": {
+              "type": "number",
+              "description": "Minimum acceptable value for this metric (ideal lower bound)"
+            },
+            "max": {
+              "type": "number",
+              "description": "Maximum acceptable value for this metric (ideal upper bound)"
+            },
+            "type": {
+              "type": "string",
+              "enum": ["average", "total", "percentage"],
+              "description": "How the metric is calculated: average across entities, total sum, or percentage"
+            },
+            "severity": {
+              "description": "Threshold values for warning/high/critical severity levels. Can be numeric or array [min, max] for range-based metrics",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "description": "Single-threshold severity levels (for metrics where higher is worse)",
+                  "required": ["warning", "high", "critical"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "warning": {
+                      "type": "number",
+                      "description": "Value at which metric triggers warning severity"
+                    },
+                    "high": {
+                      "type": "number",
+                      "description": "Value at which metric triggers high severity"
+                    },
+                    "critical": {
+                      "type": "number",
+                      "description": "Value at which metric triggers critical severity"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "description": "Range-based severity levels (for metrics with acceptable ranges)",
+                  "required": ["warning", "high", "critical"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "warning": {
+                      "type": "array",
+                      "description": "Range [min, max] for warning severity",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "high": {
+                      "type": "array",
+                      "description": "Range [min, max] for high severity",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "critical": {
+                      "type": "array",
+                      "description": "Range [min, max] for critical severity",
+                      "items": {
+                        "type": "number"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    }
+                  }
+                }
+              ]
+            },
+            "higherIsBetter": {
+              "type": "boolean",
+              "description": "If true, higher values are better (e.g., maintainability_index). Default is false (lower is better)",
+              "default": false
+            },
+            "description": {
+              "type": "string",
+              "description": "Human-readable explanation of what this metric measures"
+            }
+          }
+        }
+      }
+    },
+    "weights": {
+      "type": "object",
+      "description": "Weights for calculating overall quality score. Higher weight = more important metric",
+      "patternProperties": {
+        ".*": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Weight value for this metric (0-10 recommended)"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "metrics": {
+        "avg_cyclomatic_complexity": {
+          "min": 1,
+          "max": 10,
+          "type": "average",
+          "severity": {
+            "warning": 10,
+            "high": 20,
+            "critical": 50
+          },
+          "description": "Average cyclomatic complexity of all methods"
+        },
+        "comment_density": {
+          "min": 20,
+          "max": 40,
+          "type": "percentage",
+          "severity": {
+            "warning": [15, 45],
+            "high": [10, 50],
+            "critical": [0, 60]
+          },
+          "description": "Percentage of lines that are comments"
+        },
+        "maintainability_index": {
+          "min": 85,
+          "max": 100,
+          "type": "average",
+          "severity": {
+            "warning": 65,
+            "high": 50,
+            "critical": 20
+          },
+          "higherIsBetter": true,
+          "description": "Composite index indicating code maintainability"
+        }
+      },
+      "weights": {
+        "avg_cyclomatic_complexity": 10,
+        "comment_density": 5,
+        "maintainability_index": 10
+      }
+    }
+  ]
+}

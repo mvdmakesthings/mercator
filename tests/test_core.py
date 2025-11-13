@@ -115,10 +115,11 @@ def test_analyze_file_error_handling():
     """Test error handling when analyzing a file."""
     context = AnalysisContext.create()
 
-    # Test with non-existent file
+    # Test with non-existent file - now raises FileNotFoundError through security validation
     with pytest.raises(FileAnalysisError) as exc_info:
         analyze_file("code_samples/sample.py", context)
-    assert "No such file or directory" in str(exc_info.value)
+    # Error message indicates file not found
+    assert "File does not exist" in str(exc_info.value) or "No such file or directory" in str(exc_info.value)
 
     # Test with unsupported language
     with tempfile.NamedTemporaryFile(suffix=".unknown", mode="w+") as temp_file:
@@ -194,7 +195,8 @@ def test_analyze_files():
 
             # Should have 1 result (only python) and no errors
             assert len(results) == 1
-            assert results[0].filepath == py_file
+            # Compare resolved paths
+            assert results[0].filepath == str(Path(py_file).resolve())
             assert len(errors) == 0
 
             # Test progress callback
@@ -390,7 +392,8 @@ def test_integration():
 
             # Check results
             assert len(results) == 1
-            assert results[0].filepath == test_file
+            # Compare resolved paths
+            assert results[0].filepath == str(Path(test_file).resolve())
             assert results[0].metrics == {"test_metric": 42}
 
             # Create and check summary

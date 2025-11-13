@@ -84,10 +84,12 @@ class PythonAnalyzer(BaseAnalyzer):
         classes = []
         for node, siblings, idx, _ in self.walk_ast(root):
             if self.get_node_type(node) in self.get_class_node_types():
-                classes.append(self.extract_class_info(node, siblings, idx))
+                class_info = self.extract_class_info(node, siblings, idx)
+                if class_info is not None:
+                    classes.append(class_info)
         return classes
 
-    def extract_class_info(self, node, siblings, idx) -> ClassInfo:
+    def extract_class_info(self, node, siblings, idx) -> Optional[ClassInfo]:
         """
         Extract class information from a class definition node.
 
@@ -101,7 +103,8 @@ class PythonAnalyzer(BaseAnalyzer):
                 fields.extend(init_fields)
 
         builder = PythonClassInfoBuilder(self).with_config(PYTHON_CLASS_CONFIG)
-        return builder.extract(node, siblings, idx, post_process_method=post_process_method)
+        result: Optional[ClassInfo] = builder.extract(node, siblings, idx, post_process_method=post_process_method)
+        return result
 
     def extract_functions(self, root) -> List[FunctionInfo]:
         """
@@ -157,7 +160,7 @@ class PythonAnalyzer(BaseAnalyzer):
         Extract import dependencies from the code.
         This extracts the module names rather than individual imported names.
         """
-        deps = []
+        deps: List[str] = []
 
         for node, _, _, _ in self.walk_ast(self.ast):
             node_type = self.get_node_type(node)

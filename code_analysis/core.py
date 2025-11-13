@@ -147,6 +147,10 @@ def analyze_file(
         error_msg = f"File size validation failed for {filepath}: {e}"
         logging.error(error_msg)
         raise FileAnalysisError(str(filepath), e) from e
+    except FileNotFoundError as e:
+        error_msg = f"File not found during validation: {filepath}: {e}"
+        logging.error(error_msg)
+        raise FileAnalysisError(str(filepath), e) from e
 
     language = detect_language(filepath_str)
     analyzer_cls = AnalyzerRegistry.get_analyzer(language)
@@ -164,9 +168,10 @@ def analyze_file(
         ):
             def process_content(content: str) -> FileAnalysisResult:
                 analyzer = analyzer_cls(filepath_str, content)
-                return analyzer.analyze()
+                analysis_result: FileAnalysisResult = analyzer.analyze()
+                return analysis_result
 
-            result = stream_process_file(filepath_str, process_content)
+            result: FileAnalysisResult = stream_process_file(filepath_str, process_content)
         else:
             with open(filepath_str, "r", encoding="utf-8") as f:
                 code = f.read()
@@ -343,8 +348,8 @@ def create_analysis_summary(
         try:
             logging.debug("Attempting to calculate metrics with list: %s", file_metrics_list)
             aggregator = MetricsAggregator()
-            result = aggregator.aggregate(file_metrics_list)
-            codebase_metrics = result['metrics']
+            aggregation_result = aggregator.aggregate(file_metrics_list)
+            codebase_metrics = aggregation_result['metrics']
             logging.debug("Successfully calculated codebase metrics")
         except Exception as e:
             # Catching broad Exception here is intentional for graceful degradation:

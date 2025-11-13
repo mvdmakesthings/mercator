@@ -84,7 +84,7 @@ class ExtractorError(AnalysisError):
         raise ExtractorError("Failed to calculate cyclomatic complexity")
     """
 
-    def __init__(self, message: str, metric_name: str = None):
+    def __init__(self, message: str, metric_name: str | None = None):
         """
         Initialize ExtractorError.
 

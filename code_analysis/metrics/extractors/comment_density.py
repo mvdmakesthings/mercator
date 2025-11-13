@@ -85,6 +85,9 @@ class CommentDensityExtractor:
         if not validate_context(context):
             return {"comment_density": 0.0}
 
+        # After validation, context is guaranteed to be non-None
+        assert context is not None, "Context should not be None after validation"
+
         # Get comment_lines and total_lines from LocExtractor via context
         comment_lines = context.get("comment_lines", 0)
         total_lines = context.get("total_lines", 0)

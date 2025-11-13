@@ -156,22 +156,323 @@ Mercator follows a **plugin/registry pattern** with clear separation of concerns
 **Protocol/Interface** - `AnalyzerInterface` defines contract for analyzers
 **Configuration as Code** - `metricsConfig.json` externalizes metric thresholds
 
-## Configuration
+## Configuration Guide
 
-All configuration managed via environment variables or `.env` file (see `code_analysis/config.py`):
+Mercator's behavior is controlled through command-line arguments, environment variables, configuration files, and the `AnalysisConfig` class. This section provides comprehensive guidance on all configuration options.
+
+### Command-Line Options
+
+Available via `uv run analyze --help`:
 
 ```bash
-ANALYSIS_OUTPUT_DIR=analysis_results  # Output directory
-MAX_WORKERS=4                         # Parallel workers
-LOG_LEVEL=WARNING                     # Logging level
-CACHE_ANALYSIS=True                   # Skip re-analyzing files
+# Basic usage
+uv run analyze <directory>              # Analyze directory with defaults
+
+# Language filtering
+uv run analyze ./src --language csharp  # Analyze only C# files
+uv run analyze ./src --language python  # Analyze only Python files
+
+# Output options
+uv run analyze ./src --output-dir=./results  # Custom output directory
+uv run analyze ./src --detailed                # Enable detailed output
+
+# Verbosity control
+uv run analyze ./src -v                 # INFO level
+uv run analyze ./src -vv                # DEBUG level
+uv run analyze ./src -vvv               # All messages
+
+# Logging options
+uv run analyze ./src --log-file=analysis.log  # Log to file
+
+# Performance tuning
+uv run analyze ./src --max-workers=8           # Set worker threads
+uv run analyze ./src --chunk-size=200          # Files per batch
 ```
 
-**Metrics Configuration**: `metricsConfig.json` defines:
-- Metric min/max bounds
-- Severity thresholds (warning/high/critical)
-- Metric types (average/total/percentage)
-- Weights for overall quality score
+### Environment Variables
+
+Create a `.env` file in the project root (see `examples/.env.example`):
+
+```bash
+# Output directory for analysis results
+ANALYSIS_OUTPUT_DIR=analysis_results
+
+# Maximum number of parallel workers (default: CPU count)
+MAX_WORKERS=4
+
+# Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+LOG_LEVEL=WARNING
+
+# Cache analysis results to skip re-analyzing unchanged files
+CACHE_ANALYSIS=False
+
+# File size threshold for streaming mode (bytes)
+STREAMING_THRESHOLD=1048576  # 1MB
+
+# Number of files to process per chunk
+CHUNK_SIZE=100
+
+# Path to metrics configuration file
+METRICS_CONFIG_PATH=metricsConfig.json
+
+# Use detailed output mode
+DETAILED_OUTPUT=False
+```
+
+### metricsConfig.json Structure
+
+The `metricsConfig.json` file defines metric thresholds, severity levels, and weights for the overall quality score.
+
+**Location**: Root of repository (configurable via `METRICS_CONFIG_PATH`)
+
+**Schema**: JSON schema available at `metricsConfig.schema.json` for validation
+
+**Structure**:
+
+```json
+{
+  "metrics": {
+    "metric_name": {
+      "min": <number>,           // Ideal minimum value
+      "max": <number>,           // Ideal maximum value
+      "type": <string>,          // "average", "total", or "percentage"
+      "severity": {              // Threshold definitions
+        "warning": <number | [min, max]>,
+        "high": <number | [min, max]>,
+        "critical": <number | [min, max]>
+      },
+      "higherIsBetter": <boolean>,  // Optional: true if higher values are better
+      "description": <string>       // Human-readable explanation
+    }
+  },
+  "weights": {
+    "metric_name": <number>     // Weight for quality score (0-10 recommended)
+  }
+}
+```
+
+**Metric Types**:
+- `"average"`: Average value across all entities (e.g., avg_cyclomatic_complexity)
+- `"total"`: Sum of all values (e.g., total_lines)
+- `"percentage"`: Ratio expressed as percentage (e.g., comment_density)
+
+**Severity Thresholds**:
+- **Single Value**: For metrics where higher is worse (e.g., complexity)
+  ```json
+  "severity": {
+    "warning": 10,
+    "high": 20,
+    "critical": 50
+  }
+  ```
+- **Range**: For metrics with acceptable ranges (e.g., comment_density)
+  ```json
+  "severity": {
+    "warning": [15, 45],   // Outside 15-45% is warning
+    "high": [10, 50],      // Outside 10-50% is high
+    "critical": [0, 60]    // Outside 0-60% is critical
+  }
+  ```
+
+**Higher is Better**: For metrics like `maintainability_index`, set `"higherIsBetter": true` to invert severity logic.
+
+**Example Configurations**:
+- `examples/metricsConfig.strict.json` - Strict thresholds for high-quality code
+- `examples/metricsConfig.relaxed.json` - Relaxed thresholds for legacy code
+
+### AnalysisConfig Class
+
+The `AnalysisConfig` dataclass in `code_analysis/config.py` provides programmatic configuration:
+
+```python
+from code_analysis.config import AnalysisConfig, get_default_config
+
+# Use default singleton
+config = get_default_config()
+
+# Or create custom instance
+custom_config = AnalysisConfig(
+    max_workers=8,
+    chunk_size=200,
+    streaming_threshold=5 * 1024 * 1024,  # 5MB
+    use_streaming=True,
+    detailed_output=False,
+    language="csharp",
+    output_dir="./my_results",
+    log_level="INFO"
+)
+```
+
+**Available Options**:
+
+- **`max_workers`** (int): Number of parallel worker threads
+  - Default: CPU count (or 4 if unable to detect)
+  - Tuning: CPU-bound=cpu_count, I/O-bound=cpu_count*2, Memory-constrained=min(cpu_count, 4)
+
+- **`chunk_size`** (int): Number of files to process per batch chunk
+  - Default: 100
+  - Tuning: Large repos (>10k files)=200-500, Small repos (<1k files)=25-50, Memory-constrained=25
+
+- **`streaming_threshold`** (int): File size threshold (bytes) for streaming mode
+  - Default: 1,048,576 (1MB)
+  - Tuning: High-memory (32GB+)=5MB, Low-memory (<8GB)=512KB, Minified JS=256KB
+
+- **`use_streaming`** (bool): Enable streaming for large files
+  - Default: True
+
+- **`detailed_output`** (bool): Enable detailed output mode
+  - Default: False
+
+- **`language`** (str | None): Filter analysis to specific language
+  - Options: "csharp", "python", "javascript", "typescript", "ruby"
+
+- **`output_dir`** (str | None): Output directory for results
+  - Default: "analysis_results"
+
+- **`output_path`** (str | None): Specific output file path
+
+- **`log_level`** (str | int): Logging level
+  - Options: "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"
+  - Default: logging.WARNING
+
+- **`log_format`** (str): Log message format string
+
+- **`log_date_format`** (str): Log date format string
+
+- **`metrics_config_path`** (str): Path to metricsConfig.json
+  - Default: "metricsConfig.json"
+
+### Configuration Tuning Examples
+
+#### Large Repository (10k+ files)
+
+Optimize for throughput on large codebases:
+
+```python
+config = AnalysisConfig(
+    max_workers=os.cpu_count() * 2,  # Maximize parallelism for I/O-bound work
+    chunk_size=500,                   # Process large batches
+    streaming_threshold=5 * 1024 * 1024,  # 5MB threshold
+    log_level="WARNING"               # Reduce log noise
+)
+```
+
+Or via environment:
+```bash
+MAX_WORKERS=16
+CHUNK_SIZE=500
+STREAMING_THRESHOLD=5242880
+LOG_LEVEL=WARNING
+```
+
+#### Memory-Constrained Environment
+
+Minimize memory usage:
+
+```python
+config = AnalysisConfig(
+    max_workers=2,                    # Limit parallel processing
+    chunk_size=25,                    # Small batches
+    streaming_threshold=512 * 1024,   # 512KB threshold (aggressive streaming)
+    use_streaming=True
+)
+```
+
+Or via environment:
+```bash
+MAX_WORKERS=2
+CHUNK_SIZE=25
+STREAMING_THRESHOLD=524288
+```
+
+#### Development/Debugging
+
+Maximum verbosity for troubleshooting:
+
+```python
+config = AnalysisConfig(
+    max_workers=1,              # Single-threaded for easier debugging
+    chunk_size=10,              # Small chunks
+    log_level="DEBUG",          # Verbose logging
+    detailed_output=True
+)
+```
+
+Or via command-line:
+```bash
+uv run analyze ./src --max-workers=1 --chunk-size=10 -vv --detailed
+```
+
+#### CI/CD Pipeline
+
+Balanced for automated environments:
+
+```python
+config = AnalysisConfig(
+    max_workers=4,              # Conservative for shared runners
+    chunk_size=100,             # Standard batches
+    log_level="INFO",           # Informational logging
+    output_dir="./ci_results"
+)
+```
+
+#### Strict Quality Standards
+
+Use strict metrics for new projects:
+
+```bash
+# Copy strict configuration
+cp examples/metricsConfig.strict.json metricsConfig.json
+
+# Run analysis
+uv run analyze ./src
+```
+
+Configuration highlights:
+- Low complexity thresholds (max avg: 5)
+- Short method lengths (max avg: 15)
+- High comment requirements (25-35%)
+- Zero tolerance for dead code
+
+#### Legacy Codebase
+
+Use relaxed metrics for brownfield projects:
+
+```bash
+# Copy relaxed configuration
+cp examples/metricsConfig.relaxed.json metricsConfig.json
+
+# Run analysis
+uv run analyze ./src
+```
+
+Configuration highlights:
+- Higher complexity tolerance (max avg: 15)
+- Longer method lengths (max avg: 30)
+- Flexible comment requirements (10-50%)
+- Allows some dead code and duplication
+
+### Schema Validation
+
+Mercator validates `metricsConfig.json` against `metricsConfig.schema.json` automatically when the `jsonschema` package is installed. Validation errors provide helpful messages indicating the exact location and nature of configuration problems.
+
+**Install jsonschema**:
+```bash
+uv sync  # Included in dependencies
+```
+
+**Validation behavior**:
+- Automatically performed when loading metrics config
+- Raises `ConfigurationError` with detailed error messages on validation failure
+- Gracefully skips validation if jsonschema is unavailable (logs warning)
+- Validates metric structure, types, severity definitions, and weights
+
+**Example validation error**:
+```
+ConfigurationError: Invalid metrics configuration at 'metrics -> avg_cyclomatic_complexity -> type':
+'total' is not one of ['average', 'total', 'percentage']
+Schema path: properties -> metrics -> patternProperties -> .* -> properties -> type -> enum
+```
 
 ## Adding a New Language
 

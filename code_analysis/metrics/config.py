@@ -33,6 +33,7 @@ class ConfigLoader:
 
     _instance: Optional["ConfigLoader"] = None
     _config: Optional[MetricsConfiguration] = None
+    _config_path: str
 
     def __new__(cls, config_path: Optional[str] = None) -> "ConfigLoader":
         """Singleton pattern to ensure single config instance."""

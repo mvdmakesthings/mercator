@@ -3,6 +3,8 @@ Dependency extractor for C# using Tree-sitter AST.
 Extracts using directives, base classes/interfaces, and fully qualified type references.
 """
 # pylint: disable=line-too-long
+from typing import Set, Tuple
+
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.models import Dependency
 from code_analysis.utils.logging_utils import get_logger
@@ -17,7 +19,7 @@ class CSharpDependencyExtractor:
         self.code = code
         self.parser = get_ast_parser("csharp")
         self.tree = self.parser.parse(code)
-        self.dependencies = set()
+        self.dependencies: Set[Tuple[str, str]] = set()
 
     def extract(self):
         """Extract using directives, base classes/interfaces, and qualified type references."""

@@ -5,9 +5,10 @@ This module provides explicit registration of all built-in metric extractors.
 It should be called once at application startup (via CLI) or in test setup.
 """
 import logging
-from typing import Optional
+from typing import List, Optional
 
 from code_analysis.metrics import MetricsRegistry
+from code_analysis.metrics.protocols import MetricExtractor
 from code_analysis.metrics.extractors import (
     APISurfaceExtractor,
     CBOExtractor,
@@ -66,7 +67,7 @@ def register_default_extractors(force: bool = False) -> None:
         MetricsRegistry.clear()
 
     # List of all built-in extractors in logical order
-    extractors = [
+    extractors: List[MetricExtractor] = [
         # Foundational metrics
         LocExtractor(),
         CommentDensityExtractor(),

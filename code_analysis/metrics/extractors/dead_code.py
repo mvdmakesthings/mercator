@@ -93,6 +93,9 @@ class DeadCodeExtractor:
                 ["dead_methods", "percent_dead_methods", "dead_methods_details"]
             )
 
+        # After validation, context is guaranteed to be non-None
+        assert context is not None, "Context should not be None after validation"
+
         # Get call graph and entry points from CallGraphExtractor
         call_graph = context.get("call_graph", {})
         entry_points = context.get("entry_points", [])

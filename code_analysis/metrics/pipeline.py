@@ -49,7 +49,7 @@ class MetricsPipeline:
         5
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the metrics pipeline."""
         self.config_loader = get_config_loader()
         self.evaluator = MetricEvaluator()

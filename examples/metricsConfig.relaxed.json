@@ -1,0 +1,91 @@
+{
+  "metrics": {
+    "avg_cyclomatic_complexity": {
+      "min": 1,
+      "max": 15,
+      "type": "average",
+      "severity": {
+        "warning": 15,
+        "high": 30,
+        "critical": 50
+      },
+      "description": "Average cyclomatic complexity - relaxed for legacy code"
+    },
+    "avg_method_length": {
+      "min": 5,
+      "max": 30,
+      "type": "average",
+      "severity": {
+        "warning": 30,
+        "high": 50,
+        "critical": 100
+      },
+      "description": "Average method length - allows longer methods"
+    },
+    "comment_density": {
+      "min": 10,
+      "max": 50,
+      "type": "percentage",
+      "severity": {
+        "warning": [5, 60],
+        "high": [2, 70],
+        "critical": [0, 80]
+      },
+      "description": "Comment density - flexible requirements"
+    },
+    "maintainability_index": {
+      "min": 60,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 50,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Maintainability index - accepts lower quality code"
+    },
+    "avg_cbo": {
+      "min": 0,
+      "max": 10,
+      "type": "average",
+      "severity": {
+        "warning": 10,
+        "high": 15,
+        "critical": 25
+      },
+      "description": "Average coupling between objects - allows high coupling"
+    },
+    "duplication_ratio": {
+      "min": 0,
+      "max": 10,
+      "type": "percentage",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 30
+      },
+      "description": "Code duplication - tolerates some duplication"
+    },
+    "dead_methods": {
+      "min": 0,
+      "max": 20,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 20
+      },
+      "description": "Dead methods - allows some dead code"
+    }
+  },
+  "weights": {
+    "avg_cyclomatic_complexity": 7,
+    "avg_method_length": 5,
+    "comment_density": 3,
+    "maintainability_index": 8,
+    "avg_cbo": 6,
+    "duplication_ratio": 6,
+    "dead_methods": 5
+  }
+}
