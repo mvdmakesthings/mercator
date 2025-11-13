@@ -66,6 +66,38 @@ uv run pylint code_analysis
 uv run pylint code_analysis/core.py
 ```
 
+### Self-Analysis
+
+Mercator can analyze its own codebase to validate its analysis capabilities and track code quality metrics.
+
+```bash
+# Run full self-analysis (analyzes code_analysis/ directory)
+python scripts/self_analysis.py
+
+# Generate report from existing analysis results
+python scripts/self_analysis.py --skip-analysis
+
+# Custom output path
+python scripts/self_analysis.py --output docs/SELF_ANALYSIS.md
+```
+
+**What it does:**
+- Runs Mercator's analysis on its own `code_analysis/` directory
+- Generates comprehensive metrics report in markdown format
+- Identifies code smells, complexity hotspots, and long methods
+- Provides actionable recommendations for code improvements
+
+**When to use it:**
+- Before major releases to validate code quality
+- After significant refactoring to measure improvements
+- To demonstrate Mercator's capabilities on a real codebase
+- As a baseline for tracking technical debt over time
+
+**Generated Output:**
+- `SELF_ANALYSIS.md` - Comprehensive markdown report with executive summary, codebase metrics, code smells, and recommendations
+
+See the generated [SELF_ANALYSIS.md](../SELF_ANALYSIS.md) for a sample report.
+
 ## Architecture
 
 ### High-Level Design
