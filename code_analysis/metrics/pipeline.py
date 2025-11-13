@@ -149,10 +149,24 @@ class MetricsPipeline:
 
             except MetricCalculationError as e:
                 error_msg = f"Metric calculation error in {e.metric_name}: {str(e)}"
-                logger.error(error_msg)
+                logger.error(error_msg, exc_info=True)
+                errors.append(error_msg)
+
+            except (ValueError, TypeError, KeyError, AttributeError, ImportError) as e:
+                # Specific exceptions from extractor execution:
+                # - ValueError: Invalid input/calculations
+                # - TypeError: Type mismatches in extractor logic
+                # - KeyError: Missing required keys in data structures
+                # - AttributeError: Missing attributes on objects
+                # - ImportError: Missing dependencies for specialized extractors
+                error_msg = f"Extractor error in {name}: {str(e)}"
+                logger.error(error_msg, exc_info=True)
                 errors.append(error_msg)
 
             except Exception as e:
+                # Catch remaining exceptions for plugin-style extractor architecture:
+                # Extractors can be third-party or custom, so unexpected errors are possible.
+                # Continue analysis with other extractors rather than failing completely.
                 error_msg = f"Unexpected error in {name}: {str(e)}"
                 logger.error(error_msg, exc_info=True)
                 errors.append(error_msg)
@@ -252,8 +266,28 @@ class MetricsPipeline:
                 errors=[],
             )
 
-        except Exception as e:
+        except (ValueError, TypeError, KeyError, ZeroDivisionError, RuntimeError) as e:
+            # Specific exceptions from aggregation and evaluation:
+            # - ValueError: Invalid metric values or calculations
+            # - TypeError: Type mismatches in aggregation logic
+            # - KeyError: Missing expected metric keys
+            # - ZeroDivisionError: Division by zero in calculations
+            # - RuntimeError: General runtime errors during aggregation
             error_msg = f"Failed to aggregate metrics: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            return CodebaseMetricsResult(
+                total_files=len(file_metrics),
+                metrics={},
+                evaluations=[],
+                distributions={},
+                errors=[error_msg],
+            )
+
+        except Exception as e:
+            # Catch remaining exceptions for robustness:
+            # Config loading, evaluation, or unexpected aggregation errors.
+            # Return empty result rather than crashing the entire analysis.
+            error_msg = f"Unexpected error during aggregation: {str(e)}"
             logger.error(error_msg, exc_info=True)
             return CodebaseMetricsResult(
                 total_files=len(file_metrics),

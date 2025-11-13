@@ -5,15 +5,13 @@ This module provides functionality to analyze C# source code files.
 It extracts information about classes, methods, namespaces, and dependencies.
 """
 
-from typing import List, Optional, Set
+from typing import List, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer, AnalyzerConfig
 from code_analysis.extractors.dependency_csharp import CSharpDependencyExtractor
 from code_analysis.models import (
     ClassInfo,
-    Documentation,
     FieldInfo,
-    FileAnalysisResult,
     FunctionInfo,
     MethodParameter,
 )

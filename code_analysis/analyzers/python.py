@@ -14,9 +14,7 @@ from code_analysis.models import (
     ClassInfo,
     Documentation,
     FieldInfo,
-    FileAnalysisResult,
     FunctionInfo,
-    MethodParameter,
 )
 
 # Python parameter extraction configuration
@@ -164,53 +162,54 @@ class PythonAnalyzer(BaseAnalyzer):
         for node, _, _, _ in self.walk_ast(self.ast):
             node_type = self.get_node_type(node)
 
-            # Regular import (import x, import y as z)
             if node_type == "import_statement":
-                for child in self.get_node_children(node):
-                    if self.get_node_type(child) == "dotted_name":
-                        module_name = self.get_text(child).split('.')[0]  # Get the root module
-                        if module_name not in deps:
-                            deps.append(module_name)
-                    elif self.get_node_type(child) == "aliased_import":
-                        # For aliased imports like "import x as y"
-                        for subchild in self.get_node_children(child):
-                            if self.get_node_type(subchild) == "dotted_name":
-                                module_name = self.get_text(subchild).split('.')[0]
-                                if module_name not in deps:
-                                    deps.append(module_name)
-                                break
-
-            # From import (from x import y, from x.y import z)
+                self._extract_from_import_statement(node, deps)
             elif node_type == "import_from_statement":
-                # Get the module being imported from
-                # The first dotted_name or identifier (that's not "import") is the module
-                module = None
-                children = self.get_node_children(node)
-
-                for i, child in enumerate(children):
-                    child_type = self.get_node_type(child)
-
-                    # Get the module name (including relative imports)
-                    if child_type in ["dotted_name", "identifier", "relative_import"]:
-                        # Make sure it's not after an "import" keyword or aliased_import
-                        # Also check it's not an "import" keyword node itself
-                        child_text = self.get_text(child).strip()
-                        if child_text and child_text != "import":
-                            # Check if next sibling is "import" keyword - if so, this is the module
-                            # or if we haven't seen "import" yet in previous siblings
-                            has_seen_import = any(
-                                self.get_text(children[j]).strip() == "import"
-                                for j in range(i)
-                            )
-                            if not has_seen_import:
-                                # Strip leading dots for relative imports (e.g., ".local_module" -> "local_module")
-                                module = child_text.lstrip('.')
-                                break
-
-                if module and module not in deps:
-                    deps.append(module)
+                self._extract_from_import_from_statement(node, deps)
 
         return deps
+
+    def _extract_from_import_statement(self, node, deps):
+        """Extract dependencies from regular import statements (import x, import y as z)."""
+        for child in self.get_node_children(node):
+            child_type = self.get_node_type(child)
+            if child_type == "dotted_name":
+                module_name = self.get_text(child).split('.')[0]
+                if module_name not in deps:
+                    deps.append(module_name)
+            elif child_type == "aliased_import":
+                self._extract_from_aliased_import(child, deps)
+
+    def _extract_from_aliased_import(self, node, deps):
+        """Extract dependencies from aliased imports (import x as y)."""
+        for subchild in self.get_node_children(node):
+            if self.get_node_type(subchild) == "dotted_name":
+                module_name = self.get_text(subchild).split('.')[0]
+                if module_name not in deps:
+                    deps.append(module_name)
+                break
+
+    def _extract_from_import_from_statement(self, node, deps):
+        """Extract dependencies from 'from x import y' statements."""
+        children = self.get_node_children(node)
+
+        for i, child in enumerate(children):
+            child_type = self.get_node_type(child)
+
+            if child_type in ["dotted_name", "identifier", "relative_import"]:
+                child_text = self.get_text(child).strip()
+                if child_text and child_text != "import":
+                    # Check if we haven't seen "import" keyword yet in previous siblings
+                    has_seen_import = any(
+                        self.get_text(children[j]).strip() == "import"
+                        for j in range(i)
+                    )
+                    if not has_seen_import:
+                        # Strip leading dots for relative imports
+                        module = child_text.lstrip('.')
+                        if module and module not in deps:
+                            deps.append(module)
+                        break
 
     def get_documentation(self, node, siblings, idx) -> Optional[Documentation]:
         """

@@ -6,6 +6,7 @@ Handles different metric types (totals, averages, maxes, etc.) and
 calculates statistical distributions.
 """
 
+import json
 import logging
 import statistics
 from typing import Any, Dict, List
@@ -72,10 +73,18 @@ class MetricsAggregator:
         # Load configuration to determine metric types
         try:
             config = self.config_loader.load()
-        except Exception as e:
-            # Catching broad Exception here is intentional for graceful degradation:
-            # Config loading can fail, but aggregation can still proceed with default behavior.
+        except (FileNotFoundError, json.JSONDecodeError, ValueError) as e:
+            # Specific config loading exceptions:
+            # - FileNotFoundError: Config file missing
+            # - json.JSONDecodeError: Invalid JSON syntax
+            # - ValueError: Validation errors in config structure
+            # Graceful degradation: aggregation proceeds with default behavior
             logger.warning(f"Failed to load config, using defaults: {e}", exc_info=True)
+            config = None
+        except Exception as e:
+            # Catch remaining exceptions for robustness:
+            # Config loading can fail in unexpected ways (permissions, encoding, etc.)
+            logger.warning(f"Unexpected config loading error, using defaults: {e}", exc_info=True)
             config = None
 
         # Collect all metric names
@@ -148,12 +157,21 @@ class MetricsAggregator:
                         p95=self._percentile(values, 95),
                         std_dev=statistics.stdev(values) if len(values) > 1 else 0.0,
                     )
-                except Exception as e:
-                    # Catching broad Exception here is intentional:
-                    # Distribution calculation can fail for various reasons (insufficient data, outliers, etc.)
+                except (statistics.StatisticsError, ValueError, ZeroDivisionError) as e:
+                    # Specific exceptions from statistics calculations:
+                    # - StatisticsError: Insufficient data or invalid statistical operations
+                    # - ValueError: Invalid values in calculations
+                    # - ZeroDivisionError: Division by zero in percentile calculations
                     # Skip this distribution and continue with others.
                     logger.warning(
                         f"Failed to calculate distribution for {metric_name}: {e}",
+                        exc_info=True
+                    )
+                except Exception as e:
+                    # Catch remaining exceptions for robustness:
+                    # Unexpected errors in distribution calculations shouldn't stop aggregation
+                    logger.warning(
+                        f"Unexpected error calculating distribution for {metric_name}: {e}",
                         exc_info=True
                     )
 

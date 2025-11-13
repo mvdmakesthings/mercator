@@ -2,7 +2,7 @@
 Analyzer for JavaScript source files.
 """
 
-from typing import Any, List, Optional
+from typing import List
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.analyzers.utils import (
@@ -12,11 +12,8 @@ from code_analysis.analyzers.utils import (
 )
 from code_analysis.models import (
     ClassInfo,
-    Documentation,
     FieldInfo,
-    FileAnalysisResult,
     FunctionInfo,
-    MethodParameter,
 )
 
 # JavaScript parameter extraction configuration
@@ -166,15 +163,36 @@ class JavaScriptAnalyzer(BaseAnalyzer):
 
     def extract_function_info(self, node, siblings, idx) -> FunctionInfo:
         """
-        Extract function information from a function declaration node.
+        Extract function information from a function or method declaration node.
+        Detects static, async, getter, and setter modifiers for methods.
         """
         func_name = None
         func_doc = self.get_documentation(node, siblings, idx)
         parameters = []
+        is_static = False
+        is_async = False
+        attributes = []
 
+        # Check for modifiers by examining the node text and children
+        # In JavaScript, "static" and "async" are keywords that appear before the method name
+        node_text = self.get_text(node)
+
+        # Simple approach: check if the node text starts with these keywords
+        # This works because Tree-sitter preserves the original text
+        if node_text.strip().startswith('static'):
+            is_static = True
+        if 'async' in node_text.split('(')[0]:  # Check if 'async' appears before parameters
+            is_async = True
+
+        # Check for getter/setter by examining child nodes
+        # Tree-sitter represents these as 'get' or 'set' child nodes in method_definition
         for child in self.get_node_children(node):
             child_type = self.get_node_type(child)
-            if child_type in ("identifier", "property_identifier"):
+            if child_type == "get":
+                attributes.append("getter")
+            elif child_type == "set":
+                attributes.append("setter")
+            elif child_type in ("identifier", "property_identifier"):
                 func_name = self.get_text(child)
             elif child_type == "formal_parameters":
                 parameters = self.get_parameters(child)
@@ -185,6 +203,9 @@ class JavaScriptAnalyzer(BaseAnalyzer):
             doc=func_doc,
             metrics=None,
             parameters=parameters,
+            is_static=is_static,
+            is_async=is_async,
+            attributes=attributes if attributes else None,
         )
 
     def get_parameters(self, node) -> list:

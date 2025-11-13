@@ -354,3 +354,694 @@ end'''
     method = test_class.methods[0]
     assert method.name == "test_method"
     assert len(method.parameters) == 2
+
+
+def test_class_methods():
+    """Test extraction of Ruby class methods (static methods)."""
+    code = '''class MathUtils
+  # Instance method
+  def add(a, b)
+    a + b
+  end
+
+  # Class method using self.method_name
+  def self.multiply(a, b)
+    a * b
+  end
+
+  # Class method using ClassName.method_name
+  def MathUtils.divide(a, b)
+    a / b
+  end
+end
+
+class StringUtils
+  # Singleton class syntax for class methods
+  class << self
+    def upcase(str)
+      str.upcase
+    end
+
+    def downcase(str)
+      str.downcase
+    end
+  end
+
+  # Instance method
+  def reverse(str)
+    str.reverse
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    # Find MathUtils class
+    math_utils = next((c for c in classes if c.name == "MathUtils"), None)
+    assert math_utils is not None, "MathUtils class should be extracted"
+
+    # Check instance method
+    add_method = next((m for m in math_utils.methods if "add" in m.name), None)
+    assert add_method is not None, "add method should be extracted"
+    assert add_method.is_static is False, "add should be an instance method"
+
+    # Check self.method_name class method
+    multiply_method = next((m for m in math_utils.methods if "multiply" in m.name), None)
+    assert multiply_method is not None, "multiply method should be extracted"
+    assert multiply_method.is_static is True, "self.multiply should be a class method"
+
+    # Check ClassName.method_name class method
+    divide_method = next((m for m in math_utils.methods if "divide" in m.name), None)
+    assert divide_method is not None, "divide method should be extracted"
+    assert divide_method.is_static is True, "MathUtils.divide should be a class method"
+
+    # Find StringUtils class
+    string_utils = next((c for c in classes if c.name == "StringUtils"), None)
+    assert string_utils is not None, "StringUtils class should be extracted"
+
+    # Check instance method
+    reverse_method = next((m for m in string_utils.methods if "reverse" in m.name), None)
+    assert reverse_method is not None, "reverse method should be extracted"
+    assert reverse_method.is_static is False, "reverse should be an instance method"
+
+
+def test_module_mixins():
+    """Test extraction of modules and mixins (include/extend)."""
+    code = '''module Walkable
+  def walk
+    puts "Walking"
+  end
+end
+
+module Flyable
+  def fly
+    puts "Flying"
+  end
+end
+
+class Bird
+  include Walkable
+  include Flyable
+
+  def chirp
+    puts "Chirp"
+  end
+end
+
+class Penguin
+  include Walkable
+  # Penguins can't fly
+
+  def swim
+    puts "Swimming"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    # Should extract classes (modules may or may not be extracted as classes)
+    bird = next((c for c in classes if c.name == "Bird"), None)
+    assert bird is not None, "Bird class should be extracted"
+    assert len(bird.methods) >= 1  # At least chirp method
+
+    penguin = next((c for c in classes if c.name == "Penguin"), None)
+    assert penguin is not None, "Penguin class should be extracted"
+    assert len(penguin.methods) >= 1  # At least swim method
+
+
+def test_attr_accessor():
+    """Test extraction of attr_accessor, attr_reader, attr_writer."""
+    code = '''class Person
+  attr_accessor :name, :age
+  attr_reader :id
+  attr_writer :password
+
+  def initialize(id)
+    @id = id
+    @name = ""
+    @age = 0
+    @password = ""
+  end
+
+  def details
+    "#{@name}, #{@age}"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    person = classes[0]
+    assert person.name == "Person"
+
+    # Should extract initialize and details methods at minimum
+    method_names = [m.name for m in person.methods]
+    assert "initialize" in method_names
+    assert "details" in method_names
+
+    # attr_accessor/reader/writer may or may not create additional methods
+    # depending on how the analyzer handles them
+
+
+def test_complex_inheritance_chain():
+    """Test complex inheritance chains in Ruby."""
+    code = '''class LivingThing
+  def alive?
+    true
+  end
+end
+
+class Animal < LivingThing
+  def eat
+    "Eating"
+  end
+end
+
+class Mammal < Animal
+  def warm_blooded?
+    true
+  end
+end
+
+class Dog < Mammal
+  def bark
+    "Woof"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    result = analyzer.analyze()
+
+    assert len(result.classes) == 4
+
+    # Check inheritance chain is captured
+    class_dict = {c.name: c for c in result.classes}
+
+    living_thing = class_dict.get("LivingThing")
+    assert living_thing is not None
+
+    animal = class_dict.get("Animal")
+    assert animal is not None
+    # Note: Ruby analyzer may or may not capture bases
+
+    mammal = class_dict.get("Mammal")
+    assert mammal is not None
+
+    dog = class_dict.get("Dog")
+    assert dog is not None
+
+
+def test_block_parameters():
+    """Test extraction of methods with block parameters."""
+    code = '''class Collection
+  def initialize(items)
+    @items = items
+  end
+
+  def each(&block)
+    @items.each(&block)
+  end
+
+  def map(&block)
+    @items.map(&block)
+  end
+
+  def select(&block)
+    @items.select(&block)
+  end
+
+  def process
+    yield if block_given?
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    collection = classes[0]
+    assert collection.name == "Collection"
+
+    # Should extract all methods
+    method_names = [m.name for m in collection.methods]
+    assert "each" in method_names
+    assert "map" in method_names
+    assert "select" in method_names
+    assert "process" in method_names
+
+    # Block parameters may or may not be captured depending on implementation
+    each_method = next((m for m in collection.methods if m.name == "each"), None)
+    assert each_method is not None
+
+
+def test_operator_overloading():
+    """Test extraction of operator overloading methods."""
+    code = '''class Vector
+  attr_reader :x, :y
+
+  def initialize(x, y)
+    @x = x
+    @y = y
+  end
+
+  def +(other)
+    Vector.new(@x + other.x, @y + other.y)
+  end
+
+  def -(other)
+    Vector.new(@x - other.x, @y - other.y)
+  end
+
+  def ==(other)
+    @x == other.x && @y == other.y
+  end
+
+  def to_s
+    "(#{@x}, #{@y})"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    vector = classes[0]
+    assert vector.name == "Vector"
+
+    # Should extract operator methods
+    method_names = [m.name for m in vector.methods]
+    assert len(method_names) >= 4  # initialize, to_s, and operators
+
+
+def test_singleton_class():
+    """Test extraction of singleton class methods."""
+    code = '''class Configuration
+  @settings = {}
+
+  class << self
+    def set(key, value)
+      @settings[key] = value
+    end
+
+    def get(key)
+      @settings[key]
+    end
+
+    def reset
+      @settings = {}
+    end
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    # Should extract Configuration class
+    config = next((c for c in classes if c.name == "Configuration"), None)
+    assert config is not None
+
+
+def test_method_visibility():
+    """Test extraction of methods with different visibility levels."""
+    code = '''class Account
+  def initialize(balance)
+    @balance = balance
+  end
+
+  def deposit(amount)
+    @balance += amount
+  end
+
+  def withdraw(amount)
+    return false if amount > @balance
+    @balance -= amount
+    true
+  end
+
+  private
+
+  def calculate_interest
+    @balance * 0.05
+  end
+
+  def audit_log(message)
+    puts "[AUDIT] #{message}"
+  end
+
+  protected
+
+  def internal_transfer(other_account, amount)
+    withdraw(amount)
+    other_account.deposit(amount)
+  end
+
+  public
+
+  def balance
+    @balance
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    account = classes[0]
+    assert account.name == "Account"
+
+    # Should extract all methods regardless of visibility
+    method_names = [m.name for m in account.methods]
+    assert "initialize" in method_names
+    assert "deposit" in method_names
+    assert "withdraw" in method_names
+    assert len(method_names) >= 6  # All methods should be extracted
+
+
+def test_method_aliasing():
+    """Test extraction of methods with aliases."""
+    code = '''class Calculator
+  def add(a, b)
+    a + b
+  end
+
+  alias_method :plus, :add
+  alias :sum :add
+
+  def multiply(a, b)
+    a * b
+  end
+
+  alias times multiply
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    calc = classes[0]
+    assert calc.name == "Calculator"
+
+    # Should extract original methods at minimum
+    method_names = [m.name for m in calc.methods]
+    assert "add" in method_names
+    assert "multiply" in method_names
+
+
+def test_multiple_assignments():
+    """Test extraction with multiple assignment patterns."""
+    code = '''class Point
+  def initialize(x, y)
+    @x, @y = x, y
+  end
+
+  def coordinates
+    [@x, @y]
+  end
+
+  def move_to(x, y)
+    @x, @y = x, y
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    point = classes[0]
+    assert point.name == "Point"
+    assert len(point.methods) == 3
+
+
+def test_string_interpolation():
+    """Test that methods with string interpolation work correctly."""
+    code = '''class Greeter
+  def initialize(name)
+    @name = name
+  end
+
+  def greet
+    "Hello, #{@name}!"
+  end
+
+  def formal_greet(title)
+    "Good day, #{title} #{@name}"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    greeter = classes[0]
+    assert greeter.name == "Greeter"
+    assert len(greeter.methods) == 3
+
+
+def test_exception_handling():
+    """Test extraction of methods with exception handling."""
+    code = '''class FileProcessor
+  def process_file(filename)
+    begin
+      File.read(filename)
+    rescue Errno::ENOENT => e
+      puts "File not found: #{e.message}"
+    rescue => e
+      puts "Error: #{e.message}"
+    ensure
+      puts "Processing complete"
+    end
+  end
+
+  def safe_divide(a, b)
+    a / b
+  rescue ZeroDivisionError
+    Float::INFINITY
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    processor = classes[0]
+    assert processor.name == "FileProcessor"
+    assert len(processor.methods) == 2
+
+
+def test_optional_parameters():
+    """Test extraction of methods with optional and default parameters."""
+    code = '''def greet(name, greeting = "Hello", punctuation = "!")
+  "#{greeting}, #{name}#{punctuation}"
+end
+
+class Options
+  def configure(host, port = 8080, secure = false)
+    @host = host
+    @port = port
+    @secure = secure
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    result = analyzer.analyze()
+
+    # Check function with defaults
+    greet = next((f for f in result.functions if f.name == "greet"), None)
+    assert greet is not None
+    assert len(greet.parameters) >= 1
+
+    # Check method with defaults
+    options = result.classes[0]
+    configure = options.methods[0]
+    assert configure.name == "configure"
+    assert len(configure.parameters) >= 1
+
+
+def test_keyword_arguments():
+    """Test extraction of methods with keyword arguments."""
+    code = '''class Person
+  def initialize(name:, age:, city: "Unknown")
+    @name = name
+    @age = age
+    @city = city
+  end
+
+  def update(name: nil, age: nil, city: nil)
+    @name = name if name
+    @age = age if age
+    @city = city if city
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    person = classes[0]
+    assert person.name == "Person"
+    assert len(person.methods) == 2
+
+
+def test_heredoc_strings():
+    """Test that heredoc strings don't break extraction."""
+    code = '''class Template
+  def render
+    <<~HTML
+      <html>
+        <body>
+          <h1>Hello</h1>
+        </body>
+      </html>
+    HTML
+  end
+
+  def sql_query
+    <<~SQL
+      SELECT * FROM users
+      WHERE active = true
+      ORDER BY created_at DESC
+    SQL
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    template = classes[0]
+    assert template.name == "Template"
+    assert len(template.methods) == 2
+
+
+def test_class_inheritance_simple():
+    """Test extraction of Ruby classes with simple inheritance."""
+    code = '''class Animal
+  def speak
+    puts "Some sound"
+  end
+end
+
+class Dog < Animal
+  def speak
+    puts "Woof"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 2
+
+    # Check Animal class (no inheritance)
+    animal_class = next((c for c in classes if c.name == "Animal"), None)
+    assert animal_class is not None, "Animal class should be extracted"
+    assert animal_class.bases is None or animal_class.bases == [], "Animal should have no base classes"
+
+    # Check Dog class (inherits from Animal)
+    dog_class = next((c for c in classes if c.name == "Dog"), None)
+    assert dog_class is not None, "Dog class should be extracted"
+    assert dog_class.bases is not None, "Dog should have base classes"
+    assert len(dog_class.bases) == 1, "Dog should have exactly one base class"
+    assert dog_class.bases[0] == "Animal", "Dog should inherit from Animal"
+
+
+def test_class_inheritance_namespaced():
+    """Test extraction of Ruby classes with namespaced inheritance."""
+    code = '''module Animals
+  class Mammal
+    def breathe
+      puts "Breathing"
+    end
+  end
+end
+
+class Cat < Animals::Mammal
+  def meow
+    puts "Meow"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    # Find Cat class
+    cat_class = next((c for c in classes if c.name == "Cat"), None)
+    assert cat_class is not None, "Cat class should be extracted"
+    assert cat_class.bases is not None, "Cat should have base classes"
+    assert len(cat_class.bases) == 1, "Cat should have exactly one base class"
+    assert cat_class.bases[0] == "Animals::Mammal", "Cat should inherit from Animals::Mammal"
+
+
+def test_class_no_inheritance():
+    """Test extraction of Ruby classes without inheritance."""
+    code = '''class StandaloneClass
+  def method1
+    42
+  end
+
+  def method2
+    "hello"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    standalone_class = classes[0]
+    assert standalone_class.name == "StandaloneClass"
+    assert standalone_class.bases is None or standalone_class.bases == [], "StandaloneClass should have no base classes"
+
+
+def test_multiple_classes_mixed_inheritance():
+    """Test extraction of multiple classes with mixed inheritance patterns."""
+    code = '''class BaseClass
+  def base_method
+    "base"
+  end
+end
+
+class DerivedClass < BaseClass
+  def derived_method
+    "derived"
+  end
+end
+
+class AnotherStandalone
+  def standalone_method
+    "standalone"
+  end
+end
+
+class NamespacedDerived < Module::Parent
+  def namespaced_method
+    "namespaced"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 4
+
+    # Check BaseClass (no inheritance)
+    base_class = next((c for c in classes if c.name == "BaseClass"), None)
+    assert base_class is not None
+    assert base_class.bases is None or base_class.bases == []
+
+    # Check DerivedClass (inherits from BaseClass)
+    derived_class = next((c for c in classes if c.name == "DerivedClass"), None)
+    assert derived_class is not None
+    assert derived_class.bases == ["BaseClass"]
+
+    # Check AnotherStandalone (no inheritance)
+    standalone_class = next((c for c in classes if c.name == "AnotherStandalone"), None)
+    assert standalone_class is not None
+    assert standalone_class.bases is None or standalone_class.bases == []
+
+    # Check NamespacedDerived (inherits from Module::Parent)
+    namespaced_class = next((c for c in classes if c.name == "NamespacedDerived"), None)
+    assert namespaced_class is not None
+    assert namespaced_class.bases == ["Module::Parent"]

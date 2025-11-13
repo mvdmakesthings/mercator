@@ -7,7 +7,7 @@ It defines common functionality and interfaces that all analyzers should impleme
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Dict, Generator, List, Optional, Tuple, TypeVar, Union
+from typing import Any, Generator, List, Optional, Tuple, TypeVar
 
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
@@ -228,10 +228,10 @@ class BaseAnalyzer(ABC):
         """
         class_name = None
         doc = self.get_documentation(node, siblings, idx)
-        methods = []
-        fields = []
-        base_types = []
-        
+        methods: List[Any] = []
+        fields: List[Any] = []
+        base_types: List[str] = []
+
         # Language-specific class info extraction to be implemented by subclasses
         return ClassInfo(
             name=class_name or "",
@@ -255,8 +255,8 @@ class BaseAnalyzer(ABC):
         """
         func_name = None
         func_doc = self.get_documentation(node, siblings, idx)
-        parameters = []
-        
+        parameters: List[Any] = []
+
         # Language-specific function info extraction to be implemented by subclasses
         return FunctionInfo(
             name=func_name or "",
@@ -666,7 +666,7 @@ class BaseAnalyzer(ABC):
         if field_node_types is None:
             field_node_types = ["field_declaration", "property_declaration", "variable_declaration"]
 
-        fields = []
+        fields: List[Any] = []
 
         # Walk through class body looking for field declarations
         for child in self.get_node_children(class_node):

@@ -452,7 +452,7 @@ class ClassInfoBuilder:
         node: Any,
         siblings: List[Any],
         idx: int,
-        post_process_method: Optional[Callable[[Any, List[Any]], None]] = None
+        post_process_method: Optional[Callable[[Any, List[Any], Any], None]] = None
     ) -> Any:
         """
         Extract class information from AST node using configuration.
@@ -462,7 +462,7 @@ class ClassInfoBuilder:
             siblings: List of sibling nodes for documentation
             idx: Index in siblings list
             post_process_method: Optional callback to post-process each method.
-                Called with (method, fields_list) to allow field extraction from methods.
+                Called with (method, fields_list, member_node) to allow field extraction from methods.
 
         Returns:
             ClassInfo object with extracted information
@@ -478,9 +478,9 @@ class ClassInfoBuilder:
 
         class_name = None
         doc = self.analyzer.get_documentation(node, siblings, idx)
-        methods = []
-        fields = []
-        base_types = []
+        methods: List[Any] = []
+        fields: List[Any] = []
+        base_types: List[str] = []
 
         # Iterate through children to extract information
         for child in self.analyzer.get_node_children(node):
