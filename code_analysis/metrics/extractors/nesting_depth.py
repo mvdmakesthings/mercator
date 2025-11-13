@@ -28,6 +28,11 @@ unlike regex-based approaches which are fragile and language-specific.
 from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 from code_analysis.utils.extractor_helpers import (
     create_empty_metrics_result,
     safe_divide,
@@ -112,6 +117,11 @@ class NestingDepthExtractor:
             - max_nesting_depth: Maximum depth found across all methods
             - avg_nesting_depth: Average depth across all methods
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         if ast_root is None:
             # Without AST, we can't accurately measure nesting depth
             # Return conservative estimates

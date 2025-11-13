@@ -8,7 +8,7 @@ from typing import Any, Dict
 
 from tabulate import tabulate
 
-from code_analysis.config import settings
+from code_analysis.config import get_default_config
 
 
 def display_metrics_summary(
@@ -30,7 +30,8 @@ def display_metrics_summary(
         return "No codebase metrics available."
 
     try:
-        metrics_config = settings.load_metrics_config()["metrics"]
+        config = get_default_config()
+        metrics_config = config.load_metrics_config()["metrics"]
     except (ValueError, TypeError) as e:
         # Handle specific exceptions instead of broad Exception
         metrics_config = {}

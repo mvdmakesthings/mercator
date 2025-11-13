@@ -1141,3 +1141,353 @@ def test_default_public_access():
     method = next((m for m in default_class.methods if m.name == "method"), None)
     assert method is not None
     assert method.access == "public"
+
+
+def test_decorator_extraction_on_class():
+    """Test extraction of decorators on class declarations."""
+    code = '''@Entity
+@Table("users")
+class User {
+    name: string;
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    user_class = classes[0]
+    assert user_class.name == "User"
+    assert user_class.attributes is not None
+    assert len(user_class.attributes) >= 1
+    # Should have at least one decorator extracted
+    assert any("@Entity" in attr or "@Table" in attr for attr in user_class.attributes)
+
+
+def test_decorator_extraction_on_methods():
+    """Test extraction of decorators on method declarations."""
+    code = '''class Controller {
+    @Get("/users")
+    @Auth("admin")
+    getUsers(): User[] {
+        return [];
+    }
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    controller_class = classes[0]
+    get_users = next((m for m in controller_class.methods if m.name == "getUsers"), None)
+    assert get_users is not None
+    assert get_users.attributes is not None
+    assert len(get_users.attributes) >= 1
+    # Should have decorators extracted
+    assert any("@Get" in attr or "@Auth" in attr for attr in get_users.attributes)
+
+
+def test_decorator_extraction_on_fields():
+    """Test extraction of decorators on field declarations."""
+    code = '''class User {
+    @Column()
+    @Index()
+    email: string;
+
+    @Column({ nullable: true })
+    phoneNumber: string;
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    user_class = classes[0]
+    assert user_class.fields is not None
+
+    email_field = next((f for f in user_class.fields if f.name == "email"), None)
+    assert email_field is not None
+    assert email_field.attributes is not None
+    assert len(email_field.attributes) >= 1
+    # Should have decorators extracted
+    assert any("@Column" in attr or "@Index" in attr for attr in email_field.attributes)
+
+
+def test_generic_constraints():
+    """Test extraction of generic type constraints."""
+    code = '''interface Identifiable {
+    id: string;
+}
+
+class Repository<T extends Identifiable> {
+    items: T[];
+}
+
+class AdvancedRepo<T extends Identifiable, U extends T> {
+    process(item: U): T {
+        return item;
+    }
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    # Find Repository class
+    repo = next((c for c in classes if c.name == "Repository"), None)
+    assert repo is not None
+    assert repo.generics is not None
+    assert len(repo.generics) == 1
+    # Should include the constraint
+    assert "extends" in repo.generics[0].lower()
+    assert "Identifiable" in repo.generics[0]
+
+    # Find AdvancedRepo class
+    advanced = next((c for c in classes if c.name == "AdvancedRepo"), None)
+    assert advanced is not None
+    assert advanced.generics is not None
+    assert len(advanced.generics) == 2
+    # Both generics should have constraints
+    assert any("extends" in g.lower() for g in advanced.generics)
+
+
+def test_interface_with_methods_and_properties():
+    """Test that interfaces extract both methods and properties correctly."""
+    code = '''interface IUserService {
+    users: User[];
+    currentUser: User;
+
+    getUser(id: string): User;
+    createUser(data: UserData): User;
+    deleteUser(id: string): void;
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    interface = classes[0]
+    assert interface.name == "IUserService"
+    assert interface.kind == "interface"
+
+    # Should have properties
+    assert interface.fields is not None
+    assert len(interface.fields) >= 2
+    assert any(f.name == "users" for f in interface.fields)
+    assert any(f.name == "currentUser" for f in interface.fields)
+
+    # Should have methods
+    assert len(interface.methods) >= 3
+    method_names = [m.name for m in interface.methods]
+    assert "getUser" in method_names
+    assert "createUser" in method_names
+    assert "deleteUser" in method_names
+
+
+def test_complex_generic_constraints():
+    """Test extraction of complex generic constraints with multiple bounds."""
+    code = '''class Container<T extends Serializable & Comparable> {
+    item: T;
+}
+
+interface Repository<K extends string | number, V extends object> {
+    get(key: K): V;
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    container = next((c for c in classes if c.name == "Container"), None)
+    assert container is not None
+    assert container.generics is not None
+    assert len(container.generics) >= 1
+    # Should capture the constraint
+    assert "extends" in container.generics[0].lower()
+
+
+def test_multiple_decorators_on_single_element():
+    """Test extraction of multiple decorators on a single class/method/field."""
+    code = '''@Injectable()
+@Singleton()
+@Log()
+class Service {
+    @Validate()
+    @Transform()
+    data: string;
+
+    @Async()
+    @Retry(3)
+    @Timeout(5000)
+    async process(): Promise<void> {}
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    service_class = classes[0]
+
+    # Class should have multiple decorators
+    assert service_class.attributes is not None
+    assert len(service_class.attributes) >= 2
+
+    # Field should have multiple decorators
+    data_field = next((f for f in service_class.fields if f.name == "data"), None)
+    assert data_field is not None
+    assert data_field.attributes is not None
+    assert len(data_field.attributes) >= 2
+
+    # Method should have multiple decorators
+    process_method = next((m for m in service_class.methods if m.name == "process"), None)
+    assert process_method is not None
+    assert process_method.attributes is not None
+    assert len(process_method.attributes) >= 2
+
+
+def test_tsdoc_comment_extraction():
+    """Test extraction of TSDoc comments (JSDoc-style)."""
+    code = '''/**
+ * User entity class
+ * @description Represents a user in the system
+ */
+class User {
+    /**
+     * User's email address
+     */
+    email: string;
+
+    /**
+     * Get the user's full name
+     * @returns Full name as string
+     */
+    getFullName(): string {
+        return this.firstName + " " + this.lastName;
+    }
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    result = analyzer.analyze()
+
+    assert len(result.classes) == 1
+    user_class = result.classes[0]
+
+    # Class should have documentation
+    assert user_class.doc is not None
+
+    # Field should have documentation
+    email_field = next((f for f in user_class.fields if f.name == "email"), None)
+    if email_field:
+        assert email_field.doc is not None
+
+    # Method should have documentation
+    get_name_method = next((m for m in user_class.methods if m.name == "getFullName"), None)
+    if get_name_method:
+        assert get_name_method.doc is not None
+
+
+def test_const_type_parameters():
+    """Test extraction of const type parameters (TypeScript 5.0+)."""
+    code = '''function identity<const T>(value: T): T {
+    return value;
+}
+
+class Box<const T> {
+    value: T;
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    functions = analyzer.extract_functions(analyzer.ast)
+
+    # Should extract function even with const type parameter
+    assert len(functions) >= 1
+    identity_fn = next((f for f in functions if f.name == "identity"), None)
+    assert identity_fn is not None
+
+
+def test_feature_parity_summary():
+    """Comprehensive test validating feature parity with C# analyzer."""
+    # Note: tree-sitter-typescript has a parser limitation where decorators on methods
+    # inside abstract classes cause syntax errors, so we test with a regular class
+    code = '''/**
+ * Generic repository with constraints
+ */
+class BaseRepository<T extends Entity, TId extends string | number> {
+    /**
+     * Collection of items
+     */
+    @Inject()
+    protected readonly items: T[];
+
+    /**
+     * Find entity by ID
+     * @param id - The entity ID
+     * @returns The found entity or null
+     */
+    @Cache()
+    public findById(id: TId): T | null {
+        return null;
+    }
+
+    /**
+     * Save entity
+     */
+    @Transaction()
+    private async save(entity: T): Promise<void> {
+        // implementation
+    }
+}
+
+/**
+ * User service interface
+ */
+interface IUserService<T> {
+    getUser(id: string): T;
+    users: T[];
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    result = analyzer.analyze()
+
+    assert len(result.classes) >= 1
+
+    # Find the BaseRepository class
+    base_repo = next((c for c in result.classes if c.name == "BaseRepository"), None)
+    assert base_repo is not None
+
+    # Verify all features:
+    # 1. Generic constraints
+    assert base_repo.generics is not None
+    assert len(base_repo.generics) == 2
+    assert any("extends" in g for g in base_repo.generics)
+
+    # 2. Documentation
+    assert base_repo.doc is not None
+
+    # 3. Fields with access modifiers, decorators
+    items_field = next((f for f in base_repo.fields if f.name == "items"), None)
+    if items_field:
+        assert items_field.access is not None
+        assert "protected" in items_field.access.lower()
+        assert "readonly" in items_field.access.lower()
+        # Field should have decorator
+        assert items_field.attributes is not None
+        assert len(items_field.attributes) >= 1
+
+    # 4. Methods with access modifiers, decorators
+    find_by_id = next((m for m in base_repo.methods if m.name == "findById"), None)
+    assert find_by_id is not None
+    assert find_by_id.access == "public"
+    # Method should have decorator
+    assert find_by_id.attributes is not None
+    assert len(find_by_id.attributes) >= 1
+
+    save_method = next((m for m in base_repo.methods if m.name == "save"), None)
+    assert save_method is not None
+    assert save_method.access == "private"
+    # Method should have decorator
+    assert save_method.attributes is not None
+    assert len(save_method.attributes) >= 1
+
+    # 5. Interface extraction
+    interface = next((c for c in result.classes if c.name == "IUserService"), None)
+    assert interface is not None
+    assert interface.kind == "interface"
+    assert interface.generics is not None

@@ -54,6 +54,11 @@ from typing import Any, Dict, List, Optional, Set
 
 from code_analysis.models import ClassInfo, FieldInfo, FunctionInfo
 from code_analysis.utils.extractor_helpers import safe_divide
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class LCOMExtractor:
@@ -99,6 +104,11 @@ class LCOMExtractor:
             - avg_lcom: Average LCOM across all classes
             - lcom_per_class: Dict of class name -> LCOM value
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         lcom_per_class: Dict[str, int] = {}
         all_lcom_values: List[int] = []
 

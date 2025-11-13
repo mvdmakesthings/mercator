@@ -32,6 +32,11 @@ from code_analysis.utils.extractor_helpers import (
     create_empty_metrics_result,
     safe_divide,
 )
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class DeadCodeExtractor:
@@ -77,6 +82,11 @@ class DeadCodeExtractor:
             - percent_dead_methods: Percentage of dead methods (0-100)
             - dead_methods_details: List of {class, method} for each dead method
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         # Validate context and return empty result if invalid
         if not validate_context(context, ["call_graph", "entry_points"]):
             return create_empty_metrics_result(

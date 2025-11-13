@@ -39,6 +39,11 @@ from code_analysis.utils.extractor_helpers import (
     create_empty_metrics_result,
     safe_divide,
 )
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class FanInOutExtractor:
@@ -86,6 +91,11 @@ class FanInOutExtractor:
             - max_fan_out: Highest fan-out value
             - avg_fan_out: Average fan-out value
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         # Validate context and return empty result if invalid
         if not validate_context(context, ["call_graph"]):
             return create_empty_metrics_result(

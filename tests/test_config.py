@@ -7,16 +7,28 @@ in the configuration system.
 
 import json
 import logging
+import os
 import tempfile
 from pathlib import Path
 
 import pytest
 
-from code_analysis.config import AnalysisConfig
+from code_analysis.config import (
+    AnalysisConfig,
+    get_default_config,
+    reset_default_config,
+)
 
 
 class TestAnalysisConfig:
     """Test suite for AnalysisConfig."""
+
+    @pytest.fixture(autouse=True)
+    def reset_config(self):
+        """Reset default config before and after each test for isolation."""
+        reset_default_config()
+        yield
+        reset_default_config()
 
     def test_config_invalid_log_level(self):
         """Test configuration with invalid log level string."""
@@ -170,7 +182,9 @@ class TestAnalysisConfig:
         """Test that default configuration values are set correctly."""
         config = AnalysisConfig()
 
-        assert config.max_workers == 4
+        # max_workers should be CPU count or 4
+        expected_workers = os.cpu_count() or 4
+        assert config.max_workers == expected_workers
         assert config.chunk_size == 100
         assert config.streaming_threshold == 1024 * 1024
         assert config.use_streaming is True
@@ -180,3 +194,46 @@ class TestAnalysisConfig:
         assert config.output_path is None
         assert config.log_level == logging.WARNING
         assert config.metrics_config_path == "metricsConfig.json"
+
+    def test_factory_pattern(self):
+        """Test that factory pattern creates singleton instance."""
+        config1 = get_default_config()
+        config2 = get_default_config()
+
+        # Should be the same instance
+        assert config1 is config2
+
+    def test_factory_pattern_persists_changes(self):
+        """Test that changes to singleton persist across calls."""
+        config1 = get_default_config()
+        config1.language = "python"
+        config1.chunk_size = 200
+
+        config2 = get_default_config()
+        assert config2.language == "python"
+        assert config2.chunk_size == 200
+
+    def test_reset_default_config(self):
+        """Test that reset_default_config creates fresh instance."""
+        config1 = get_default_config()
+        config1.language = "python"
+        config1.chunk_size = 200
+
+        reset_default_config()
+
+        config2 = get_default_config()
+        # Should be a new instance with defaults
+        assert config2 is not config1
+        assert config2.language is None
+        assert config2.chunk_size == 100
+
+    def test_max_workers_uses_cpu_count(self):
+        """Test that max_workers defaults to CPU count."""
+        config = AnalysisConfig()
+        expected_workers = os.cpu_count() or 4
+        assert config.max_workers == expected_workers
+
+    def test_max_workers_override(self):
+        """Test that max_workers can be overridden."""
+        config = AnalysisConfig(max_workers=8)
+        assert config.max_workers == 8

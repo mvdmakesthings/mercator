@@ -2,7 +2,7 @@
 Analyzer for JavaScript source files.
 """
 
-from typing import List
+from typing import List, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.analyzers.utils import (
@@ -12,6 +12,7 @@ from code_analysis.analyzers.utils import (
 )
 from code_analysis.models import (
     ClassInfo,
+    Documentation,
     FieldInfo,
     FunctionInfo,
 )
@@ -56,16 +57,31 @@ class JavaScriptClassInfoBuilder(ClassInfoBuilder):
         this.field assignments in the constructor.
         """
         field_name = None
+        is_static = False
+        decorators = []
+
+        # Check if field is static
+        node_text = self.analyzer.get_text(field_node)
+        if node_text.strip().startswith('static'):
+            is_static = True
+
         for fchild in self.analyzer.get_node_children(field_node):
-            if self.analyzer.get_node_type(fchild) == "property_identifier":
+            child_type = self.analyzer.get_node_type(fchild)
+            if child_type in ("property_identifier", "private_property_identifier"):
                 field_name = self.analyzer.get_text(fchild)
-                break
+            elif child_type == "decorator":
+                decorators.append(self.analyzer._extract_decorator(fchild))
+
         if field_name and field_name not in self.field_names:
             self.field_names.add(field_name)
+            access_modifier = self.analyzer._detect_access_modifier(field_name)
             return FieldInfo(
                 name=field_name,
                 type=None,  # JavaScript is dynamically typed
                 doc=self.analyzer.get_documentation(field_node, siblings, idx),
+                access=access_modifier,
+                is_static=is_static,
+                attributes=decorators if decorators else None,
             )
         return None
 
@@ -100,7 +116,7 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         Extract class information from a class declaration node.
 
         Uses JavaScriptClassInfoBuilder with custom base type handling and
-        constructor field extraction.
+        constructor field extraction. Also extracts decorators.
         """
         def post_process_method(method, fields, member_node):
             """Extract fields from constructor method."""
@@ -116,6 +132,15 @@ class JavaScriptAnalyzer(BaseAnalyzer):
 
         # Extract class info using builder
         class_info = builder.extract(node, siblings, idx, post_process_method=post_process_method)
+
+        # Extract class-level decorators
+        decorators = []
+        for child in self.get_node_children(node):
+            if self.get_node_type(child) == "decorator":
+                decorators.append(self._extract_decorator(child))
+
+        if decorators:
+            class_info.attributes = decorators
 
         # Post-process base types to handle member_expression and call_expression
         # which the generic builder doesn't handle
@@ -165,6 +190,7 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         """
         Extract function information from a function or method declaration node.
         Detects static, async, getter, and setter modifiers for methods.
+        Also extracts decorators and access modifiers.
         """
         func_name = None
         func_doc = self.get_documentation(node, siblings, idx)
@@ -172,6 +198,8 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         is_static = False
         is_async = False
         attributes = []
+        decorators = []
+        access_modifier = None
 
         # Check for modifiers by examining the node text and children
         # In JavaScript, "static" and "async" are keywords that appear before the method name
@@ -192,10 +220,14 @@ class JavaScriptAnalyzer(BaseAnalyzer):
                 attributes.append("getter")
             elif child_type == "set":
                 attributes.append("setter")
-            elif child_type in ("identifier", "property_identifier"):
+            elif child_type in ("identifier", "property_identifier", "private_property_identifier"):
                 func_name = self.get_text(child)
+                # Detect access modifier from naming conventions
+                access_modifier = self._detect_access_modifier(func_name)
             elif child_type == "formal_parameters":
                 parameters = self.get_parameters(child)
+            elif child_type == "decorator":
+                decorators.append(self._extract_decorator(child))
 
         return FunctionInfo(
             name=func_name or "",
@@ -205,7 +237,8 @@ class JavaScriptAnalyzer(BaseAnalyzer):
             parameters=parameters,
             is_static=is_static,
             is_async=is_async,
-            attributes=attributes if attributes else None,
+            attributes=(decorators + attributes) if (decorators or attributes) else None,
+            access=access_modifier,
         )
 
     def get_parameters(self, node) -> list:
@@ -222,6 +255,30 @@ class JavaScriptAnalyzer(BaseAnalyzer):
             List of MethodParameter objects
         """
         return self._extract_parameters_generic(node, JAVASCRIPT_PARAM_CONFIG)
+
+    def get_documentation(self, node, siblings, idx) -> Optional[Documentation]:
+        """
+        Extract documentation for a node, parsing JSDoc format.
+
+        Overrides base class to parse JSDoc comments properly.
+
+        Args:
+            node: AST node
+            siblings: List of sibling nodes
+            idx: Index of the node in its siblings list
+
+        Returns:
+            Documentation object if found, None otherwise
+        """
+        if not self.config.extract_documentation:
+            return None
+
+        # Look for preceding comment
+        if idx > 0 and self.get_node_type(siblings[idx - 1]) == "comment":
+            comment_text = self.get_text(siblings[idx - 1]).strip()
+            return self._parse_jsdoc(comment_text)
+
+        return None
 
     def extract_dependencies(self) -> List[str]:
         """
@@ -249,3 +306,107 @@ class JavaScriptAnalyzer(BaseAnalyzer):
                     deps.append(node_text)
 
         return deps
+
+    def _detect_access_modifier(self, name: str) -> Optional[str]:
+        """
+        Detect access modifier based on JavaScript naming conventions.
+
+        JavaScript uses naming conventions for private members:
+        - Starting with # (ES2022 private fields): private
+        - Starting with _ (convention): private
+        - Otherwise: public
+
+        Args:
+            name: The name of the field or method
+
+        Returns:
+            Access modifier string or None
+        """
+        if not name:
+            return None
+
+        if name.startswith('#'):
+            return "private"
+        elif name.startswith('_'):
+            return "private"
+        else:
+            return "public"
+
+    def _extract_decorator(self, decorator_node) -> str:
+        """
+        Extract decorator information from a decorator node.
+
+        Decorators in JavaScript/TypeScript appear as @decorator or @decorator(args).
+
+        Args:
+            decorator_node: AST node for the decorator
+
+        Returns:
+            String representation of the decorator
+        """
+        # Get the full text of the decorator, including @ symbol
+        decorator_text = self.get_text(decorator_node)
+
+        # For more detailed extraction, we could parse the decorator's structure
+        # but for now, just return the full text
+        return decorator_text
+
+    def _parse_jsdoc(self, doc_text: str) -> Optional[Documentation]:
+        """
+        Parse JSDoc comments to extract documentation.
+
+        JSDoc format:
+        /**
+         * Description
+         * @param {type} name - description
+         * @returns {type} description
+         */
+
+        Args:
+            doc_text: Raw documentation text
+
+        Returns:
+            Documentation object with parsed content
+        """
+        if not doc_text:
+            return None
+
+        # Remove comment markers
+        lines = doc_text.split('\n')
+        cleaned_lines = []
+
+        for line in lines:
+            # Remove leading/trailing whitespace and comment markers
+            line = line.strip()
+            if line.startswith('/**') or line.startswith('*/'):
+                continue
+            if line.startswith('*'):
+                line = line[1:].strip()
+            cleaned_lines.append(line)
+
+        # Join lines and split into summary and details
+        full_text = '\n'.join(cleaned_lines).strip()
+
+        if not full_text:
+            return None
+
+        # Split into summary (first paragraph) and details (rest)
+        paragraphs = full_text.split('\n\n', 1)
+        summary = paragraphs[0].strip()
+        details = paragraphs[1].strip() if len(paragraphs) > 1 else None
+
+        # Extract @tags into details if present
+        if '@' in summary:
+            # Find first @tag
+            at_index = summary.find('@')
+            if at_index > 0:
+                details = summary[at_index:].strip()
+                summary = summary[:at_index].strip()
+            else:
+                details = summary
+                summary = "Documentation available"
+
+        return Documentation(
+            summary=summary or "No description",
+            details=details
+        )

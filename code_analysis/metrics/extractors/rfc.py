@@ -25,6 +25,11 @@ languages, avoiding regex false positives for constructors, property accesses, e
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 from code_analysis.utils.extractor_helpers import (
     create_empty_metrics_result,
     safe_divide,
@@ -88,6 +93,11 @@ class RFCExtractor:
             - avg_rfc: Average RFC value
             - rfc_per_class: Per-class RFC values
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         if not classes:
             return create_empty_metrics_result(["max_rfc", "avg_rfc", "rfc_per_class"])
 

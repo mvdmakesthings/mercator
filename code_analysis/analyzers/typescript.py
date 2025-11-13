@@ -53,10 +53,11 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         # Call parent implementation to get base class info
         class_info = super().extract(node, siblings, idx, post_process_method)
 
-        # Extract TypeScript-specific generics (<T, U, etc.>)
+        # Extract TypeScript-specific generics (<T, U, etc.>) with constraints
         generics = []
         base_types = []
         is_abstract = False
+        attributes = []
         node_type = self.analyzer.get_node_type(node)
 
         # Check if this is an abstract class or interface
@@ -72,11 +73,17 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             if child_type == "abstract":
                 is_abstract = True
 
-            # Extract generics from type_parameters
+            # Extract decorators (TypeScript attributes)
+            elif child_type == "decorator":
+                decorator_text = self._extract_decorator(child)
+                if decorator_text:
+                    attributes.append(decorator_text)
+
+            # Extract generics from type_parameters with constraints
             elif child_type == "type_parameters":
                 for param in self.analyzer.get_node_children(child):
                     if self.analyzer.get_node_type(param) == "type_parameter":
-                        generics.append(self.analyzer.get_text(param))
+                        generics.append(self._extract_generic_with_constraint(param))
 
             # Extract base classes from class_heritage
             elif child_type == "class_heritage":
@@ -91,7 +98,68 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         class_info.generics = generics if generics else None
         class_info.bases = base_types if base_types else class_info.bases
         class_info.is_abstract = is_abstract
+        class_info.attributes = attributes if attributes else None
         return class_info
+
+    def _extract_decorator(self, decorator_node):
+        """
+        Extract decorator text from a decorator node.
+
+        Args:
+            decorator_node: AST node representing a decorator
+
+        Returns:
+            String representation of the decorator (e.g., "@Entity")
+        """
+        # Get the decorator content (skip the @ symbol by getting children)
+        for child in self.analyzer.get_node_children(decorator_node):
+            child_type = self.analyzer.get_node_type(child)
+            if child_type == "identifier":
+                return f"@{self.analyzer.get_text(child)}"
+            elif child_type == "call_expression":
+                # Decorator with arguments: @decorator(args)
+                return f"@{self.analyzer.get_text(child)}"
+            elif child_type == "member_expression":
+                # Decorator like @module.decorator
+                return f"@{self.analyzer.get_text(child)}"
+        return None
+
+    def _extract_generic_with_constraint(self, type_param_node):
+        """
+        Extract generic type parameter with optional constraint.
+
+        Args:
+            type_param_node: AST node representing a type_parameter
+
+        Returns:
+            String representation of generic (e.g., "T" or "T extends BaseType")
+        """
+        param_name = None
+        constraint = None
+
+        for child in self.analyzer.get_node_children(type_param_node):
+            child_type = self.analyzer.get_node_type(child)
+            if child_type == "type_identifier":
+                param_name = self.analyzer.get_text(child)
+            elif child_type == "constraint":
+                # Extract the constraint type (what follows "extends")
+                # The constraint node contains the actual type, not "extends" keyword
+                # For complex types (intersections, unions), get the full text
+                constraint_children = self.analyzer.get_node_children(child)
+                if constraint_children:
+                    # Get the first non-keyword child (could be intersection_type, union_type, etc.)
+                    for constraint_child in constraint_children:
+                        constraint_child_type = self.analyzer.get_node_type(constraint_child)
+                        # Skip the "extends" keyword node if present
+                        if constraint_child_type not in {"extends"}:
+                            constraint = self.analyzer.get_text(constraint_child)
+                            break
+
+        if param_name:
+            if constraint:
+                return f"{param_name} extends {constraint}"
+            return param_name
+        return self.analyzer.get_text(type_param_node)
 
     def _extract_field(self, field_node, siblings, idx):
         """
@@ -109,6 +177,27 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         field_type = None
         access = None
         is_readonly = False
+        attributes = []
+
+        # Extract documentation
+        doc = self.analyzer.get_documentation(field_node, siblings, idx)
+
+        # Look at preceding siblings for decorators (they come before the field in TypeScript)
+        if siblings and idx > 0:
+            # Look backwards from current position to find decorators
+            i = idx - 1
+            while i >= 0:
+                sibling = siblings[i]
+                sibling_type = self.analyzer.get_node_type(sibling)
+                if sibling_type == "decorator":
+                    # Decorators are found in reverse order, so insert at beginning
+                    decorator_text = self._extract_decorator_from_field(sibling)
+                    if decorator_text:
+                        attributes.insert(0, decorator_text)
+                    i -= 1
+                else:
+                    # Stop when we hit a non-decorator
+                    break
 
         for child in self.analyzer.get_node_children(field_node):
             child_type = self.analyzer.get_node_type(child)
@@ -121,11 +210,45 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
                 access = self._extract_access_modifier(child)
             elif child_type == "readonly":
                 is_readonly = True
+            elif child_type == "decorator":
+                # Some decorators may be children
+                decorator_text = self._extract_decorator_from_field(child)
+                if decorator_text:
+                    attributes.append(decorator_text)
 
         access = self._format_access_string(access, is_readonly)
 
         if field_name:
-            return FieldInfo(name=field_name, type=field_type, access=access, doc=None)
+            return FieldInfo(
+                name=field_name,
+                type=field_type,
+                access=access,
+                doc=doc,
+                attributes=attributes if attributes else None
+            )
+        return None
+
+    def _extract_decorator_from_field(self, decorator_node):
+        """
+        Extract decorator text from a field decorator node.
+
+        Args:
+            decorator_node: AST node representing a decorator
+
+        Returns:
+            String representation of the decorator (e.g., "@Column")
+        """
+        # Get the decorator content (skip the @ symbol by getting children)
+        for child in self.analyzer.get_node_children(decorator_node):
+            child_type = self.analyzer.get_node_type(child)
+            if child_type == "identifier":
+                return f"@{self.analyzer.get_text(child)}"
+            elif child_type == "call_expression":
+                # Decorator with arguments: @decorator(args)
+                return f"@{self.analyzer.get_text(child)}"
+            elif child_type == "member_expression":
+                # Decorator like @module.decorator
+                return f"@{self.analyzer.get_text(child)}"
         return None
 
     def _extract_field_type(self, type_annotation_node):
@@ -184,6 +307,24 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         # Check node type to determine if it's an abstract method
         node_type = self.get_node_type(node)
         is_abstract = node_type in ("abstract_method_signature", "method_signature")
+        attributes = []
+
+        # Look at preceding siblings for decorators (they come before the method in TypeScript)
+        if siblings and idx > 0:
+            # Look backwards from current position to find decorators
+            i = idx - 1
+            while i >= 0:
+                sibling = siblings[i]
+                sibling_type = self.get_node_type(sibling)
+                if sibling_type == "decorator":
+                    # Decorators are found in reverse order, so insert at beginning
+                    decorator_text = self._extract_decorator_text(sibling)
+                    if decorator_text:
+                        attributes.insert(0, decorator_text)
+                    i -= 1
+                else:
+                    # Stop when we hit a non-decorator
+                    break
 
         # Add TypeScript-specific features like return type and access modifiers
         for child in self.get_node_children(node):
@@ -192,6 +333,12 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
             # Check for abstract modifier
             if child_type == "abstract":
                 is_abstract = True
+
+            # Extract decorators from children (some decorators may be children)
+            elif child_type == "decorator":
+                decorator_text = self._extract_decorator_text(child)
+                if decorator_text:
+                    attributes.append(decorator_text)
 
             elif child_type == "type_annotation":
                 # Skip the colon, get the actual return type
@@ -223,7 +370,34 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         # Set the abstract flag
         func_info.is_abstract = is_abstract
 
+        # Set attributes if any decorators were found
+        if attributes:
+            func_info.attributes = attributes
+
         return func_info
+
+    def _extract_decorator_text(self, decorator_node):
+        """
+        Extract decorator text from a decorator node.
+
+        Args:
+            decorator_node: AST node representing a decorator
+
+        Returns:
+            String representation of the decorator (e.g., "@readonly")
+        """
+        # Get the decorator content (skip the @ symbol by getting children)
+        for child in self.get_node_children(decorator_node):
+            child_type = self.get_node_type(child)
+            if child_type == "identifier":
+                return f"@{self.get_text(child)}"
+            elif child_type == "call_expression":
+                # Decorator with arguments: @decorator(args)
+                return f"@{self.get_text(child)}"
+            elif child_type == "member_expression":
+                # Decorator like @module.decorator
+                return f"@{self.get_text(child)}"
+        return None
 
     def get_parameters(self, node) -> list:
         """

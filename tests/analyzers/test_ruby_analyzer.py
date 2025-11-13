@@ -12,7 +12,7 @@ def test_ruby_analyzer_initialization():
     """Test Ruby analyzer initialization."""
     analyzer = RubyAnalyzer("/test/file.rb", "")
     assert analyzer.get_language() == "ruby"
-    assert analyzer.get_class_node_types() == ["class"]
+    assert analyzer.get_class_node_types() == ["class", "module"]
 
 
 def test_class_extraction():
@@ -718,6 +718,23 @@ end'''
     assert "withdraw" in method_names
     assert len(method_names) >= 6  # All methods should be extracted
 
+    # Check access modifiers are correctly assigned
+    initialize_method = next((m for m in account.methods if m.name == "initialize"), None)
+    assert initialize_method is not None
+    assert initialize_method.access == "public"
+
+    calculate_interest_method = next((m for m in account.methods if m.name == "calculate_interest"), None)
+    assert calculate_interest_method is not None
+    assert calculate_interest_method.access == "private"
+
+    internal_transfer_method = next((m for m in account.methods if m.name == "internal_transfer"), None)
+    assert internal_transfer_method is not None
+    assert internal_transfer_method.access == "protected"
+
+    balance_method = next((m for m in account.methods if m.name == "balance"), None)
+    assert balance_method is not None
+    assert balance_method.access == "public"
+
 
 def test_method_aliasing():
     """Test extraction of methods with aliases."""
@@ -1045,3 +1062,367 @@ end'''
     namespaced_class = next((c for c in classes if c.name == "NamespacedDerived"), None)
     assert namespaced_class is not None
     assert namespaced_class.bases == ["Module::Parent"]
+
+
+def test_attr_accessor_extraction():
+    """Test extraction of attr_accessor, attr_reader, attr_writer as synthetic fields."""
+    code = '''class Person
+  attr_accessor :name, :age
+  attr_reader :id
+  attr_writer :password
+
+  def initialize(id)
+    @id = id
+    @name = ""
+    @age = 0
+    @password = ""
+  end
+
+  def details
+    "#{@name}, #{@age}"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    person = classes[0]
+    assert person.name == "Person"
+
+    # Check that attr_accessor/reader/writer are extracted as fields
+    assert person.fields is not None
+    field_names = [f.name for f in person.fields]
+
+    # Should have fields for @name, @age, @id, @password
+    assert "@name" in field_names
+    assert "@age" in field_names
+    assert "@id" in field_names
+    assert "@password" in field_names
+
+    # Check properties
+    name_field = next((f for f in person.fields if f.name == "@name"), None)
+    assert name_field is not None
+    assert name_field.is_property is True
+    assert name_field.access == "public"
+
+    id_field = next((f for f in person.fields if f.name == "@id"), None)
+    assert id_field is not None
+    assert id_field.is_property is True
+
+    password_field = next((f for f in person.fields if f.name == "@password"), None)
+    assert password_field is not None
+    assert password_field.is_property is True
+
+
+def test_module_extraction():
+    """Test extraction of Ruby modules."""
+    code = '''# Walkable module
+# Provides walking functionality
+module Walkable
+  def walk
+    puts "Walking"
+  end
+
+  def run
+    puts "Running"
+  end
+end
+
+# Flyable module
+module Flyable
+  def fly
+    puts "Flying"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    # Modules should be extracted as classes with kind="module"
+    assert len(classes) == 2
+
+    walkable = next((c for c in classes if c.name == "Walkable"), None)
+    assert walkable is not None
+    assert walkable.kind == "module"
+    assert len(walkable.methods) == 2
+    assert walkable.doc is not None
+    assert "Walkable module" in walkable.doc.summary
+
+    flyable = next((c for c in classes if c.name == "Flyable"), None)
+    assert flyable is not None
+    assert flyable.kind == "module"
+    assert len(flyable.methods) == 1
+
+
+def test_module_mixins():
+    """Test extraction of classes with module includes/extends."""
+    code = '''module Walkable
+  def walk
+    puts "Walking"
+  end
+end
+
+module Flyable
+  def fly
+    puts "Flying"
+  end
+end
+
+class Bird
+  include Walkable
+  include Flyable
+  extend Comparable
+
+  def chirp
+    puts "Chirp"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    # Find Bird class
+    bird = next((c for c in classes if c.name == "Bird"), None)
+    assert bird is not None
+    assert bird.kind == "class"
+
+    # Check that included/extended modules are tracked in namespace
+    assert bird.namespace is not None
+    assert "include Walkable" in bird.namespace
+    assert "include Flyable" in bird.namespace
+    assert "extend Comparable" in bird.namespace
+
+
+def test_singleton_class_methods():
+    """Test extraction of methods from singleton class (class << self) blocks."""
+    code = '''class Configuration
+  @settings = {}
+
+  class << self
+    def set(key, value)
+      @settings[key] = value
+    end
+
+    def get(key)
+      @settings[key]
+    end
+
+    private
+
+    def reset
+      @settings = {}
+    end
+  end
+
+  def instance_method
+    "instance"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    config = classes[0]
+    assert config.name == "Configuration"
+
+    # Check that singleton class methods are extracted as static
+    method_names = [m.name for m in config.methods]
+    assert "set" in method_names
+    assert "get" in method_names
+    assert "reset" in method_names
+    assert "instance_method" in method_names
+
+    # Verify singleton methods are marked as static
+    set_method = next((m for m in config.methods if m.name == "set"), None)
+    assert set_method is not None
+    assert set_method.is_static is True
+    assert set_method.access == "public"
+
+    reset_method = next((m for m in config.methods if m.name == "reset"), None)
+    assert reset_method is not None
+    assert reset_method.is_static is True
+    assert reset_method.access == "private"
+
+    # Instance method should not be static
+    instance_method = next((m for m in config.methods if m.name == "instance_method"), None)
+    assert instance_method is not None
+    assert instance_method.is_static is False
+
+
+def test_rdoc_comments():
+    """Test extraction of RDoc-style documentation."""
+    code = '''=begin
+This is a multi-line RDoc comment
+for the Person class.
+
+It can span multiple lines.
+=end
+class Person
+  # Initialize a new person
+  # @param name [String] the person's name
+  # @param age [Integer] the person's age
+  def initialize(name, age)
+    @name = name
+    @age = age
+  end
+
+  # Get the person's greeting
+  # @return [String] a greeting message
+  def greet
+    "Hello, I'm #{@name}"
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    person = classes[0]
+    assert person.name == "Person"
+
+    # Check class-level documentation
+    assert person.doc is not None
+    assert "multi-line RDoc comment" in person.doc.summary
+
+    # Check method documentation
+    initialize_method = next((m for m in person.methods if m.name == "initialize"), None)
+    assert initialize_method is not None
+    assert initialize_method.doc is not None
+    assert "Initialize a new person" in initialize_method.doc.summary
+    assert "@param name" in initialize_method.doc.summary
+
+    greet_method = next((m for m in person.methods if m.name == "greet"), None)
+    assert greet_method is not None
+    assert greet_method.doc is not None
+    assert "greeting" in greet_method.doc.summary.lower()
+
+
+def test_comprehensive_ruby_features():
+    """Test a comprehensive example with all Ruby analyzer features."""
+    code = '''# Animal module
+# Provides common animal behaviors
+module Animal
+  def eat
+    puts "Eating"
+  end
+end
+
+# Pet module
+module Pet
+  def play
+    puts "Playing"
+  end
+end
+
+# Dog class
+# A dog is an animal and a pet
+class Dog
+  include Animal
+  include Pet
+
+  attr_accessor :name, :age
+  attr_reader :breed
+
+  def initialize(name, breed)
+    @name = name
+    @breed = breed
+    @age = 0
+  end
+
+  # Instance method
+  def bark
+    puts "Woof!"
+  end
+
+  # Class method
+  def self.species
+    "Canis familiaris"
+  end
+
+  private
+
+  def secret_method
+    "secret"
+  end
+
+  protected
+
+  def protected_method
+    "protected"
+  end
+
+  class << self
+    def create_puppy(name, breed)
+      new(name, breed)
+    end
+
+    private
+
+    def internal_class_method
+      "internal"
+    end
+  end
+end'''
+
+    analyzer = RubyAnalyzer("/test/file.rb", code)
+    result = analyzer.analyze()
+
+    # Check modules
+    modules = [c for c in result.classes if c.kind == "module"]
+    assert len(modules) == 2
+
+    # Check Dog class
+    dog_classes = [c for c in result.classes if c.name == "Dog"]
+    assert len(dog_classes) == 1
+    dog = dog_classes[0]
+
+    # Verify class properties
+    assert dog.kind == "class"
+    assert dog.doc is not None
+    assert "Dog class" in dog.doc.summary
+
+    # Verify module mixins
+    assert dog.namespace is not None
+    assert "include Animal" in dog.namespace
+    assert "include Pet" in dog.namespace
+
+    # Verify fields (attr_accessor/reader)
+    assert dog.fields is not None
+    field_names = [f.name for f in dog.fields]
+    assert "@name" in field_names
+    assert "@age" in field_names
+    assert "@breed" in field_names
+
+    # Verify methods
+    method_names = [m.name for m in dog.methods]
+    assert "initialize" in method_names
+    assert "bark" in method_names
+    assert "species" in method_names
+    assert "secret_method" in method_names
+    assert "protected_method" in method_names
+    assert "create_puppy" in method_names
+    assert "internal_class_method" in method_names
+
+    # Verify access modifiers
+    bark_method = next((m for m in dog.methods if m.name == "bark"), None)
+    assert bark_method.access == "public"
+
+    secret_method = next((m for m in dog.methods if m.name == "secret_method"), None)
+    assert secret_method.access == "private"
+
+    protected_method = next((m for m in dog.methods if m.name == "protected_method"), None)
+    assert protected_method.access == "protected"
+
+    # Verify static methods
+    species_method = next((m for m in dog.methods if m.name == "species"), None)
+    assert species_method.is_static is True
+
+    create_puppy_method = next((m for m in dog.methods if m.name == "create_puppy"), None)
+    assert create_puppy_method.is_static is True
+    assert create_puppy_method.access == "public"
+
+    internal_method = next((m for m in dog.methods if m.name == "internal_class_method"), None)
+    assert internal_method.is_static is True
+    assert internal_method.access == "private"

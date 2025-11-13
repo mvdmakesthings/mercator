@@ -23,6 +23,11 @@ including:
 from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 from code_analysis.utils.extractor_helpers import (
     create_empty_metrics_result,
     safe_divide,
@@ -84,6 +89,11 @@ class MethodLengthExtractor:
             - avg_method_length: Average method length across all methods
             - method_length_per_class: Dict mapping class names to total method lines
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         # If AST is not available, fall back to signature-based estimation
         if ast_root is None:
             return self._estimate_from_signatures(classes, functions)

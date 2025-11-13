@@ -14,14 +14,13 @@ import re
 from colorama import Fore, Style, init
 import tabulate
 
-from code_analysis.config import (
-    settings as config_settings,
-)  # Renamed to avoid conflict
+from code_analysis.config import get_default_config
 from code_analysis.core import (
     analyze_files,
     create_analysis_summary,
     AnalysisContext,
 )
+from code_analysis.metrics.registration import register_default_extractors
 from code_analysis.metrics_summary import display_metrics_summary
 from code_analysis.utils.logging_utils import (
     get_cli_logger,
@@ -137,6 +136,10 @@ def main():
     """
     Main entry point for the CLI.
     """
+    # Register all built-in metric extractors
+    # This must be called before any analysis is performed
+    register_default_extractors()
+
     parser = argparse.ArgumentParser(description="Mercator Code Analysis Toolkit")
     parser.add_argument(
         "--language",
@@ -229,31 +232,32 @@ def main():
     # Start timer
     start_time = time.time()
 
-    # Update global settings
-    config_settings.language = args.language
-    config_settings.chunk_size = args.chunk_size
-    config_settings.output_dir = os.path.join(args.directory, "analysis_output")
+    # Get configuration instance
+    config = get_default_config()
+    config.language = args.language
+    config.chunk_size = args.chunk_size
+    config.output_dir = os.path.join(args.directory, "analysis_output")
 
     # Create output directory if it doesn't exist
-    if config_settings.output_dir:
-        os.makedirs(config_settings.output_dir, exist_ok=True)
+    if config.output_dir:
+        os.makedirs(config.output_dir, exist_ok=True)
 
     # --- Analysis phase ---
     results, errors = analyze_files(
         directory=args.directory,
         context=AnalysisContext.create(
             language=args.language,
-            output_dir=config_settings.output_dir,
-            max_workers=config_settings.max_workers,
+            output_dir=config.output_dir,
+            max_workers=config.max_workers,
             chunk_size=args.chunk_size,
             progress_callback=callback
         )
     )
 
     # --- Summary phase ---
-    if config_settings.output_dir:
+    if config.output_dir:
         output_path = os.path.join(
-            config_settings.output_dir, f"summary.{args.output_format}"
+            config.output_dir, f"summary.{args.output_format}"
         )
     else:
         output_path = None

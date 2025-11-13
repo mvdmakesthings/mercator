@@ -11,6 +11,7 @@ import logging
 import statistics
 from typing import Any, Dict, List
 
+from code_analysis.exceptions import ExtractorError
 from code_analysis.metrics.config import get_config_loader
 from code_analysis.metrics.models import MetricDistribution
 
@@ -162,9 +163,15 @@ class MetricsAggregator:
                     # - StatisticsError: Insufficient data or invalid statistical operations
                     # - ValueError: Invalid values in calculations
                     # - ZeroDivisionError: Division by zero in percentile calculations
-                    # Skip this distribution and continue with others.
+                    # Log as warning and skip this distribution; continue with others
                     logger.warning(
                         f"Failed to calculate distribution for {metric_name}: {e}",
+                        exc_info=True
+                    )
+                except ExtractorError as e:
+                    # ExtractorError from distribution calculations
+                    logger.warning(
+                        f"Extractor error calculating distribution for {metric_name}: {e}",
                         exc_info=True
                     )
                 except Exception as e:

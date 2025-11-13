@@ -13,6 +13,12 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Protocol, Tuple, Union
 
 from code_analysis.config import AnalysisConfig
+from code_analysis.exceptions import (
+    AnalysisError,
+    AnalyzerError,
+    ConfigurationError,
+    FileAnalysisError,
+)
 from code_analysis.language_detection import detect_language, get_glob_patterns
 from code_analysis.metrics.aggregator import MetricsAggregator
 from code_analysis.models import AnalysisSummary, FileAnalysisResult
@@ -23,24 +29,14 @@ from code_analysis.utils.streaming import (
     estimate_repository_size,
     stream_process_file,
 )
+from code_analysis.utils.validation import (
+    FileSizeError,
+    PathSecurityError,
+    enforce_file_size_limit,
+    validate_path_security,
+)
 from code_analysis.metrics_summary import display_metrics_summary
 from code_analysis.utils.gitignore import parse_gitignore, is_ignored
-
-
-class AnalysisError(Exception):
-    """Base exception for analysis-related errors."""
-
-
-class FileAnalysisError(AnalysisError):
-    """Exception raised when analysis of a specific file fails."""
-    def __init__(self, filepath: str, error: Exception):
-        self.filepath = filepath
-        self.original_error = error
-        super().__init__(f"Failed to analyze {filepath}: {str(error)}")
-
-
-class ConfigurationError(AnalysisError):
-    """Exception raised for configuration-related errors."""
 
 
 class AnalyzerInterface(Protocol):
@@ -128,7 +124,30 @@ def analyze_file(
     if not filepath:
         raise ValueError("filepath cannot be empty")
 
-    filepath_str = str(filepath)
+    # Security validation: validate path and enforce file size limit
+    try:
+        # Convert to Path for validation
+        filepath_path = Path(filepath)
+
+        # Validate path security (prevents path traversal attacks)
+        validated_path = validate_path_security(filepath_path)
+
+        # Enforce absolute maximum file size (100MB)
+        # This prevents resource exhaustion from extremely large files
+        file_size = enforce_file_size_limit(validated_path, max_size=100 * 1024 * 1024)
+
+        # Use validated path going forward
+        filepath_str = str(validated_path)
+
+    except PathSecurityError as e:
+        error_msg = f"Path security validation failed for {filepath}: {e}"
+        logging.error(error_msg)
+        raise FileAnalysisError(str(filepath), e) from e
+    except FileSizeError as e:
+        error_msg = f"File size validation failed for {filepath}: {e}"
+        logging.error(error_msg)
+        raise FileAnalysisError(str(filepath), e) from e
+
     language = detect_language(filepath_str)
     analyzer_cls = AnalyzerRegistry.get_analyzer(language)
     if analyzer_cls is None:
@@ -138,9 +157,10 @@ def analyze_file(
         return None
 
     try:
+        # Use the validated file_size for streaming decision
         if (
             context.config.use_streaming
-            and os.path.getsize(filepath_str) > context.config.streaming_threshold
+            and file_size > context.config.streaming_threshold
         ):
             def process_content(content: str) -> FileAnalysisResult:
                 analyzer = analyzer_cls(filepath_str, content)
@@ -255,14 +275,20 @@ def analyze_files(
                     else:
                         errors.append(f"Analysis failed for {futures[future]}")
                 except FileAnalysisError as e:
-                    logging.error("Analysis error: %s", e, exc_info=True)
+                    logging.error("File analysis error for %s: %s", e.filepath, e, exc_info=True)
                     errors.append(str(e))
+                except AnalyzerError as e:
+                    # Catch analyzer-specific errors (parsing, extraction, etc.)
+                    filepath = futures[future]
+                    logging.error("Analyzer error for %s: %s", filepath, e, exc_info=True)
+                    errors.append(f"Analyzer error in {filepath}: {e}")
                 except Exception as e:
                     # Catching broad Exception here is intentional for resilience:
                     # One file failure shouldn't crash the entire analysis run.
                     # Full stack trace logged for debugging.
-                    logging.error("Unexpected error analyzing %s: %s", futures[future], e, exc_info=True)
-                    errors.append(f"Unexpected error in {futures[future]}: {e}")
+                    filepath = futures[future]
+                    logging.error("Unexpected error analyzing %s: %s", filepath, e, exc_info=True)
+                    errors.append(f"Unexpected error in {filepath}: {e}")
 
                 # Update progress
                 completed_files += 1

@@ -36,6 +36,11 @@ Queen's School of Computing TR, 541(115), 64-68.
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class DuplicationExtractor:
@@ -93,6 +98,11 @@ class DuplicationExtractor:
             >>> print(result['duplication_ratio'])
             15.5
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         if not ast_root:
             return {"duplicated_lines": 0, "duplication_ratio": 0.0}
 

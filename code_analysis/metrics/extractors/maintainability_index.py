@@ -15,6 +15,11 @@ import math
 from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class MaintainabilityIndexExtractor:
@@ -70,6 +75,11 @@ class MaintainabilityIndexExtractor:
             >>> print(result['maintainability_index'])
             75.2
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         if not context:
             return {"maintainability_index": 0.0}
 

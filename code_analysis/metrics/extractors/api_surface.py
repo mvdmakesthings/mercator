@@ -26,6 +26,11 @@ too many entry points, both of which can lead to tight coupling and maintenance 
 from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class APISurfaceExtractor:
@@ -72,6 +77,11 @@ class APISurfaceExtractor:
             - total_api_surface_area: Total public members across all classes
             - api_surface_area_per_class: Dict mapping class names to public member counts
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         api_surface_per_class: Dict[str, int] = {}
         total_api_surface = 0
 

@@ -583,3 +583,412 @@ def test_export_statements():
 
     func_names = [f.name for f in result.functions]
     assert "exportedFunc" in func_names
+
+
+def test_private_field_access_modifiers():
+    """Test detection of private fields using # and _ naming conventions."""
+    code = '''
+    class AccessModifiers {
+        // ES2022 private field
+        #privateField = 1;
+
+        // Convention-based private field
+        _privateByConvention = 2;
+
+        // Public field
+        publicField = 3;
+
+        // Private method with #
+        #privateMethod() {
+            return this.#privateField;
+        }
+
+        // Convention-based private method
+        _privateMethodConvention() {
+            return this._privateByConvention;
+        }
+
+        // Public method
+        publicMethod() {
+            return this.publicField;
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    access_class = classes[0]
+    assert access_class.name == "AccessModifiers"
+
+    # Check fields have correct access modifiers
+    field_dict = {f.name: f for f in access_class.fields}
+
+    assert "#privateField" in field_dict
+    assert field_dict["#privateField"].access == "private"
+
+    assert "_privateByConvention" in field_dict
+    assert field_dict["_privateByConvention"].access == "private"
+
+    assert "publicField" in field_dict
+    assert field_dict["publicField"].access == "public"
+
+    # Check methods have correct access modifiers
+    method_dict = {m.name: m for m in access_class.methods}
+
+    assert "#privateMethod" in method_dict
+    assert method_dict["#privateMethod"].access == "private"
+
+    assert "_privateMethodConvention" in method_dict
+    assert method_dict["_privateMethodConvention"].access == "private"
+
+    assert "publicMethod" in method_dict
+    assert method_dict["publicMethod"].access == "public"
+
+
+def test_decorator_extraction():
+    """Test extraction of decorators on classes, methods, and fields."""
+    code = '''
+    @component
+    class DecoratedClass {
+        @observable
+        decoratedField = 1;
+
+        @action
+        @bound
+        decoratedMethod() {
+            return this.decoratedField;
+        }
+
+        @computed
+        get computedValue() {
+            return this.decoratedField * 2;
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    decorated_class = classes[0]
+    assert decorated_class.name == "DecoratedClass"
+
+    # Check class decorator
+    assert decorated_class.attributes is not None
+    assert "@component" in decorated_class.attributes
+
+    # Check field decorator
+    field_dict = {f.name: f for f in decorated_class.fields}
+    assert "decoratedField" in field_dict
+    assert field_dict["decoratedField"].attributes is not None
+    assert "@observable" in field_dict["decoratedField"].attributes
+
+    # Check method decorators
+    method_dict = {m.name: m for m in decorated_class.methods}
+    assert "decoratedMethod" in method_dict
+    assert method_dict["decoratedMethod"].attributes is not None
+    assert "@action" in method_dict["decoratedMethod"].attributes
+    assert "@bound" in method_dict["decoratedMethod"].attributes
+
+    # Check getter decorator
+    computed_getter = next((m for m in decorated_class.methods
+                           if m.name == "computedValue" and m.attributes
+                           and "getter" in m.attributes), None)
+    assert computed_getter is not None
+    assert "@computed" in computed_getter.attributes
+
+
+def test_jsdoc_extraction():
+    """Test JSDoc comment parsing and extraction."""
+    code = '''
+    /**
+     * Calculate the sum of two numbers
+     *
+     * @param {number} a - The first number
+     * @param {number} b - The second number
+     * @returns {number} The sum of a and b
+     */
+    function calculateSum(a, b) {
+        return a + b;
+    }
+
+    /**
+     * A user class
+     */
+    class User {
+        /**
+         * Create a new user
+         * @param {string} name - The user's name
+         */
+        constructor(name) {
+            this.name = name;
+        }
+
+        /**
+         * Get the user's greeting
+         * @returns {string} A personalized greeting
+         */
+        getGreeting() {
+            return `Hello, ${this.name}!`;
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    result = analyzer.analyze()
+
+    # Check function JSDoc
+    assert len(result.functions) == 1
+    calc_func = result.functions[0]
+    assert calc_func.name == "calculateSum"
+    assert calc_func.doc is not None
+    assert "Calculate the sum" in calc_func.doc.summary
+    assert calc_func.doc.details is not None
+    assert "@param" in calc_func.doc.details
+    assert "@returns" in calc_func.doc.details
+
+    # Check class JSDoc
+    assert len(result.classes) == 1
+    user_class = result.classes[0]
+    assert user_class.name == "User"
+    assert user_class.doc is not None
+    assert "A user class" in user_class.doc.summary
+
+    # Check method JSDoc
+    method_dict = {m.name: m for m in user_class.methods}
+    assert "constructor" in method_dict
+    assert method_dict["constructor"].doc is not None
+    assert "Create a new user" in method_dict["constructor"].doc.summary
+
+    assert "getGreeting" in method_dict
+    assert method_dict["getGreeting"].doc is not None
+    assert "greeting" in method_dict["getGreeting"].doc.summary.lower()
+
+
+def test_static_fields():
+    """Test extraction of static fields."""
+    code = '''
+    class StaticExample {
+        static staticField = 42;
+        static #privateStaticField = 100;
+        instanceField = 1;
+
+        static staticMethod() {
+            return StaticExample.staticField;
+        }
+
+        instanceMethod() {
+            return this.instanceField;
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    static_class = classes[0]
+    assert static_class.name == "StaticExample"
+
+    # Check static fields
+    field_dict = {f.name: f for f in static_class.fields}
+
+    assert "staticField" in field_dict
+    assert field_dict["staticField"].is_static is True
+    assert field_dict["staticField"].access == "public"
+
+    assert "#privateStaticField" in field_dict
+    assert field_dict["#privateStaticField"].is_static is True
+    assert field_dict["#privateStaticField"].access == "private"
+
+    assert "instanceField" in field_dict
+    assert field_dict["instanceField"].is_static is False
+
+    # Check static method
+    method_dict = {m.name: m for m in static_class.methods}
+    assert "staticMethod" in method_dict
+    assert method_dict["staticMethod"].is_static is True
+
+    assert "instanceMethod" in method_dict
+    assert method_dict["instanceMethod"].is_static is False
+
+
+def test_async_await_methods():
+    """Test extraction of async methods and await expressions."""
+    code = '''
+    class AsyncService {
+        async fetchData(url) {
+            const response = await fetch(url);
+            return await response.json();
+        }
+
+        static async staticAsyncMethod() {
+            return await Promise.resolve(42);
+        }
+
+        regularMethod() {
+            return 1;
+        }
+    }
+
+    async function topLevelAsync() {
+        return await Promise.resolve("hello");
+    }
+
+    function regularFunction() {
+        return "world";
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    result = analyzer.analyze()
+
+    # Check class methods
+    assert len(result.classes) == 1
+    async_class = result.classes[0]
+    method_dict = {m.name: m for m in async_class.methods}
+
+    assert "fetchData" in method_dict
+    assert method_dict["fetchData"].is_async is True
+    assert method_dict["fetchData"].is_static is False
+
+    assert "staticAsyncMethod" in method_dict
+    assert method_dict["staticAsyncMethod"].is_async is True
+    assert method_dict["staticAsyncMethod"].is_static is True
+
+    assert "regularMethod" in method_dict
+    assert method_dict["regularMethod"].is_async is False
+
+    # Check top-level functions
+    func_dict = {f.name: f for f in result.functions}
+
+    assert "topLevelAsync" in func_dict
+    assert func_dict["topLevelAsync"].is_async is True
+
+    assert "regularFunction" in func_dict
+    assert func_dict["regularFunction"].is_async is False
+
+
+def test_getter_setter_methods():
+    """Test extraction of getter and setter methods."""
+    code = '''
+    class PropertyExample {
+        constructor() {
+            this._value = 0;
+        }
+
+        get value() {
+            return this._value;
+        }
+
+        set value(newValue) {
+            this._value = newValue;
+        }
+
+        get readOnly() {
+            return "constant";
+        }
+
+        static get staticProperty() {
+            return 42;
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    prop_class = classes[0]
+    assert prop_class.name == "PropertyExample"
+
+    # Find getter and setter
+    value_getter = next((m for m in prop_class.methods
+                        if m.name == "value" and m.attributes
+                        and "getter" in m.attributes), None)
+    assert value_getter is not None
+    assert "getter" in value_getter.attributes
+    assert value_getter.is_static is False
+
+    value_setter = next((m for m in prop_class.methods
+                        if m.name == "value" and m.attributes
+                        and "setter" in m.attributes), None)
+    assert value_setter is not None
+    assert "setter" in value_setter.attributes
+    assert value_setter.is_static is False
+
+    # Check read-only getter
+    readonly_getter = next((m for m in prop_class.methods
+                           if m.name == "readOnly" and m.attributes
+                           and "getter" in m.attributes), None)
+    assert readonly_getter is not None
+    assert "getter" in readonly_getter.attributes
+
+    # Check static getter
+    static_getter = next((m for m in prop_class.methods
+                         if m.name == "staticProperty" and m.attributes
+                         and "getter" in m.attributes), None)
+    assert static_getter is not None
+    assert "getter" in static_getter.attributes
+    assert static_getter.is_static is True
+
+
+def test_complex_decorators():
+    """Test extraction of decorators with arguments."""
+    code = '''
+    @injectable()
+    @component({
+        selector: 'app-root',
+        templateUrl: './app.component.html'
+    })
+    class AppComponent {
+        @input('userName')
+        name = '';
+
+        @output()
+        nameChange = new EventEmitter();
+
+        @viewChild('content', { static: true })
+        content;
+
+        @hostListener('click', ['$event'])
+        onClick(event) {
+            console.log('clicked');
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    app_component = classes[0]
+    assert app_component.name == "AppComponent"
+
+    # Check class decorators
+    assert app_component.attributes is not None
+    assert any("@injectable()" in attr for attr in app_component.attributes)
+    assert any("@component" in attr for attr in app_component.attributes)
+
+    # Check field decorators with arguments
+    field_dict = {f.name: f for f in app_component.fields}
+
+    assert "name" in field_dict
+    assert field_dict["name"].attributes is not None
+    assert any("@input" in attr for attr in field_dict["name"].attributes)
+
+    assert "nameChange" in field_dict
+    assert field_dict["nameChange"].attributes is not None
+    assert any("@output()" in attr for attr in field_dict["nameChange"].attributes)
+
+    assert "content" in field_dict
+    assert field_dict["content"].attributes is not None
+    assert any("@viewChild" in attr for attr in field_dict["content"].attributes)
+
+    # Check method decorators
+    method_dict = {m.name: m for m in app_component.methods}
+    assert "onClick" in method_dict
+    assert method_dict["onClick"].attributes is not None
+    assert any("@hostListener" in attr for attr in method_dict["onClick"].attributes)

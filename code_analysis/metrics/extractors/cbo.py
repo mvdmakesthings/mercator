@@ -34,6 +34,11 @@ from code_analysis.utils.extractor_helpers import (
     create_empty_metrics_result,
     safe_divide,
 )
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class CBOExtractor:
@@ -79,6 +84,11 @@ class CBOExtractor:
             - avg_cbo: Average coupling value
             - cbo_per_class: Per-class coupling counts
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         if not classes:
             return create_empty_metrics_result(["max_cbo", "avg_cbo", "cbo_per_class"])
 

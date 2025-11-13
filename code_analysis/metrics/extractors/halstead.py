@@ -51,6 +51,11 @@ import math
 from typing import Any, Dict, List, Optional, Set
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class HalsteadExtractor:
@@ -215,6 +220,11 @@ class HalsteadExtractor:
             >>> print(f"Volume: {result['halstead_volume']}")
             Volume: 142.45
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         if not ast_root:
             # Fallback: use simple text-based counting
             return self._calculate_from_text(code)

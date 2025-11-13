@@ -16,6 +16,7 @@ from analyzers and other components.
 import logging
 from typing import Any, Dict, List, Optional
 
+from code_analysis.exceptions import ExtractorError
 from code_analysis.metrics.config import get_config_loader
 from code_analysis.metrics.evaluator import MetricEvaluator
 from code_analysis.metrics.models import (
@@ -128,13 +129,22 @@ class MetricsPipeline:
 
             try:
                 # Execute extractor with context from previous extractors
-                result = extractor.extract(
-                    code=code,
-                    classes=classes,
-                    functions=functions,
-                    ast_root=ast_root,
-                    context=context.copy(),  # Pass copy to prevent mutation
-                )
+                try:
+                    result = extractor.extract(
+                        code=code,
+                        classes=classes,
+                        functions=functions,
+                        ast_root=ast_root,
+                        context=context.copy(),  # Pass copy to prevent mutation
+                    )
+                except (ValueError, TypeError, KeyError, AttributeError, ImportError) as e:
+                    # Wrap specific exceptions in ExtractorError
+                    # - ValueError: Invalid input/calculations
+                    # - TypeError: Type mismatches in extractor logic
+                    # - KeyError: Missing required keys in data structures
+                    # - AttributeError: Missing attributes on objects
+                    # - ImportError: Missing dependencies for specialized extractors
+                    raise ExtractorError(str(e), metric_name=name) from e
 
                 # Merge results into metrics and context
                 if isinstance(result, dict):
@@ -152,14 +162,9 @@ class MetricsPipeline:
                 logger.error(error_msg, exc_info=True)
                 errors.append(error_msg)
 
-            except (ValueError, TypeError, KeyError, AttributeError, ImportError) as e:
-                # Specific exceptions from extractor execution:
-                # - ValueError: Invalid input/calculations
-                # - TypeError: Type mismatches in extractor logic
-                # - KeyError: Missing required keys in data structures
-                # - AttributeError: Missing attributes on objects
-                # - ImportError: Missing dependencies for specialized extractors
-                error_msg = f"Extractor error in {name}: {str(e)}"
+            except ExtractorError as e:
+                # ExtractorError wraps known exceptions from extractors
+                error_msg = str(e)
                 logger.error(error_msg, exc_info=True)
                 errors.append(error_msg)
 
@@ -266,6 +271,18 @@ class MetricsPipeline:
                 errors=[],
             )
 
+        except ExtractorError as e:
+            # ExtractorError from aggregation or evaluation
+            error_msg = f"Extractor error during aggregation: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            return CodebaseMetricsResult(
+                total_files=len(file_metrics),
+                metrics={},
+                evaluations=[],
+                distributions={},
+                errors=[error_msg],
+            )
+
         except (ValueError, TypeError, KeyError, ZeroDivisionError, RuntimeError) as e:
             # Specific exceptions from aggregation and evaluation:
             # - ValueError: Invalid metric values or calculations
@@ -273,6 +290,7 @@ class MetricsPipeline:
             # - KeyError: Missing expected metric keys
             # - ZeroDivisionError: Division by zero in calculations
             # - RuntimeError: General runtime errors during aggregation
+            # Wrap in ExtractorError for consistency
             error_msg = f"Failed to aggregate metrics: {str(e)}"
             logger.error(error_msg, exc_info=True)
             return CodebaseMetricsResult(

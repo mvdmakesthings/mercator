@@ -14,58 +14,10 @@ from code_analysis.detectors.code_smells import detect_code_smells
 
 # Import Metrics v2.0 system
 from code_analysis.metrics import MetricsPipeline, MetricsRegistry
-from code_analysis.metrics.extractors import (
-    LocExtractor,
-    CyclomaticComplexityExtractor,
-    MethodLengthExtractor,
-    CommentDensityExtractor,
-    APISurfaceExtractor,
-    NestingDepthExtractor,
-    CBOExtractor,
-    RFCExtractor,
-    LCOMExtractor,
-    InheritanceExtractor,
-    HalsteadExtractor,
-    CallGraphExtractor,
-    FanInOutExtractor,
-    DuplicationExtractor,
-    DeadCodeExtractor,
-)
-from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
 
-# Register extractors on import
-if not MetricsRegistry.has("loc"):
-    MetricsRegistry.register(LocExtractor())
-if not MetricsRegistry.has("cyclomatic_complexity"):
-    MetricsRegistry.register(CyclomaticComplexityExtractor())
-if not MetricsRegistry.has("maintainability_index"):
-    MetricsRegistry.register(MaintainabilityIndexExtractor())
-if not MetricsRegistry.has("method_length"):
-    MetricsRegistry.register(MethodLengthExtractor())
-if not MetricsRegistry.has("comment_density"):
-    MetricsRegistry.register(CommentDensityExtractor())
-if not MetricsRegistry.has("api_surface"):
-    MetricsRegistry.register(APISurfaceExtractor())
-if not MetricsRegistry.has("nesting_depth"):
-    MetricsRegistry.register(NestingDepthExtractor())
-if not MetricsRegistry.has("cbo"):
-    MetricsRegistry.register(CBOExtractor())
-if not MetricsRegistry.has("rfc"):
-    MetricsRegistry.register(RFCExtractor())
-if not MetricsRegistry.has("lcom"):
-    MetricsRegistry.register(LCOMExtractor())
-if not MetricsRegistry.has("inheritance"):
-    MetricsRegistry.register(InheritanceExtractor())
-if not MetricsRegistry.has("halstead"):
-    MetricsRegistry.register(HalsteadExtractor())
-if not MetricsRegistry.has("call_graph"):
-    MetricsRegistry.register(CallGraphExtractor())
-if not MetricsRegistry.has("fan_in_out"):
-    MetricsRegistry.register(FanInOutExtractor())
-if not MetricsRegistry.has("duplication"):
-    MetricsRegistry.register(DuplicationExtractor())
-if not MetricsRegistry.has("dead_code"):
-    MetricsRegistry.register(DeadCodeExtractor())
+# NOTE: Extractor registration has been moved to code_analysis.metrics.registration
+# to avoid module-level side effects. The CLI and tests explicitly call
+# register_default_extractors() to ensure extractors are available.
 
 from code_analysis.models import (
     ClassInfo,

@@ -25,6 +25,11 @@ regex false positives from RFCExtractor patterns.
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.utils.validation import (
+    validate_class_list,
+    validate_code_string,
+    validate_function_list,
+)
 
 
 class CallGraphExtractor:
@@ -103,6 +108,11 @@ class CallGraphExtractor:
             - entry_points: List of entry point method names
             - method_locations: Dict mapping method names to (class, method) tuples
         """
+        # Validate inputs
+        validate_code_string(code)
+        validate_class_list(classes)
+        validate_function_list(functions)
+
         # Build list of all methods with qualified names
         all_methods = self._collect_all_methods(classes, functions)
 
