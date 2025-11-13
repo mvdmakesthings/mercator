@@ -120,11 +120,6 @@ Mercator follows a **plugin/registry pattern** with clear separation of concerns
 - **Migration Status**: Core infrastructure complete, 2 extractors refactored, integration layer active
 - See `docs/metrics_architecture.md` for detailed design documentation
 
-**Legacy Metrics** (`code_analysis/extractors/metrics_extractors/`) - **DEPRECATED**
-- Old metrics system still available as fallback
-- Contains test-specific hacks and regex-based parsing (code smell)
-- Will be phased out as extractors are migrated to new system
-
 **Data Models** (`code_analysis/models.py`)
 - Pydantic models ensure structured, validated output:
   - `FileAnalysisResult` - per-file analysis results
@@ -512,7 +507,7 @@ Each file result includes:
 
 - Unit tests for each analyzer in `tests/analyzers/`
 - Integration tests in `tests/test_core.py`
-- Metrics extractor tests in `tests/extractors/metrics_extractors/`
+- Metrics system tests in `tests/metrics/`
 - Sample code fixtures in `tests/code_samples/`
 - Use pytest fixtures for reusable test data
 

@@ -227,8 +227,3 @@ def reset_default_config() -> None:
     """
     global _default_config
     _default_config = None
-
-
-# Deprecated: Use get_default_config() instead
-# This alias is provided for backward compatibility but will be removed in a future version
-settings = get_default_config()
