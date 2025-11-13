@@ -1,6 +1,6 @@
 # Mercator Self-Analysis Report
 
-**Generated:** 2025-11-12 22:46:13
+**Generated:** 2025-11-13 01:43:21
 
 **Analyzed Directory:** `code_analysis/`
 
@@ -8,92 +8,89 @@
 
 ## Executive Summary
 
-- **Files Analyzed:** 55
+- **Files Analyzed:** 63
 - **Failed Files:** 0
-- **Total Classes:** 81
+- **Total Classes:** 102
 - **Total Methods:** 52
-- **Total Lines:** 12,594
-- **Code Lines:** 12,594
-- **Comment Lines:** 5,284
+- **Total Lines:** 16,696
+- **Code Lines:** 16,696
+- **Comment Lines:** 6,695
 
 ## Codebase Metrics
 
 | Metric | Value | Status |
 |--------|-------|--------|
-| Avg Cyclomatic Complexity | 0.87 | ✅ |
-| Avg Method Length (lines) | 29.22 | ✅ |
-| Comment Density (%) | 41.89 | ⚠️ |
-| Maintainability Index | 28.28 | ❌ |
-| Avg Nesting Depth | 1.43 | ✅ |
+| Avg Cyclomatic Complexity | 0.85 | ✅ |
+| Avg Method Length (lines) | 28.42 | ✅ |
+| Comment Density (%) | 41.70 | ⚠️ |
+| Maintainability Index | 27.72 | ❌ |
+| Avg Nesting Depth | 1.42 | ✅ |
 
 ### Complexity Distribution
 
-- **low (≤5):** 55 files
+- **low (≤5):** 63 files
 
 ### Method Length Distribution
 
-- **medium (21-50):** 28 files
-- **short (≤20):** 19 files
+- **medium (21-50):** 30 files
+- **short (≤20):** 24 files
 - **long (51-100):** 8 files
+- **very long (>100):** 1 files
 
 ## Code Smells
 
-**Total Code Smells:** 79
+**Total Code Smells:** 18
 
 | Smell Type | Count |
 |------------|-------|
-| No script entry point found | 51 |
-| Line 130: Catching generic Exception (anti-pattern) | 2 |
-| Line 171: Catching generic Exception (anti-pattern) | 2 |
-| Line 200: Catching generic Exception (anti-pattern) | 2 |
-| Line 304: Catching generic Exception (anti-pattern) | 2 |
-| Line 362: Catching generic Exception (anti-pattern) | 2 |
-| Line 121: Long line detected (>120 chars) | 1 |
+| No script entry point found | 1 |
+| Line 4: Long line detected (>120 chars) | 1 |
+| Line 123: Long line detected (>120 chars) | 1 |
 | Line 203: Use of global statement (can lead to hard-to-track state) | 1 |
 | Line 228: Use of global statement (can lead to hard-to-track state) | 1 |
-| Line 4: Long line detected (>120 chars) | 1 |
 | Line 359: Long line detected (>120 chars) | 1 |
-| Line 290: Catching generic Exception (anti-pattern) | 1 |
-| Line 354: Catching generic Exception (anti-pattern) | 1 |
 | Line 59: Use of global statement (can lead to hard-to-track state) | 1 |
 | Line 137: Use of global statement (can lead to hard-to-track state) | 1 |
+| Line 112: Catching generic Exception (anti-pattern) | 1 |
+| Line 122: Long line detected (>120 chars) | 1 |
+| Line 1173: Long line detected (>120 chars) | 1 |
+| Line 148: Catching generic Exception (anti-pattern) | 1 |
+| Line 115: Long line detected (>120 chars) | 1 |
+| Line 380: Long line detected (>120 chars) | 1 |
+| Line 389: Long line detected (>120 chars) | 1 |
 
-## Files with Issues (52)
+## Files with Issues (18)
 
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/language_detection.py`: 2 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/registry.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/config.py`: 3 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/ast_parser.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/exceptions.py`: 2 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/__init__.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/ast_node_types.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/models.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics_summary.py`: long methods (avg 56.0), 2 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/cli.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/core.py`: long methods (avg 51.8), 4 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/models.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/registration.py`: 4 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/__init__.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/registry.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/protocols.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/fan_in_out.py`: long methods (avg 77.0), 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/loc.py`: long methods (avg 95.0), 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/dead_code.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/duplication.py`: long methods (avg 54.5), 5 code smells
-
-*...and 32 more files with issues*
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics_summary.py`: long methods (avg 56.0), 1 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/language_detection.py`: 1 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/config.py`: 2 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/core.py`: long methods (avg 51.8), 1 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/registration.py`: 3 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/aggregator.py`: 1 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/fan_in_out.py`: long methods (avg 77.0)
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/pipeline.py`: long methods (avg 52.2)
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/duplication.py`: long methods (avg 54.5)
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/loc.py`: long methods (avg 114.0)
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/inheritance.py`: long methods (avg 51.0)
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/maintainability_index.py`: long methods (avg 65.0)
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/analyzers/typescript.py`: 1 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/utils/streaming.py`: 1 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/analyzers/ruby.py`: 5 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/detectors/code_smells.py`: 1 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/extractors/refinement_ruby.py`: long methods (avg 50.2)
 
 ## Recommendations
 
-🟢 **Good Complexity:** Average cyclomatic complexity is 0.87. Keep it up!
+🟢 **Good Complexity:** Average cyclomatic complexity is 0.85. Keep it up!
 
-🟢 **Good Method Length:** Average method length is 29.2 lines.
+🟢 **Good Method Length:** Average method length is 28.4 lines.
 
-🟢 **Good Comment Density:** 41.9% is in a healthy range.
+🟢 **Good Comment Density:** 41.7% is in a healthy range.
 
-🔴 **Low Maintainability:** Maintainability index is 28.3. Focus on reducing complexity, improving documentation, and refactoring.
+🔴 **Low Maintainability:** Maintainability index is 27.7. Focus on reducing complexity, improving documentation, and refactoring.
 
-🟡 **Code Smells Detected:** 79 code smells found. Review and address the most common smells to improve code quality.
+🟡 **Code Smells Detected:** 18 code smells found. Review and address the most common smells to improve code quality.
 
 
 ---
