@@ -4,37 +4,59 @@ Metric extractors for the Mercator metrics system.
 This package contains all metric extractor implementations.
 Each extractor implements the MetricExtractor protocol.
 
-Current Extractors:
+All extractors have been successfully migrated to the v2.0 architecture:
 - LocExtractor: Lines of code metrics
 - CyclomaticComplexityExtractor: Cyclomatic complexity metrics
+- MaintainabilityIndexExtractor: Maintainability index metric
+- MethodLengthExtractor: Method length metrics
+- CommentDensityExtractor: Comment density metrics
+- APISurfaceExtractor: API surface area metrics
+- NestingDepthExtractor: Nesting depth metrics
+- CBOExtractor: Coupling between objects metrics
+- RFCExtractor: Response for class metrics
+- LCOMExtractor: Lack of cohesion of methods metrics
+- InheritanceExtractor: Inheritance depth metrics
+- HalsteadExtractor: Halstead complexity metrics
+- CallGraphExtractor: Call graph infrastructure for reachability analysis
+- FanInOutExtractor: Fan-in and fan-out metrics
+- DuplicationExtractor: Code duplication metrics
+- DeadCodeExtractor: Dead code detection metrics
 
-TODO: Migrate remaining extractors from code_analysis/extractors/metrics_extractors/:
-- HalsteadExtractor (halstead.py)
-- LCOMExtractor (lcom.py)
-- CBOExtractor (cbo.py)
-- RFCExtractor (rfc.py)
-- InheritanceExtractor (inheritance.py)
-- NestingDepthExtractor (nesting_depth.py)
-- MethodLengthExtractor (method_length.py)
-- MaintainabilityIndexExtractor (maintainability_index.py)
-- CommentDensityExtractor (comment_density.py)
-- DeadCodeExtractor (dead_code.py)
-- DuplicationExtractor (duplication.py)
-- APISurfaceExtractor (api_surface.py)
-- FanInOutExtractor (fan.py)
-
-When migrating extractors:
-1. Remove test-specific code
-2. Use extracted ClassInfo/FunctionInfo instead of regex parsing
-3. Add comprehensive type hints
-4. Add detailed docstrings
-5. Update tests to work with clean implementation
+Total: 16 extractors providing 42 metrics (100% complete)
 """
 
+from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
+from code_analysis.metrics.extractors.call_graph import CallGraphExtractor
+from code_analysis.metrics.extractors.cbo import CBOExtractor
+from code_analysis.metrics.extractors.comment_density import CommentDensityExtractor
 from code_analysis.metrics.extractors.cyclomatic import CyclomaticComplexityExtractor
+from code_analysis.metrics.extractors.dead_code import DeadCodeExtractor
+from code_analysis.metrics.extractors.duplication import DuplicationExtractor
+from code_analysis.metrics.extractors.fan_in_out import FanInOutExtractor
+from code_analysis.metrics.extractors.halstead import HalsteadExtractor
+from code_analysis.metrics.extractors.inheritance import InheritanceExtractor
+from code_analysis.metrics.extractors.lcom import LCOMExtractor
 from code_analysis.metrics.extractors.loc import LocExtractor
+from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
+from code_analysis.metrics.extractors.method_length import MethodLengthExtractor
+from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
+from code_analysis.metrics.extractors.rfc import RFCExtractor
 
 __all__ = [
     "LocExtractor",
     "CyclomaticComplexityExtractor",
+    "MaintainabilityIndexExtractor",
+    "MethodLengthExtractor",
+    "CommentDensityExtractor",
+    "APISurfaceExtractor",
+    "NestingDepthExtractor",
+    "CBOExtractor",
+    "RFCExtractor",
+    "LCOMExtractor",
+    "InheritanceExtractor",
+    "HalsteadExtractor",
+    "CallGraphExtractor",
+    "FanInOutExtractor",
+    "DuplicationExtractor",
+    "DeadCodeExtractor",
 ]

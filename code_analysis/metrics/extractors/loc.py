@@ -87,7 +87,7 @@ class LocExtractor:
             # Handle block comments
             if in_block_comment:
                 comment += 1
-                if "*/" in stripped:
+                if "*/" in stripped or '"""' in stripped or "'''" in stripped:
                     in_block_comment = False
                 continue
 

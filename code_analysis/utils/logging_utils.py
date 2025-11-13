@@ -7,7 +7,7 @@ import logging
 import sys
 from typing import Optional, Union
 
-from code_analysis.config import settings
+from code_analysis.config import get_default_config
 
 # Define log levels dictionary for easy reference
 LOG_LEVELS = {
@@ -21,13 +21,14 @@ LOG_LEVELS = {
 
 def configure_root_logger():
     """
-    Configure the root logger based on global settings.
+    Configure the root logger based on default configuration.
     This should be called once at application startup.
     """
+    config = get_default_config()
     logging.basicConfig(
-        level=settings.log_level,
-        format=settings.log_format,
-        datefmt=settings.log_date_format,
+        level=config.log_level,
+        format=config.log_format,
+        datefmt=config.log_date_format,
     )
 
     # Suppress verbose external library logs

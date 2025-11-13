@@ -33,6 +33,7 @@ class ConfigLoader:
 
     _instance: Optional["ConfigLoader"] = None
     _config: Optional[MetricsConfiguration] = None
+    _config_path: str
 
     def __new__(cls, config_path: Optional[str] = None) -> "ConfigLoader":
         """Singleton pattern to ensure single config instance."""
@@ -124,10 +125,13 @@ class ConfigLoader:
             return self._config
 
         except json.JSONDecodeError as e:
-            logger.error(f"Invalid JSON in metrics config: {e}")
+            logger.error(f"Invalid JSON in metrics config: {e}", exc_info=True)
             raise
         except Exception as e:
-            logger.error(f"Failed to load metrics configuration: {e}")
+            # Catching broad Exception here for logging before re-raising:
+            # Config loading can fail for multiple reasons (FileNotFoundError, ValidationError, etc.)
+            # Log with stack trace for debugging, then re-raise to let caller handle.
+            logger.error(f"Failed to load metrics configuration: {e}", exc_info=True)
             raise
 
     def get_metric_config(self, metric_name: str) -> Optional[MetricConfig]:

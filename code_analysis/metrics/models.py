@@ -116,8 +116,8 @@ class FileMetricsResult(BaseModel):
     """
 
     filepath: str = Field(..., description="Path to analyzed file")
-    metrics: Dict[str, float] = Field(
-        default_factory=dict, description="Calculated metrics"
+    metrics: Dict[str, Any] = Field(
+        default_factory=dict, description="Calculated metrics (numeric or dict values)"
     )
     evaluations: List[MetricEvaluation] = Field(
         default_factory=list, description="Metric evaluations"

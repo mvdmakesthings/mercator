@@ -7,16 +7,16 @@ commands:
   - id: install
     exec:
       component: dev
-      commandLine: "curl -sSL https://install.python-poetry.org | python3 - && poetry install"
+      commandLine: "pip install uv && uv sync"
   - id: build
     exec:
       component: dev
-      commandLine: "poetry build"
+      commandLine: "uv build"
   - id: test
     exec:
       component: dev
-      commandLine: "poetry run pytest"
+      commandLine: "uv run pytest"
   - id: lint
     exec:
       component: dev
-      commandLine: "poetry run pylint code_analysis"
+      commandLine: "uv run pylint code_analysis"

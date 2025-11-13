@@ -77,7 +77,8 @@ def test_analyze_file():
 
                 # Check result properties
                 assert result is not None
-                assert result.filepath == temp_file.name
+                # Path is now resolved (canonical), so compare resolved paths
+                assert result.filepath == str(Path(temp_file.name).resolve())
                 assert result.language == "test_language"
                 assert result.metrics == {"test_metric": 42}
                 assert len(result.issues) == 1
@@ -91,14 +92,16 @@ def test_analyze_file():
                 # Check content of saved file
                 with open(output_file, "r") as f:
                     saved_data = json.load(f)
-                    assert saved_data["filepath"] == temp_file.name
+                    # Compare resolved paths
+                    assert saved_data["filepath"] == str(Path(temp_file.name).resolve())
                     assert saved_data["metrics"]["test_metric"] == 42
 
                 # Test with Path objects
                 context = AnalysisContext.create(output_dir=str(Path(temp_dir)))
                 result = analyze_file(Path(temp_file.name), context)
                 assert result is not None
-                assert result.filepath == temp_file.name
+                # Compare resolved paths
+                assert result.filepath == str(Path(temp_file.name).resolve())
 
         finally:
             # Restore original analyzer or remove our mock
@@ -112,10 +115,11 @@ def test_analyze_file_error_handling():
     """Test error handling when analyzing a file."""
     context = AnalysisContext.create()
 
-    # Test with non-existent file
+    # Test with non-existent file - now raises FileNotFoundError through security validation
     with pytest.raises(FileAnalysisError) as exc_info:
         analyze_file("code_samples/sample.py", context)
-    assert "No such file or directory" in str(exc_info.value)
+    # Error message indicates file not found
+    assert "File does not exist" in str(exc_info.value) or "No such file or directory" in str(exc_info.value)
 
     # Test with unsupported language
     with tempfile.NamedTemporaryFile(suffix=".unknown", mode="w+") as temp_file:
@@ -191,7 +195,8 @@ def test_analyze_files():
 
             # Should have 1 result (only python) and no errors
             assert len(results) == 1
-            assert results[0].filepath == py_file
+            # Compare resolved paths
+            assert results[0].filepath == str(Path(py_file).resolve())
             assert len(errors) == 0
 
             # Test progress callback
@@ -387,7 +392,8 @@ def test_integration():
 
             # Check results
             assert len(results) == 1
-            assert results[0].filepath == test_file
+            # Compare resolved paths
+            assert results[0].filepath == str(Path(test_file).resolve())
             assert results[0].metrics == {"test_metric": 42}
 
             # Create and check summary

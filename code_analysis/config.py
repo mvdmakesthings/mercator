@@ -2,17 +2,74 @@
 import json
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
 
 @dataclass
 class AnalysisConfig:
-    """Configuration for code analysis."""
-    max_workers: int = 4
+    """
+    Configuration for code analysis.
+
+    This class uses the factory pattern for instantiation to avoid global mutable state.
+    Use get_default_config() to retrieve the singleton instance, or create custom
+    instances directly for testing or specialized use cases.
+    """
+    max_workers: int = field(default_factory=lambda: os.cpu_count() or 4)
+    """
+    Number of parallel workers for file analysis.
+
+    Default: CPU count (or 4 if unable to detect).
+
+    Rationale:
+    - For I/O-bound tasks like AST parsing, you could use cpu_count * 2,
+      but we use cpu_count as a conservative default to avoid resource exhaustion.
+    - Users can override via constructor for specialized workloads.
+
+    Tuning guide:
+    - CPU-bound workloads: use cpu_count
+    - I/O-bound workloads: use cpu_count * 2
+    - Memory-constrained systems: use min(cpu_count, 4)
+    - Network-bound workloads: use cpu_count * 4
+    """
+
     chunk_size: int = 100
-    streaming_threshold: int = 1024 * 1024  # 1MB
+    """
+    Number of files to process in each batch chunk.
+
+    Default: 100 files per chunk.
+
+    Rationale:
+    - Balances memory usage with parallelism overhead
+    - 100 files represents ~10-50MB in typical codebases
+    - Small enough to provide frequent progress updates
+    - Large enough to amortize thread pool dispatch costs
+
+    Tuning guide:
+    - Large repositories (>10k files): increase to 200-500
+    - Small repositories (<1k files): decrease to 25-50
+    - Memory-constrained: decrease to 25
+    - Fast SSD with many cores: increase to 500
+    """
+
+    streaming_threshold: int = 1024 * 1024  # 1MB in bytes
+    """
+    File size threshold (in bytes) for switching to streaming mode.
+
+    Default: 1MB (1,048,576 bytes).
+
+    Rationale:
+    - Files larger than 1MB are read in chunks to avoid memory spikes
+    - Most source files are <100KB; 1MB catches outliers (generated code, bundled files)
+    - Prevents OOM errors when analyzing repositories with large files
+
+    Tuning guide:
+    - High-memory systems (32GB+): increase to 5MB (5 * 1024 * 1024)
+    - Low-memory systems (<8GB): decrease to 512KB (512 * 1024)
+    - Analyzing minified/bundled JS: decrease to 256KB
+    """
+
     use_streaming: bool = True
     detailed_output: bool = False
     language: Optional[str] = None
@@ -39,6 +96,23 @@ class AnalysisConfig:
             if not hasattr(logging, level_name):
                 raise ValueError(f"Invalid log level: {self.log_level}")
             self.log_level = getattr(logging, level_name)
+
+    def _find_schema_file(self) -> Optional[str]:
+        """
+        Find the metricsConfig.schema.json file.
+
+        Returns:
+            Path to schema file, or None if not found.
+        """
+        potential_paths = [
+            "metricsConfig.schema.json",
+            os.path.join("..", "metricsConfig.schema.json"),
+            os.path.join(os.path.dirname(__file__), "..", "metricsConfig.schema.json"),
+        ]
+        for path in potential_paths:
+            if os.path.exists(path):
+                return path
+        return None
 
     def load_metrics_config(self) -> Dict[str, Any]:
         """
@@ -77,11 +151,79 @@ class AnalysisConfig:
 
         try:
             with open(config_path, "r") as f:
-                return json.load(f)
+                config_data = json.load(f)
+
+            # Attempt schema validation if jsonschema is available
+            try:
+                import jsonschema
+                schema_path = self._find_schema_file()
+                if schema_path and os.path.exists(schema_path):
+                    with open(schema_path, "r") as schema_file:
+                        schema = json.load(schema_file)
+                    jsonschema.validate(config_data, schema)
+                    logging.debug("Metrics configuration validated against schema")
+            except ImportError:
+                logging.debug("jsonschema not available, skipping validation")
+            except jsonschema.ValidationError as e:
+                from code_analysis.exceptions import ConfigurationError
+                raise ConfigurationError(f"Invalid metrics configuration: {e.message}") from e
+            except FileNotFoundError:
+                logging.debug("Schema file not found, skipping validation")
+
+            return config_data  # type: ignore[no-any-return]
         except (json.JSONDecodeError, OSError) as e:
             logging.warning("Could not load metrics configuration: %s", e)
             return {"metrics": {}}
 
 
-# Global config instance with default values
-settings = AnalysisConfig()
+# Private singleton instance - do not access directly
+_default_config: Optional[AnalysisConfig] = None
+
+
+def get_default_config() -> AnalysisConfig:
+    """
+    Factory for default configuration. Creates singleton on first call.
+
+    This function implements the factory pattern to avoid global mutable state.
+    The singleton is lazily initialized on first access.
+
+    Returns:
+        The default AnalysisConfig singleton instance.
+
+    Example:
+        >>> config = get_default_config()
+        >>> config.max_workers = 8  # Modifies singleton
+        >>> config2 = get_default_config()
+        >>> assert config2.max_workers == 8  # Same instance
+
+    Note:
+        For testing, use reset_default_config() to clear the singleton
+        between tests to ensure test isolation.
+    """
+    global _default_config
+    if _default_config is None:
+        _default_config = AnalysisConfig()
+    return _default_config
+
+
+def reset_default_config() -> None:
+    """
+    Reset default config. Primarily for testing.
+
+    This function clears the singleton instance, forcing the next call to
+    get_default_config() to create a fresh instance with default values.
+
+    Warning:
+        This should only be used in test fixtures to ensure test isolation.
+        Using this in production code can lead to unexpected behavior.
+
+    Example:
+        >>> # In a pytest fixture
+        >>> @pytest.fixture(autouse=True)
+        >>> def reset_config():
+        >>>     reset_default_config()
+        >>>     yield
+        >>>     reset_default_config()
+    """
+    global _default_config
+    _default_config = None

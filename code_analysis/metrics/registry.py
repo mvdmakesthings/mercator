@@ -21,6 +21,14 @@ class MetricsRegistry:
     Provides discovery, registration, and dependency resolution for metrics.
     Uses class-level storage to maintain a single registry across the application.
 
+    Note on "Dead Code" Analysis:
+        Many methods in this class may be flagged as unused by static analysis tools,
+        but they are actually used via the registry pattern:
+        - Methods are called dynamically through dictionary lookups
+        - Module-level initialization code registers extractors at import time
+        - Test code and external callers access methods via the public API
+        Static call graph analysis cannot detect these usage patterns.
+
     Example:
         >>> from code_analysis.metrics.extractors.cyclomatic import CyclomaticExtractor
         >>> MetricsRegistry.register(CyclomaticExtractor())

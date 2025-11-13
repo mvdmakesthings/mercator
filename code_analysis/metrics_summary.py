@@ -4,11 +4,11 @@ metrics_summary.py
 This module provides functions for formatting and displaying codebase metrics summaries for Mercator code analysis toolkit.
 """
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from tabulate import tabulate
 
-from code_analysis.config import settings
+from code_analysis.config import get_default_config
 
 
 def display_metrics_summary(
@@ -30,7 +30,8 @@ def display_metrics_summary(
         return "No codebase metrics available."
 
     try:
-        metrics_config = settings.load_metrics_config()["metrics"]
+        config = get_default_config()
+        metrics_config = config.load_metrics_config()["metrics"]
     except (ValueError, TypeError) as e:
         # Handle specific exceptions instead of broad Exception
         metrics_config = {}
@@ -58,7 +59,7 @@ def display_metrics_summary(
     summary_lines.append("")
 
     # Group metrics by their evaluation status
-    metric_groups = {
+    metric_groups: Dict[str, List[Dict[str, Any]]] = {
         "critical": [],
         "high": [],
         "warning": [],

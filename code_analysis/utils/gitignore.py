@@ -5,7 +5,7 @@ def parse_gitignore(gitignore_path: str) -> List[str]:
     """
     Parse a .gitignore file and return a list of ignore patterns.
     """
-    patterns = []
+    patterns: List[str] = []
     if not os.path.exists(gitignore_path):
         return patterns
     with open(gitignore_path, "r", encoding="utf-8") as f:

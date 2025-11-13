@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Mercator is a modular, extensible toolkit for analyzing source code repositories using Abstract Syntax Trees (ASTs) powered by Tree-Sitter. It generates actionable code quality metrics and provides deep code structure understanding.
 
 **Primary Language:** Python 3.11.8
-**Build Tool:** Poetry
+**Build Tool:** UV
 **Supported Analysis Languages:** C# (full), Python, JavaScript, TypeScript, Ruby (extensible)
 
 ## Essential Commands
@@ -15,59 +15,88 @@ Mercator is a modular, extensible toolkit for analyzing source code repositories
 ### Environment Setup
 ```bash
 # Install dependencies
-poetry install
-
-# Activate poetry shell (recommended for development)
-poetry shell
+uv sync
 
 # Verify installation
 python --version  # Should be 3.11.8
-poetry run pytest
+uv run pytest
 ```
 
 ### Running Analysis
 ```bash
 # Analyze a directory (basic)
-poetry run analyze ./path/to/code
+uv run analyze ./path/to/code
 
 # Analyze with language filter
-poetry run analyze ./src --language csharp
+uv run analyze ./src --language csharp
 
 # Analyze with verbose output
-poetry run analyze ./src -v      # INFO level
-poetry run analyze ./src -vv     # DEBUG level
-poetry run analyze ./src -vvv    # All messages
+uv run analyze ./src -v      # INFO level
+uv run analyze ./src -vv     # DEBUG level
+uv run analyze ./src -vvv    # All messages
 
 # Analyze with logging to file
-poetry run analyze ./src --log-file=analysis.log
+uv run analyze ./src --log-file=analysis.log
 ```
 
 ### Testing
 ```bash
 # Run all tests
-poetry run test
+uv run pytest
 
 # Run specific test file
-poetry run pytest tests/test_core.py
+uv run pytest tests/test_core.py
 
 # Run specific test class or method
-poetry run pytest tests/test_core.py::TestClassName::test_method_name
+uv run pytest tests/test_core.py::TestClassName::test_method_name
 
 # Run with verbose output
-poetry run pytest -v
+uv run pytest -v
 
 # Run with coverage
-poetry run pytest --cov=code_analysis
+uv run pytest --cov=code_analysis
 ```
 
 ### Linting
 ```bash
 # Lint all code
-poetry run lint
+uv run pylint code_analysis
 
 # Lint specific module
-poetry run pylint code_analysis/core.py
+uv run pylint code_analysis/core.py
 ```
+
+### Self-Analysis
+
+Mercator can analyze its own codebase to validate its analysis capabilities and track code quality metrics.
+
+```bash
+# Run full self-analysis (analyzes code_analysis/ directory)
+python scripts/self_analysis.py
+
+# Generate report from existing analysis results
+python scripts/self_analysis.py --skip-analysis
+
+# Custom output path
+python scripts/self_analysis.py --output docs/SELF_ANALYSIS.md
+```
+
+**What it does:**
+- Runs Mercator's analysis on its own `code_analysis/` directory
+- Generates comprehensive metrics report in markdown format
+- Identifies code smells, complexity hotspots, and long methods
+- Provides actionable recommendations for code improvements
+
+**When to use it:**
+- Before major releases to validate code quality
+- After significant refactoring to measure improvements
+- To demonstrate Mercator's capabilities on a real codebase
+- As a baseline for tracking technical debt over time
+
+**Generated Output:**
+- `SELF_ANALYSIS.md` - Comprehensive markdown report with executive summary, codebase metrics, code smells, and recommendations
+
+See the generated [SELF_ANALYSIS.md](../SELF_ANALYSIS.md) for a sample report.
 
 ## Architecture
 
@@ -123,11 +152,6 @@ Mercator follows a **plugin/registry pattern** with clear separation of concerns
 - **Migration Status**: Core infrastructure complete, 2 extractors refactored, integration layer active
 - See `docs/metrics_architecture.md` for detailed design documentation
 
-**Legacy Metrics** (`code_analysis/extractors/metrics_extractors/`) - **DEPRECATED**
-- Old metrics system still available as fallback
-- Contains test-specific hacks and regex-based parsing (code smell)
-- Will be phased out as extractors are migrated to new system
-
 **Data Models** (`code_analysis/models.py`)
 - Pydantic models ensure structured, validated output:
   - `FileAnalysisResult` - per-file analysis results
@@ -159,22 +183,323 @@ Mercator follows a **plugin/registry pattern** with clear separation of concerns
 **Protocol/Interface** - `AnalyzerInterface` defines contract for analyzers
 **Configuration as Code** - `metricsConfig.json` externalizes metric thresholds
 
-## Configuration
+## Configuration Guide
 
-All configuration managed via environment variables or `.env` file (see `code_analysis/config.py`):
+Mercator's behavior is controlled through command-line arguments, environment variables, configuration files, and the `AnalysisConfig` class. This section provides comprehensive guidance on all configuration options.
+
+### Command-Line Options
+
+Available via `uv run analyze --help`:
 
 ```bash
-ANALYSIS_OUTPUT_DIR=analysis_results  # Output directory
-MAX_WORKERS=4                         # Parallel workers
-LOG_LEVEL=WARNING                     # Logging level
-CACHE_ANALYSIS=True                   # Skip re-analyzing files
+# Basic usage
+uv run analyze <directory>              # Analyze directory with defaults
+
+# Language filtering
+uv run analyze ./src --language csharp  # Analyze only C# files
+uv run analyze ./src --language python  # Analyze only Python files
+
+# Output options
+uv run analyze ./src --output-dir=./results  # Custom output directory
+uv run analyze ./src --detailed                # Enable detailed output
+
+# Verbosity control
+uv run analyze ./src -v                 # INFO level
+uv run analyze ./src -vv                # DEBUG level
+uv run analyze ./src -vvv               # All messages
+
+# Logging options
+uv run analyze ./src --log-file=analysis.log  # Log to file
+
+# Performance tuning
+uv run analyze ./src --max-workers=8           # Set worker threads
+uv run analyze ./src --chunk-size=200          # Files per batch
 ```
 
-**Metrics Configuration**: `metricsConfig.json` defines:
-- Metric min/max bounds
-- Severity thresholds (warning/high/critical)
-- Metric types (average/total/percentage)
-- Weights for overall quality score
+### Environment Variables
+
+Create a `.env` file in the project root (see `examples/.env.example`):
+
+```bash
+# Output directory for analysis results
+ANALYSIS_OUTPUT_DIR=analysis_results
+
+# Maximum number of parallel workers (default: CPU count)
+MAX_WORKERS=4
+
+# Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
+LOG_LEVEL=WARNING
+
+# Cache analysis results to skip re-analyzing unchanged files
+CACHE_ANALYSIS=False
+
+# File size threshold for streaming mode (bytes)
+STREAMING_THRESHOLD=1048576  # 1MB
+
+# Number of files to process per chunk
+CHUNK_SIZE=100
+
+# Path to metrics configuration file
+METRICS_CONFIG_PATH=metricsConfig.json
+
+# Use detailed output mode
+DETAILED_OUTPUT=False
+```
+
+### metricsConfig.json Structure
+
+The `metricsConfig.json` file defines metric thresholds, severity levels, and weights for the overall quality score.
+
+**Location**: Root of repository (configurable via `METRICS_CONFIG_PATH`)
+
+**Schema**: JSON schema available at `metricsConfig.schema.json` for validation
+
+**Structure**:
+
+```json
+{
+  "metrics": {
+    "metric_name": {
+      "min": <number>,           // Ideal minimum value
+      "max": <number>,           // Ideal maximum value
+      "type": <string>,          // "average", "total", or "percentage"
+      "severity": {              // Threshold definitions
+        "warning": <number | [min, max]>,
+        "high": <number | [min, max]>,
+        "critical": <number | [min, max]>
+      },
+      "higherIsBetter": <boolean>,  // Optional: true if higher values are better
+      "description": <string>       // Human-readable explanation
+    }
+  },
+  "weights": {
+    "metric_name": <number>     // Weight for quality score (0-10 recommended)
+  }
+}
+```
+
+**Metric Types**:
+- `"average"`: Average value across all entities (e.g., avg_cyclomatic_complexity)
+- `"total"`: Sum of all values (e.g., total_lines)
+- `"percentage"`: Ratio expressed as percentage (e.g., comment_density)
+
+**Severity Thresholds**:
+- **Single Value**: For metrics where higher is worse (e.g., complexity)
+  ```json
+  "severity": {
+    "warning": 10,
+    "high": 20,
+    "critical": 50
+  }
+  ```
+- **Range**: For metrics with acceptable ranges (e.g., comment_density)
+  ```json
+  "severity": {
+    "warning": [15, 45],   // Outside 15-45% is warning
+    "high": [10, 50],      // Outside 10-50% is high
+    "critical": [0, 60]    // Outside 0-60% is critical
+  }
+  ```
+
+**Higher is Better**: For metrics like `maintainability_index`, set `"higherIsBetter": true` to invert severity logic.
+
+**Example Configurations**:
+- `examples/metricsConfig.strict.json` - Strict thresholds for high-quality code
+- `examples/metricsConfig.relaxed.json` - Relaxed thresholds for legacy code
+
+### AnalysisConfig Class
+
+The `AnalysisConfig` dataclass in `code_analysis/config.py` provides programmatic configuration:
+
+```python
+from code_analysis.config import AnalysisConfig, get_default_config
+
+# Use default singleton
+config = get_default_config()
+
+# Or create custom instance
+custom_config = AnalysisConfig(
+    max_workers=8,
+    chunk_size=200,
+    streaming_threshold=5 * 1024 * 1024,  # 5MB
+    use_streaming=True,
+    detailed_output=False,
+    language="csharp",
+    output_dir="./my_results",
+    log_level="INFO"
+)
+```
+
+**Available Options**:
+
+- **`max_workers`** (int): Number of parallel worker threads
+  - Default: CPU count (or 4 if unable to detect)
+  - Tuning: CPU-bound=cpu_count, I/O-bound=cpu_count*2, Memory-constrained=min(cpu_count, 4)
+
+- **`chunk_size`** (int): Number of files to process per batch chunk
+  - Default: 100
+  - Tuning: Large repos (>10k files)=200-500, Small repos (<1k files)=25-50, Memory-constrained=25
+
+- **`streaming_threshold`** (int): File size threshold (bytes) for streaming mode
+  - Default: 1,048,576 (1MB)
+  - Tuning: High-memory (32GB+)=5MB, Low-memory (<8GB)=512KB, Minified JS=256KB
+
+- **`use_streaming`** (bool): Enable streaming for large files
+  - Default: True
+
+- **`detailed_output`** (bool): Enable detailed output mode
+  - Default: False
+
+- **`language`** (str | None): Filter analysis to specific language
+  - Options: "csharp", "python", "javascript", "typescript", "ruby"
+
+- **`output_dir`** (str | None): Output directory for results
+  - Default: "analysis_results"
+
+- **`output_path`** (str | None): Specific output file path
+
+- **`log_level`** (str | int): Logging level
+  - Options: "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"
+  - Default: logging.WARNING
+
+- **`log_format`** (str): Log message format string
+
+- **`log_date_format`** (str): Log date format string
+
+- **`metrics_config_path`** (str): Path to metricsConfig.json
+  - Default: "metricsConfig.json"
+
+### Configuration Tuning Examples
+
+#### Large Repository (10k+ files)
+
+Optimize for throughput on large codebases:
+
+```python
+config = AnalysisConfig(
+    max_workers=os.cpu_count() * 2,  # Maximize parallelism for I/O-bound work
+    chunk_size=500,                   # Process large batches
+    streaming_threshold=5 * 1024 * 1024,  # 5MB threshold
+    log_level="WARNING"               # Reduce log noise
+)
+```
+
+Or via environment:
+```bash
+MAX_WORKERS=16
+CHUNK_SIZE=500
+STREAMING_THRESHOLD=5242880
+LOG_LEVEL=WARNING
+```
+
+#### Memory-Constrained Environment
+
+Minimize memory usage:
+
+```python
+config = AnalysisConfig(
+    max_workers=2,                    # Limit parallel processing
+    chunk_size=25,                    # Small batches
+    streaming_threshold=512 * 1024,   # 512KB threshold (aggressive streaming)
+    use_streaming=True
+)
+```
+
+Or via environment:
+```bash
+MAX_WORKERS=2
+CHUNK_SIZE=25
+STREAMING_THRESHOLD=524288
+```
+
+#### Development/Debugging
+
+Maximum verbosity for troubleshooting:
+
+```python
+config = AnalysisConfig(
+    max_workers=1,              # Single-threaded for easier debugging
+    chunk_size=10,              # Small chunks
+    log_level="DEBUG",          # Verbose logging
+    detailed_output=True
+)
+```
+
+Or via command-line:
+```bash
+uv run analyze ./src --max-workers=1 --chunk-size=10 -vv --detailed
+```
+
+#### CI/CD Pipeline
+
+Balanced for automated environments:
+
+```python
+config = AnalysisConfig(
+    max_workers=4,              # Conservative for shared runners
+    chunk_size=100,             # Standard batches
+    log_level="INFO",           # Informational logging
+    output_dir="./ci_results"
+)
+```
+
+#### Strict Quality Standards
+
+Use strict metrics for new projects:
+
+```bash
+# Copy strict configuration
+cp examples/metricsConfig.strict.json metricsConfig.json
+
+# Run analysis
+uv run analyze ./src
+```
+
+Configuration highlights:
+- Low complexity thresholds (max avg: 5)
+- Short method lengths (max avg: 15)
+- High comment requirements (25-35%)
+- Zero tolerance for dead code
+
+#### Legacy Codebase
+
+Use relaxed metrics for brownfield projects:
+
+```bash
+# Copy relaxed configuration
+cp examples/metricsConfig.relaxed.json metricsConfig.json
+
+# Run analysis
+uv run analyze ./src
+```
+
+Configuration highlights:
+- Higher complexity tolerance (max avg: 15)
+- Longer method lengths (max avg: 30)
+- Flexible comment requirements (10-50%)
+- Allows some dead code and duplication
+
+### Schema Validation
+
+Mercator validates `metricsConfig.json` against `metricsConfig.schema.json` automatically when the `jsonschema` package is installed. Validation errors provide helpful messages indicating the exact location and nature of configuration problems.
+
+**Install jsonschema**:
+```bash
+uv sync  # Included in dependencies
+```
+
+**Validation behavior**:
+- Automatically performed when loading metrics config
+- Raises `ConfigurationError` with detailed error messages on validation failure
+- Gracefully skips validation if jsonschema is unavailable (logs warning)
+- Validates metric structure, types, severity definitions, and weights
+
+**Example validation error**:
+```
+ConfigurationError: Invalid metrics configuration at 'metrics -> avg_cyclomatic_complexity -> type':
+'total' is not one of ['average', 'total', 'percentage']
+Schema path: properties -> metrics -> patternProperties -> .* -> properties -> type -> enum
+```
 
 ## Adding a New Language
 
@@ -203,7 +528,7 @@ Each file result includes:
 
 ## Important Notes
 
-- **Tree-sitter Parsers**: Language parsers installed via Poetry dependencies (e.g., `tree-sitter-c-sharp`)
+- **Tree-sitter Parsers**: Language parsers installed via UV dependencies (e.g., `tree-sitter-c-sharp`)
 - **Streaming Mode**: Automatically enabled for files >1MB to prevent memory issues
 - **.gitignore Handling**: Mercator respects .gitignore by default
 - **Resumable Analysis**: Set `CACHE_ANALYSIS=True` to skip already-analyzed files (checks output dir)
@@ -214,7 +539,7 @@ Each file result includes:
 
 - Unit tests for each analyzer in `tests/analyzers/`
 - Integration tests in `tests/test_core.py`
-- Metrics extractor tests in `tests/extractors/metrics_extractors/`
+- Metrics system tests in `tests/metrics/`
 - Sample code fixtures in `tests/code_samples/`
 - Use pytest fixtures for reusable test data
 
@@ -225,3 +550,56 @@ Each file result includes:
 3. **Namespace handling**: Language-specific (e.g., C# has explicit namespaces, Python uses modules)
 4. **Memory issues**: Enable streaming for large codebases or increase chunk size
 5. **Parallel analysis**: Be mindful of shared state; analyzers should be stateless per-file
+
+## Understanding "Dead Code" Warnings in Registry Patterns
+
+When running Mercator on its own codebase, you may see warnings about "dead methods" that are actually used. This is a known limitation of static analysis when dealing with **registry patterns**.
+
+### Why Registry Methods Appear as Dead Code
+
+The codebase uses registry patterns in two key locations:
+- **`code_analysis/registry.py`**: AnalyzerRegistry for language analyzers
+- **`code_analysis/metrics/registry.py`**: MetricsRegistry for metric extractors
+
+Registry methods appear unused because:
+
+1. **Module-level Initialization**: Methods like `register()` are called at module import time:
+   ```python
+   # Lines 38-43 in registry.py
+   AnalyzerRegistry.register("python", PythonAnalyzer)
+   AnalyzerRegistry.register("javascript", JavaScriptAnalyzer)
+   ```
+   Static call graphs don't capture module-level code execution.
+
+2. **Dynamic Dictionary Lookups**: Methods like `get()` and `get_all()` are accessed through dictionary patterns:
+   ```python
+   # Dynamic lookup in core.py
+   analyzer_class = AnalyzerRegistry.get_analyzer(language)
+   ```
+   Static analysis can't trace runtime dictionary access.
+
+3. **Test Code Usage**: Many registry methods (`.clear()`, `.unregister()`, `.has()`) are primarily used in test fixtures and aren't visible to production code analysis.
+
+4. **Property Decorators**: `@property` methods like `BaseAnalyzer.ast` are accessed as attributes, not method calls, so they don't appear in call graphs.
+
+5. **Abstract Method Definitions**: Abstract methods in ABC classes are flagged as unused, but their concrete implementations are actually called.
+
+### Why This is Acceptable
+
+These "false positive" dead code warnings are intentional and beneficial:
+- **Public API Surface**: Registry methods form the public API for extensibility
+- **Test Interfaces**: Methods like `.clear()` are essential for test isolation
+- **Plugin Architecture**: The registry pattern enables adding new analyzers/metrics without modifying core code
+
+### How to Verify Usage
+
+If uncertain whether a method is truly unused:
+```bash
+# Search for usage across the codebase
+grep -r "method_name" code_analysis/ tests/
+```
+
+For registry methods specifically, check:
+- Module-level initialization code (bottom of registry files)
+- Test files in `tests/` directory
+- Usage in `core.py`, `pipeline.py`, and analyzer base classes

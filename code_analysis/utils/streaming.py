@@ -134,9 +134,23 @@ def stream_process_file(file_path: str, processor_func, **kwargs) -> Any:
             # Convert to string for processing
             content = mm.read().decode("utf-8")
             return processor_func(content, **kwargs)
-    except Exception as e:
+    except (UnicodeDecodeError, OSError, MemoryError, IOError) as e:
+        # Specific exceptions from mmap and file processing:
+        # - UnicodeDecodeError: File encoding issues (binary files, wrong encoding)
+        # - OSError: OS-level errors (permissions, file descriptors, unsupported operations)
+        # - MemoryError: System memory limitations for large files
+        # - IOError: General I/O errors during file access
+        # Fallback to chunk processing ensures files can still be analyzed.
         logger.warning(
-            f"Error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing."
+            f"Error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing.",
+            exc_info=True
+        )
+    except Exception as e:
+        # Catch remaining exceptions for robustness:
+        # Unexpected errors during mmap processing shouldn't crash analysis
+        logger.warning(
+            f"Unexpected error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing.",
+            exc_info=True
         )
 
         # Fallback to chunk processing

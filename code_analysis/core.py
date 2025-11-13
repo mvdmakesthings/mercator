@@ -13,10 +13,14 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Protocol, Tuple, Union
 
 from code_analysis.config import AnalysisConfig
-from code_analysis.extractors.metrics_extractors.metrics_calculator import (
-    calculate_codebase_metrics,
+from code_analysis.exceptions import (
+    AnalysisError,
+    AnalyzerError,
+    ConfigurationError,
+    FileAnalysisError,
 )
 from code_analysis.language_detection import detect_language, get_glob_patterns
+from code_analysis.metrics.aggregator import MetricsAggregator
 from code_analysis.models import AnalysisSummary, FileAnalysisResult
 from code_analysis.registry import AnalyzerRegistry
 from code_analysis.utils.progress import ProgressReporter, create_progress_reporter
@@ -25,24 +29,14 @@ from code_analysis.utils.streaming import (
     estimate_repository_size,
     stream_process_file,
 )
+from code_analysis.utils.validation import (
+    FileSizeError,
+    PathSecurityError,
+    enforce_file_size_limit,
+    validate_path_security,
+)
 from code_analysis.metrics_summary import display_metrics_summary
 from code_analysis.utils.gitignore import parse_gitignore, is_ignored
-
-
-class AnalysisError(Exception):
-    """Base exception for analysis-related errors."""
-
-
-class FileAnalysisError(AnalysisError):
-    """Exception raised when analysis of a specific file fails."""
-    def __init__(self, filepath: str, error: Exception):
-        self.filepath = filepath
-        self.original_error = error
-        super().__init__(f"Failed to analyze {filepath}: {str(error)}")
-
-
-class ConfigurationError(AnalysisError):
-    """Exception raised for configuration-related errors."""
 
 
 class AnalyzerInterface(Protocol):
@@ -130,7 +124,34 @@ def analyze_file(
     if not filepath:
         raise ValueError("filepath cannot be empty")
 
-    filepath_str = str(filepath)
+    # Security validation: validate path and enforce file size limit
+    try:
+        # Convert to Path for validation
+        filepath_path = Path(filepath)
+
+        # Validate path security (prevents path traversal attacks)
+        validated_path = validate_path_security(filepath_path)
+
+        # Enforce absolute maximum file size (100MB)
+        # This prevents resource exhaustion from extremely large files
+        file_size = enforce_file_size_limit(validated_path, max_size=100 * 1024 * 1024)
+
+        # Use validated path going forward
+        filepath_str = str(validated_path)
+
+    except PathSecurityError as e:
+        error_msg = f"Path security validation failed for {filepath}: {e}"
+        logging.error(error_msg)
+        raise FileAnalysisError(str(filepath), e) from e
+    except FileSizeError as e:
+        error_msg = f"File size validation failed for {filepath}: {e}"
+        logging.error(error_msg)
+        raise FileAnalysisError(str(filepath), e) from e
+    except FileNotFoundError as e:
+        error_msg = f"File not found during validation: {filepath}: {e}"
+        logging.error(error_msg)
+        raise FileAnalysisError(str(filepath), e) from e
+
     language = detect_language(filepath_str)
     analyzer_cls = AnalyzerRegistry.get_analyzer(language)
     if analyzer_cls is None:
@@ -140,15 +161,17 @@ def analyze_file(
         return None
 
     try:
+        # Use the validated file_size for streaming decision
         if (
             context.config.use_streaming
-            and os.path.getsize(filepath_str) > context.config.streaming_threshold
+            and file_size > context.config.streaming_threshold
         ):
             def process_content(content: str) -> FileAnalysisResult:
                 analyzer = analyzer_cls(filepath_str, content)
-                return analyzer.analyze()
+                analysis_result: FileAnalysisResult = analyzer.analyze()
+                return analysis_result
 
-            result = stream_process_file(filepath_str, process_content)
+            result: FileAnalysisResult = stream_process_file(filepath_str, process_content)
         else:
             with open(filepath_str, "r", encoding="utf-8") as f:
                 code = f.read()
@@ -257,11 +280,20 @@ def analyze_files(
                     else:
                         errors.append(f"Analysis failed for {futures[future]}")
                 except FileAnalysisError as e:
-                    logging.error("Analysis error: %s", e)
+                    logging.error("File analysis error for %s: %s", e.filepath, e, exc_info=True)
                     errors.append(str(e))
+                except AnalyzerError as e:
+                    # Catch analyzer-specific errors (parsing, extraction, etc.)
+                    filepath = futures[future]
+                    logging.error("Analyzer error for %s: %s", filepath, e, exc_info=True)
+                    errors.append(f"Analyzer error in {filepath}: {e}")
                 except Exception as e:
-                    logging.error("Unexpected error analyzing %s: %s", futures[future], e)
-                    errors.append(f"Unexpected error in {futures[future]}: {e}")
+                    # Catching broad Exception here is intentional for resilience:
+                    # One file failure shouldn't crash the entire analysis run.
+                    # Full stack trace logged for debugging.
+                    filepath = futures[future]
+                    logging.error("Unexpected error analyzing %s: %s", filepath, e, exc_info=True)
+                    errors.append(f"Unexpected error in {filepath}: {e}")
 
                 # Update progress
                 completed_files += 1
@@ -315,11 +347,16 @@ def create_analysis_summary(
     if file_metrics_list:
         try:
             logging.debug("Attempting to calculate metrics with list: %s", file_metrics_list)
-            codebase_metrics = calculate_codebase_metrics(file_metrics_list)
+            aggregator = MetricsAggregator()
+            aggregation_result = aggregator.aggregate(file_metrics_list)
+            codebase_metrics = aggregation_result['metrics']
             logging.debug("Successfully calculated codebase metrics")
         except Exception as e:
+            # Catching broad Exception here is intentional for graceful degradation:
+            # Metrics calculation can fail in many ways (missing data, calculation errors, etc.)
+            # Analysis should continue with empty metrics rather than failing entirely.
             error_msg = f"Failed to calculate codebase metrics: {str(e)}"
-            logging.error("Error in metric calculation: %s\nMetrics list was: %s", str(e), file_metrics_list)
+            logging.error("Error in metric calculation: %s\nMetrics list was: %s", str(e), file_metrics_list, exc_info=True)
             # Append the error to the passed in errors list
             errors.append(error_msg)
             # Create empty metrics result to avoid None

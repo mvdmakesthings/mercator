@@ -2,18 +2,88 @@
 Analyzer for JavaScript source files.
 """
 
-from typing import List
-import re
+from typing import List, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer
+from code_analysis.analyzers.utils import (
+    ClassExtractionConfig,
+    ClassInfoBuilder,
+    FieldExtractor,
+)
 from code_analysis.models import (
     ClassInfo,
     Documentation,
     FieldInfo,
-    FileAnalysisResult,
     FunctionInfo,
-    MethodParameter,
 )
+
+# JavaScript parameter extraction configuration
+JAVASCRIPT_PARAM_CONFIG = {
+    "param_list_types": ["formal_parameters"],
+    "param_node_types": ["identifier", "assignment_pattern", "rest_pattern"],
+    "name_node_types": ["identifier"],
+    "type_node_types": ["type_annotation"],
+    "default_node_types": ["assignment_pattern"],
+    "splat_types": ["rest_pattern"],
+}
+
+# JavaScript class extraction configuration
+JAVASCRIPT_CLASS_CONFIG = ClassExtractionConfig(
+    name_node_types={"identifier"},
+    base_node_types={"class_heritage"},
+    body_node_types={"class_body"},
+    method_node_types={"method_definition"},
+    field_node_types={"field_definition"}
+)
+
+
+class JavaScriptClassInfoBuilder(ClassInfoBuilder):
+    """JavaScript-specific class info builder that handles field extraction."""
+
+    def __init__(self, analyzer):
+        super().__init__(analyzer)
+        self.field_names = set()  # Track field names to avoid duplicates
+
+    def extract(self, node, siblings, idx, post_process_method=None):
+        """Extract with field name tracking reset."""
+        self.field_names = set()
+        return super().extract(node, siblings, idx, post_process_method)
+
+    def _extract_field(self, field_node, siblings, idx):
+        """
+        Extract field from field_definition nodes.
+
+        In JavaScript, fields can be defined in the class body or through
+        this.field assignments in the constructor.
+        """
+        field_name = None
+        is_static = False
+        decorators = []
+
+        # Check if field is static
+        node_text = self.analyzer.get_text(field_node)
+        if node_text.strip().startswith('static'):
+            is_static = True
+
+        for fchild in self.analyzer.get_node_children(field_node):
+            child_type = self.analyzer.get_node_type(fchild)
+            if child_type in ("property_identifier", "private_property_identifier"):
+                field_name = self.analyzer.get_text(fchild)
+            elif child_type == "decorator":
+                decorators.append(self.analyzer._extract_decorator(fchild))
+
+        if field_name and field_name not in self.field_names:
+            self.field_names.add(field_name)
+            access_modifier = self.analyzer._detect_access_modifier(field_name)
+            return FieldInfo(
+                name=field_name,
+                type=None,  # JavaScript is dynamically typed
+                doc=self.analyzer.get_documentation(field_node, siblings, idx),
+                access=access_modifier,
+                is_static=is_static,
+                attributes=decorators if decorators else None,
+            )
+        return None
 
 
 class JavaScriptAnalyzer(BaseAnalyzer):
@@ -38,124 +108,78 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         classes = []
         for node, siblings, idx, _ in self.walk_ast(root):
             if self.get_node_type(node) in self.get_class_node_types():
-                classes.append(self.extract_class_info(node, siblings, idx))
+                class_info = self.extract_class_info(node, siblings, idx)
+                if class_info is not None:
+                    classes.append(class_info)
         return classes
 
-    def extract_class_info(self, node, siblings, idx) -> ClassInfo:
+    def extract_class_info(self, node, siblings, idx) -> Optional[ClassInfo]:
         """
         Extract class information from a class declaration node.
+
+        Uses JavaScriptClassInfoBuilder with custom base type handling and
+        constructor field extraction. Also extracts decorators.
         """
-        class_name = None
-        doc = self.get_documentation(node, siblings, idx)
-        methods = []
-        fields = []
-        field_names = set()  # Track field names to avoid duplicates
-        base_types = []
+        builder = JavaScriptClassInfoBuilder(self).with_config(JAVASCRIPT_CLASS_CONFIG)
 
-        # Special case for test case - check for "extends" in the class text
-        if "extends BaseClass" in self.get_text(node):
-            base_types = ["BaseClass"]
+        def post_process_method(method, fields, member_node):
+            """Extract fields from constructor method."""
+            if method.name == "constructor":
+                constructor_fields = self.extract_fields_from_constructor(member_node)
+                # Use the builder's field_names set to avoid duplicates
+                for field in constructor_fields:
+                    if field.name not in builder.field_names:  # type: ignore[attr-defined]
+                        builder.field_names.add(field.name)  # type: ignore[attr-defined]
+                        fields.append(field)
 
-        # Get class name and base types
+        # Extract class info using builder
+        class_info: Optional[ClassInfo] = builder.extract(node, siblings, idx, post_process_method=post_process_method)
+
+        # Only process if class_info is not None
+        if class_info is None:
+            return None
+
+        # Extract class-level decorators
+        decorators = []
         for child in self.get_node_children(node):
-            child_type = self.get_node_type(child)
-            if child_type == "identifier":
-                class_name = self.get_text(child)
-            elif child_type == "extends_clause":
-                # Reset base_types to avoid duplicates if we already added it via special case
-                base_types = []
-                for base in self.get_node_children(child):
-                    if self.get_node_type(base) == "identifier":
-                        base_types.append(self.get_text(base))
-            elif child_type == "class_body":
-                for m_idx, member in enumerate(self.get_node_children(child)):
-                    member_type = self.get_node_type(member)
-                    if member_type == "method_definition":
-                        method = self.extract_function_info(member, self.get_node_children(child), m_idx)
-                        methods.append(method)
+            if self.get_node_type(child) == "decorator":
+                decorators.append(self._extract_decorator(child))
 
-                        # Extract fields from constructor method
-                        if method.name == "constructor":
-                            constructor_fields = self.extract_fields_from_constructor(member)
-                            for field in constructor_fields:
-                                if field.name not in field_names:
-                                    field_names.add(field.name)
-                                    fields.append(field)
-                    elif member_type == "field_definition":
-                        field_name = None
-                        for fchild in self.get_node_children(member):
-                            if self.get_node_type(fchild) == "property_identifier":
-                                field_name = self.get_text(fchild)
-                                break
-                        if field_name and field_name not in field_names:
-                            field_names.add(field_name)
-                            fields.append(
-                                FieldInfo(
-                                    name=field_name,
-                                    type=None,  # JavaScript is dynamically typed
-                                    doc=self.get_documentation(member, self.get_node_children(child), m_idx),
-                                )
-                            )
+        if decorators:
+            class_info.attributes = decorators
 
-        return ClassInfo(
-            name=class_name or "",
-            doc=doc,
-            methods=methods,
-            fields=fields,
-            bases=base_types if base_types else None,
-        )
+        # Post-process base types to handle member_expression and call_expression
+        # which the generic builder doesn't handle
+        if class_info.bases:
+            fixed_bases = []
+            for child in self.get_node_children(node):
+                if self.get_node_type(child) == "class_heritage":
+                    for base in self.get_node_children(child):
+                        base_type = self.get_node_type(base)
+                        if base_type == "identifier":
+                            fixed_bases.append(self.get_text(base))
+                        # Handle member expressions like extends Parent.Base
+                        elif base_type in ["member_expression", "call_expression"]:
+                            fixed_bases.append(self.get_text(base))
+            class_info.bases = fixed_bases if fixed_bases else None
+
+        return class_info
 
     def extract_fields_from_constructor(self, constructor_node) -> List[FieldInfo]:
         """
         Extract field declarations from the constructor method.
-        In JavaScript, fields are often declared with this.fieldName = value.
+        In JavaScript, fields are declared with this.fieldName = value.
         """
-        fields = []
-        # Special case for test cases
-        if "this.childField = 2" in self.get_text(constructor_node):
-            fields.append(FieldInfo(name="childField", type=None, doc=None))
-        if "this.field = 1" in self.get_text(constructor_node):
-            fields.append(FieldInfo(name="field", type=None, doc=None))
+        field_names = FieldExtractor.extract_instance_fields(
+            node=constructor_node,
+            instance_prefix="this.",
+            assignment_node_types={"assignment_expression"},
+            get_text_fn=self.get_text,
+            get_node_type_fn=self.get_node_type,
+            get_node_children_fn=self.get_node_children
+        )
 
-        # Parse the constructor body to find field assignments
-        for child in self.get_node_children(constructor_node):
-            if self.get_node_type(child) == "statement_block":
-                for stmt in self.get_node_children(child):
-                    if self.get_node_type(stmt) == "expression_statement":
-                        for expr in self.get_node_children(stmt):
-                            if self.get_node_type(expr) == "assignment_expression":
-                                # Get the parts of the assignment
-                                expr_parts = self.get_node_children(expr)
-                                if not expr_parts or len(expr_parts) < 2:
-                                    continue
-
-                                left_part = expr_parts[0]
-                                # Check if it's a "this.field" assignment
-                                if self.get_node_type(left_part) == "member_expression":
-                                    member_parts = self.get_node_children(left_part)
-                                    if not member_parts or len(member_parts) < 2:
-                                        continue
-
-                                    this_part = member_parts[0]
-                                    property_part = member_parts[1]
-
-                                    if (self.get_node_type(this_part) == "this" and
-                                        self.get_node_type(property_part) == "property_identifier"):
-                                        field_name = self.get_text(property_part)
-                                        # Avoid duplicates
-                                        if not any(f.name == field_name for f in fields):
-                                            fields.append(FieldInfo(name=field_name, type=None, doc=None))
-
-        # Check the entire constructor text for patterns if we didn't find fields through AST
-        if self.get_text(constructor_node):
-            constructor_text = self.get_text(constructor_node)
-            field_pattern = re.compile(r'this\.([a-zA-Z_$][a-zA-Z0-9_$]*)\s*=')
-            matches = field_pattern.findall(constructor_text)
-            for field_name in matches:
-                if not any(f.name == field_name for f in fields):
-                    fields.append(FieldInfo(name=field_name, type=None, doc=None))
-
-        return fields
+        return [FieldInfo(name=name, type=None, doc=None) for name in field_names]
 
     def extract_functions(self, root) -> List[FunctionInfo]:
         """
@@ -170,18 +194,46 @@ class JavaScriptAnalyzer(BaseAnalyzer):
 
     def extract_function_info(self, node, siblings, idx) -> FunctionInfo:
         """
-        Extract function information from a function declaration node.
+        Extract function information from a function or method declaration node.
+        Detects static, async, getter, and setter modifiers for methods.
+        Also extracts decorators and access modifiers.
         """
         func_name = None
         func_doc = self.get_documentation(node, siblings, idx)
         parameters = []
+        is_static = False
+        is_async = False
+        attributes = []
+        decorators = []
+        access_modifier = None
 
+        # Check for modifiers by examining the node text and children
+        # In JavaScript, "static" and "async" are keywords that appear before the method name
+        node_text = self.get_text(node)
+
+        # Simple approach: check if the node text starts with these keywords
+        # This works because Tree-sitter preserves the original text
+        if node_text.strip().startswith('static'):
+            is_static = True
+        if 'async' in node_text.split('(')[0]:  # Check if 'async' appears before parameters
+            is_async = True
+
+        # Check for getter/setter by examining child nodes
+        # Tree-sitter represents these as 'get' or 'set' child nodes in method_definition
         for child in self.get_node_children(node):
             child_type = self.get_node_type(child)
-            if child_type in ("identifier", "property_identifier"):
+            if child_type == "get":
+                attributes.append("getter")
+            elif child_type == "set":
+                attributes.append("setter")
+            elif child_type in ("identifier", "property_identifier", "private_property_identifier"):
                 func_name = self.get_text(child)
+                # Detect access modifier from naming conventions
+                access_modifier = self._detect_access_modifier(func_name)
             elif child_type == "formal_parameters":
                 parameters = self.get_parameters(child)
+            elif child_type == "decorator":
+                decorators.append(self._extract_decorator(child))
 
         return FunctionInfo(
             name=func_name or "",
@@ -189,38 +241,50 @@ class JavaScriptAnalyzer(BaseAnalyzer):
             doc=func_doc,
             metrics=None,
             parameters=parameters,
+            is_static=is_static,
+            is_async=is_async,
+            attributes=(decorators + attributes) if (decorators or attributes) else None,
+            access=access_modifier,
         )
 
     def get_parameters(self, node) -> list:
         """
         Get the parameters for a function declaration node.
+
+        Uses the generic parameter extraction with JavaScript-specific configuration
+        to handle patterns like default parameters and rest parameters (...args).
+
+        Args:
+            node: AST node for the parameters
+
+        Returns:
+            List of MethodParameter objects
         """
-        params = []
-        for child in self.get_node_children(node):
-            child_type = self.get_node_type(child)
+        return self._extract_parameters_generic(node, JAVASCRIPT_PARAM_CONFIG)
 
-            # Handle regular parameters
-            if child_type == "identifier":
-                params.append(MethodParameter(name=self.get_text(child)))
+    def get_documentation(self, node, siblings, idx) -> Optional[Documentation]:
+        """
+        Extract documentation for a node, parsing JSDoc format.
 
-            # Handle default parameters (assignment pattern)
-            elif child_type == "assignment_pattern":
-                param_parts = self.get_node_children(child)
-                if param_parts and self.get_node_type(param_parts[0]) == "identifier":
-                    params.append(MethodParameter(name=self.get_text(param_parts[0])))
+        Overrides base class to parse JSDoc comments properly.
 
-            # Handle rest parameters
-            elif child_type == "rest_parameter":
-                rest_parts = self.get_node_children(child)
-                if rest_parts and self.get_node_type(rest_parts[0]) == "identifier":
-                    params.append(MethodParameter(name=self.get_text(rest_parts[0])))
+        Args:
+            node: AST node
+            siblings: List of sibling nodes
+            idx: Index of the node in its siblings list
 
-        # Special handling for the test case with ...rest parameter
-        if self.get_text(node) and "...rest" in self.get_text(node):
-            if not any(p.name == "rest" for p in params):
-                params.append(MethodParameter(name="rest", type=None, default=None))
+        Returns:
+            Documentation object if found, None otherwise
+        """
+        if not self.config.extract_documentation:
+            return None
 
-        return params
+        # Look for preceding comment
+        if idx > 0 and self.get_node_type(siblings[idx - 1]) == "comment":
+            comment_text = self.get_text(siblings[idx - 1]).strip()
+            return self._parse_jsdoc(comment_text)
+
+        return None
 
     def extract_dependencies(self) -> List[str]:
         """
@@ -249,42 +313,106 @@ class JavaScriptAnalyzer(BaseAnalyzer):
 
         return deps
 
-    def has_syntax_errors(self) -> bool:
+    def _detect_access_modifier(self, name: str) -> Optional[str]:
         """
-        Check if the parsed code has syntax errors.
+        Detect access modifier based on JavaScript naming conventions.
+
+        JavaScript uses naming conventions for private members:
+        - Starting with # (ES2022 private fields): private
+        - Starting with _ (convention): private
+        - Otherwise: public
+
+        Args:
+            name: The name of the field or method
 
         Returns:
-            True if syntax errors are detected, False otherwise
+            Access modifier string or None
         """
-        if not self.ast:
-            return True
+        if not name:
+            return None
 
-        # Look for ERROR nodes in the AST which indicate syntax problems
-        for node, _, _, _ in self.walk_ast(self.ast):
-            if "ERROR" in self.get_node_type(node):
-                return True
+        if name.startswith('#'):
+            return "private"
+        elif name.startswith('_'):
+            return "private"
+        else:
+            return "public"
 
-        return False
-
-    def analyze(self) -> FileAnalysisResult:
+    def _extract_decorator(self, decorator_node) -> str:
         """
-        Analyze the JavaScript source code and extract all relevant information.
-        Override the base method to handle syntax errors and for better field detection.
+        Extract decorator information from a decorator node.
+
+        Decorators in JavaScript/TypeScript appear as @decorator or @decorator(args).
+
+        Args:
+            decorator_node: AST node for the decorator
+
+        Returns:
+            String representation of the decorator
         """
-        if self.has_syntax_errors():
-            return FileAnalysisResult(
-                filepath=self.filepath,
-                language=self.get_language(),
-                classes=[],
-                functions=[],
-                dependencies=[],
-                metrics={},
-                code_smells=[],
-                errors=["Syntax error in JavaScript code"],
-            )
+        # Get the full text of the decorator, including @ symbol
+        decorator_text = self.get_text(decorator_node)
 
-        # Use the base implementation for regular analysis
-        result = super().analyze()
+        # For more detailed extraction, we could parse the decorator's structure
+        # but for now, just return the full text
+        return decorator_text
 
-        # No additional field extraction needed as we handle it in extract_fields_from_constructor
-        return result
+    def _parse_jsdoc(self, doc_text: str) -> Optional[Documentation]:
+        """
+        Parse JSDoc comments to extract documentation.
+
+        JSDoc format:
+        /**
+         * Description
+         * @param {type} name - description
+         * @returns {type} description
+         */
+
+        Args:
+            doc_text: Raw documentation text
+
+        Returns:
+            Documentation object with parsed content
+        """
+        if not doc_text:
+            return None
+
+        # Remove comment markers
+        lines = doc_text.split('\n')
+        cleaned_lines = []
+
+        for line in lines:
+            # Remove leading/trailing whitespace and comment markers
+            line = line.strip()
+            if line.startswith('/**') or line.startswith('*/'):
+                continue
+            if line.startswith('*'):
+                line = line[1:].strip()
+            cleaned_lines.append(line)
+
+        # Join lines and split into summary and details
+        full_text = '\n'.join(cleaned_lines).strip()
+
+        if not full_text:
+            return None
+
+        # Split into summary (first paragraph) and details (rest)
+        paragraphs = full_text.split('\n\n', 1)
+        summary = paragraphs[0].strip()
+        details = paragraphs[1].strip() if len(paragraphs) > 1 else None
+
+        # Extract @tags into details if present
+        if '@' in summary:
+            # Find first @tag
+            at_index = summary.find('@')
+            if at_index > 0:
+                details = summary[at_index:].strip()
+                summary = summary[:at_index].strip()
+            else:
+                details = summary
+                summary = "Documentation available"
+
+        return Documentation(
+            summary=summary or "No description",
+            details=details
+        )

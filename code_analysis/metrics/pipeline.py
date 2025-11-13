@@ -16,6 +16,7 @@ from analyzers and other components.
 import logging
 from typing import Any, Dict, List, Optional
 
+from code_analysis.exceptions import ExtractorError
 from code_analysis.metrics.config import get_config_loader
 from code_analysis.metrics.evaluator import MetricEvaluator
 from code_analysis.metrics.models import (
@@ -48,7 +49,7 @@ class MetricsPipeline:
         5
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the metrics pipeline."""
         self.config_loader = get_config_loader()
         self.evaluator = MetricEvaluator()
@@ -128,13 +129,22 @@ class MetricsPipeline:
 
             try:
                 # Execute extractor with context from previous extractors
-                result = extractor.extract(
-                    code=code,
-                    classes=classes,
-                    functions=functions,
-                    ast_root=ast_root,
-                    context=context.copy(),  # Pass copy to prevent mutation
-                )
+                try:
+                    result = extractor.extract(
+                        code=code,
+                        classes=classes,
+                        functions=functions,
+                        ast_root=ast_root,
+                        context=context.copy(),  # Pass copy to prevent mutation
+                    )
+                except (ValueError, TypeError, KeyError, AttributeError, ImportError) as e:
+                    # Wrap specific exceptions in ExtractorError
+                    # - ValueError: Invalid input/calculations
+                    # - TypeError: Type mismatches in extractor logic
+                    # - KeyError: Missing required keys in data structures
+                    # - AttributeError: Missing attributes on objects
+                    # - ImportError: Missing dependencies for specialized extractors
+                    raise ExtractorError(str(e), metric_name=name) from e
 
                 # Merge results into metrics and context
                 if isinstance(result, dict):
@@ -149,37 +159,55 @@ class MetricsPipeline:
 
             except MetricCalculationError as e:
                 error_msg = f"Metric calculation error in {e.metric_name}: {str(e)}"
-                logger.error(error_msg)
+                logger.error(error_msg, exc_info=True)
+                errors.append(error_msg)
+
+            except ExtractorError as e:
+                # ExtractorError wraps known exceptions from extractors
+                error_msg = str(e)
+                logger.error(error_msg, exc_info=True)
                 errors.append(error_msg)
 
             except Exception as e:
+                # Catch remaining exceptions for plugin-style extractor architecture:
+                # Extractors can be third-party or custom, so unexpected errors are possible.
+                # Continue analysis with other extractors rather than failing completely.
                 error_msg = f"Unexpected error in {name}: {str(e)}"
                 logger.error(error_msg, exc_info=True)
                 errors.append(error_msg)
 
-        # Evaluate metrics against thresholds
+        # Separate numeric and non-numeric metrics
+        # Keep ALL metrics in results, but only evaluate numeric ones
+        numeric_metrics = {}
+        all_metrics = {}
+        for k, v in metrics.items():
+            if isinstance(v, (int, float)):
+                numeric_metrics[k] = float(v)
+                all_metrics[k] = float(v)
+            else:
+                # Preserve non-numeric metrics (e.g., per-class/per-method dicts)
+                all_metrics[k] = v
+                logger.debug(f"Metric '{k}' has non-numeric value and will be skipped for evaluation.")
+
+        # Evaluate only numeric metrics against thresholds
         evaluations = []
         try:
             config = self.config_loader.load()
             evaluations = self.evaluator.evaluate_batch(
-                metrics=metrics,
+                metrics=numeric_metrics,  # Only pass numeric metrics
                 configs=config.metrics,
             )
         except Exception as e:
+            # Catching broad Exception here is intentional:
+            # Evaluation can fail due to config issues, missing metrics, or calculation errors.
+            # Continue analysis with empty evaluations rather than failing.
             error_msg = f"Failed to evaluate metrics: {str(e)}"
-            logger.error(error_msg)
+            logger.error(error_msg, exc_info=True)
             errors.append(error_msg)
 
-        # Filter out non-numeric metric values and log a warning
-        filtered_metrics = {}
-        for k, v in metrics.items():
-            if isinstance(v, (int, float)):
-                filtered_metrics[k] = float(v)
-            else:
-                logger.warning(f"Metric '{k}' has non-numeric value '{v}' and will be excluded from results.")
         return FileMetricsResult(
             filepath=filepath,
-            metrics=filtered_metrics,
+            metrics=all_metrics,  # Return all metrics including dicts
             evaluations=evaluations,
             errors=errors,
         )
@@ -243,8 +271,41 @@ class MetricsPipeline:
                 errors=[],
             )
 
-        except Exception as e:
+        except ExtractorError as e:
+            # ExtractorError from aggregation or evaluation
+            error_msg = f"Extractor error during aggregation: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            return CodebaseMetricsResult(
+                total_files=len(file_metrics),
+                metrics={},
+                evaluations=[],
+                distributions={},
+                errors=[error_msg],
+            )
+
+        except (ValueError, TypeError, KeyError, ZeroDivisionError, RuntimeError) as e:
+            # Specific exceptions from aggregation and evaluation:
+            # - ValueError: Invalid metric values or calculations
+            # - TypeError: Type mismatches in aggregation logic
+            # - KeyError: Missing expected metric keys
+            # - ZeroDivisionError: Division by zero in calculations
+            # - RuntimeError: General runtime errors during aggregation
+            # Wrap in ExtractorError for consistency
             error_msg = f"Failed to aggregate metrics: {str(e)}"
+            logger.error(error_msg, exc_info=True)
+            return CodebaseMetricsResult(
+                total_files=len(file_metrics),
+                metrics={},
+                evaluations=[],
+                distributions={},
+                errors=[error_msg],
+            )
+
+        except Exception as e:
+            # Catch remaining exceptions for robustness:
+            # Config loading, evaluation, or unexpected aggregation errors.
+            # Return empty result rather than crashing the entire analysis.
+            error_msg = f"Unexpected error during aggregation: {str(e)}"
             logger.error(error_msg, exc_info=True)
             return CodebaseMetricsResult(
                 total_files=len(file_metrics),
@@ -299,6 +360,10 @@ class MetricsPipeline:
             if not config.metrics:
                 warnings.append("No metrics configured in metricsConfig.json")
         except Exception as e:
+            # Catching broad Exception here is intentional:
+            # Config loading can fail in multiple ways (file not found, parse errors, validation errors).
+            # Log the error with stack trace for debugging, but just warn the user.
+            logger.error(f"Failed to load configuration: {e}", exc_info=True)
             warnings.append(f"Failed to load configuration: {e}")
 
         return warnings
