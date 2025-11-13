@@ -36,29 +36,38 @@ Mercator is actively being developed. Here's an honest assessment of what works 
 - **Python Analyzer**: Robust class/function extraction with decorator support
 - **Data Models**: Complete Pydantic models for structured JSON output
 - **CLI**: Fully functional with progress reporting, verbosity levels, and file logging
-- **Test Coverage**: 465 tests passing, 83% code coverage
+- **Test Coverage**: 733+ test functions with comprehensive coverage
+- **Self-Analysis**: Can analyze its own codebase (12.5k+ LOC) and generate quality reports
 
 ### ✅ Recently Completed
 - **Metrics System v2.0**: Complete rewrite finished - all 42 metrics migrated!
   - ✅ **16 Extractors**: LOC, Cyclomatic Complexity, Maintainability Index, Method Length, Comment Density, API Surface, Nesting Depth, CBO, RFC, LCOM, Inheritance, Halstead, Call Graph, Fan In/Out, Duplication, Dead Code
   - ✅ **Clean Architecture**: Protocol-based extractors with automatic dependency resolution
   - ✅ **Type-Safe**: Comprehensive type hints throughout
-  - ✅ **Well-Tested**: 465 tests passing, 83% coverage
+  - ✅ **Well-Tested**: 733+ test functions with comprehensive coverage
   - ✅ **Legacy System Removed**: Clean codebase with no technical debt
+- **Self-Analysis Capability**: Mercator can analyze its own codebase
+  - ✅ **Automated Script**: `scripts/self_analysis.py` for running analysis on the toolkit itself
+  - ✅ **Comprehensive Reports**: Generates detailed markdown reports with metrics, code smells, and recommendations
+  - ✅ **Quality Validation**: Demonstrates Mercator's capabilities on a real-world codebase (12.5k+ LOC)
+- **Enhanced Code Smell Detection**: AST-based detection for improved accuracy
+  - ✅ **Python/JS/Ruby eval() detection**: Accurate AST-based security risk detection
+  - ✅ **Reduced False Positives**: Improved exception handler detection
+  - ✅ **Better Documentation**: Clear explanations of registry pattern limitations
 
 ### 🚧 In Progress
 - **JavaScript/TypeScript Analyzers**: Basic extraction working, expanding to C# quality level
 - **Ruby Analyzer**: Basic functionality implemented, enhancements planned
-- **Code Smell Detection**: Core infrastructure present, expanding detection rules
 - **Documentation Extraction**: Basic docstring parsing working, improving comprehensiveness
+- **Performance Optimizations**: Profiling and optimization for very large codebases (>100k LOC)
 
 ### 📋 Planned
 - **Dependency Graph Visualization**: Data extraction complete, visualization layer planned
 - **External Dependency Resolution**: Per-language package manager integration
-- **Advanced Code Smells**: Feature envy, data clumps, god objects
+- **Advanced Code Smells**: Feature envy, data clumps, god objects detection
 - **REST/gRPC API**: Service layer for CI/CD integration
 - **Custom Rules Engine**: User-defined analysis rules and plugins
-- **Performance Optimizations**: Profiling and optimization for large codebases (>100k LOC)
+- **MCP Server Support**: Model Context Protocol integration for AI assistants
 
 ### Feature Matrix
 
@@ -70,7 +79,7 @@ Mercator is actively being developed. Here's an honest assessment of what works 
 | TypeScript Analysis | 🚧 Beta | Basic extraction, expanding |
 | Ruby Analysis | 🚧 Alpha | Basic functionality |
 | All Metrics (42) | ✅ Production | Complete v2.0 system with 16 extractors (LOC, Complexity, Maintainability, Method Length, Comment Density, API Surface, Nesting, CBO, RFC, LCOM, Inheritance, Halstead, Call Graph, Fan In/Out, Duplication, Dead Code) |
-| Code Smells | 🚧 Beta | Long methods, large classes working |
+| Code Smells | ✅ Production | AST-based detection for eval/exec, exception handlers, long methods, large classes, security risks |
 | Dependency Extraction | ✅ Production | Internal dependencies extracted |
 | External Deps Resolution | 📋 Planned | Partial implementation |
 | Parallel Processing | ✅ Production | ThreadPoolExecutor with configurable workers |
@@ -256,6 +265,17 @@ The toolkit uses Python's logging system:
   ```zsh
   uv run analyze [DIRECTORY]
   ```
+- **Self-Analysis:**
+  ```zsh
+  # Analyze Mercator's own codebase and generate quality report
+  python scripts/self_analysis.py
+
+  # Generate report from existing analysis results
+  python scripts/self_analysis.py --skip-analysis
+
+  # Custom output path
+  python scripts/self_analysis.py --output docs/SELF_ANALYSIS.md
+  ```
 
 ---
 
@@ -270,14 +290,16 @@ The toolkit uses Python's logging system:
     - `aggregator.py` - Codebase-level metric aggregation
     - `evaluator.py` - Metric threshold evaluation
   - `extractors/` - Documentation and dependency extractors
-  - `detectors/` - Code smell detectors
+  - `detectors/` - Code smell detectors with AST-based analysis
   - `models.py` - Pydantic models for structured output
   - `core.py` - Core analysis engine with parallel processing
   - `cli.py` - CLI entry point
   - `config.py` - Environment-based configuration
   - `registry.py` - Analyzer registry
+- `scripts/` - Utility scripts
+  - `self_analysis.py` - Self-analysis script for quality validation
 - `analysis_results/` - Output directory for analysis results (configurable)
-- `tests/` - Pytest-based tests and fixtures (465 tests, 83% coverage)
+- `tests/` - Pytest-based tests and fixtures (733+ test functions with comprehensive coverage)
 
 ---
 
@@ -292,11 +314,14 @@ To add support for a new language or analysis type:
 ---
 
 ## Roadmap
-- [ ] Add analyzers for Python, JavaScript, TypeScript, and Ruby
+- [x] Complete metrics system v2.0 with all 42 metrics
+- [x] Add self-analysis capability for quality validation
+- [x] Enhance code smell detection with AST-based analysis
+- [ ] Expand JavaScript/TypeScript analyzers to C# quality level
 - [ ] Visualization of dependency graphs
-- [ ] REST/gRPC API integration
-- [ ] Incremental analysis & caching
-- [ ] Custom rules/plugins
+- [ ] MCP Server Support for AI assistant integration
+- [ ] Incremental analysis & caching for large codebases
+- [ ] Custom rules engine and plugin system
 
 ---
 
