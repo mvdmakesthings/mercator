@@ -1,9 +1,10 @@
 """
 Analyzer for TypeScript source files.
 """
-from typing import List, Optional
+from typing import Dict, List, Optional, Any
 
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
+from code_analysis.analyzers.typescript_types import TypeScriptTypeExtractor
 from code_analysis.analyzers.utils import (
     ClassExtractionConfig,
     ClassInfoBuilder,
@@ -12,6 +13,16 @@ from code_analysis.analyzers.utils import (
 from code_analysis.models import (
     ClassInfo,
     FieldInfo,
+    FunctionInfo,
+)
+
+from code_analysis.language_models.typescript_models import (
+    InterfaceInfo,
+    NamespaceInfo,
+    TypeParameter,
+    TypeScriptClassInfo,
+    TypeScriptFieldInfo,
+    TypeScriptMethodInfo,
 )
 
 # TypeScript parameter extraction configuration
@@ -83,9 +94,24 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
 
             # Extract generics from type_parameters with constraints
             elif child_type == "type_parameters":
-                for param in self.analyzer.get_node_children(child):
-                    if self.analyzer.get_node_type(param) == "type_parameter":
-                        generics.append(self._extract_generic_with_constraint(param))
+                # Use type extractor for full type parameter extraction
+                if hasattr(self.analyzer, 'type_extractor'):
+                    type_params = self.analyzer.type_extractor.extract_type_parameters(child)
+                    # Convert to string format for backward compatibility
+                    for param_dict in type_params:
+                        param_str = param_dict['name']
+                        if param_dict.get('constraint'):
+                            constraint_text = self._type_dict_to_string(param_dict['constraint'])
+                            param_str = f"{param_str} extends {constraint_text}"
+                        if param_dict.get('default'):
+                            default_text = self._type_dict_to_string(param_dict['default'])
+                            param_str = f"{param_str} = {default_text}"
+                        generics.append(param_str)
+                else:
+                    # Fallback to old method
+                    for param in self.analyzer.get_node_children(child):
+                        if self.analyzer.get_node_type(param) == "type_parameter":
+                            generics.append(self._extract_generic_with_constraint(param))
 
             # Extract base classes from class_heritage
             elif child_type == "class_heritage":
@@ -105,21 +131,23 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
 
     def _extract_decorator(self, decorator_node):
         """
-        Extract decorator text from a decorator node.
+        Extract decorator text from a decorator node with full argument preservation.
 
         Args:
             decorator_node: AST node representing a decorator
 
         Returns:
-            String representation of the decorator (e.g., "@Entity")
+            String representation of the decorator with arguments (e.g., "@Entity" or "@Table('users')")
         """
         # Get the decorator content (skip the @ symbol by getting children)
         for child in self.analyzer.get_node_children(decorator_node):
             child_type = self.analyzer.get_node_type(child)
             if child_type == "identifier":
+                # Simple decorator: @Entity
                 return f"@{self.analyzer.get_text(child)}"
             elif child_type == "call_expression":
                 # Decorator with arguments: @decorator(args)
+                # Get the full text to preserve complex argument structures
                 return f"@{self.analyzer.get_text(child)}"
             elif child_type == "member_expression":
                 # Decorator like @module.decorator
@@ -166,6 +194,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
     def _extract_field(self, field_node, siblings, idx):
         """
         Extract field information with TypeScript-specific features (access modifiers).
+        Handles: access modifiers, static, readonly, optional, and decorators.
 
         Args:
             field_node: AST node representing a field
@@ -173,12 +202,14 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             idx: Index in siblings list
 
         Returns:
-            FieldInfo object with access modifiers
+            TypeScriptFieldInfo object with all modifiers
         """
         field_name = None
         field_type = None
-        access = None
+        access_modifier = None
         is_readonly = False
+        is_static = False
+        is_optional = False
         attributes: List[str] = []
 
         # Extract documentation
@@ -209,25 +240,55 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             elif child_type == "type_annotation":
                 field_type = self._extract_field_type(child)
             elif child_type == "accessibility_modifier":
-                access = self._extract_access_modifier(child)
+                access_modifier = self._extract_access_modifier(child)
             elif child_type == "readonly":
                 is_readonly = True
+            elif child_type == "static":
+                is_static = True
+            elif child_type == "?":
+                # Optional property marker
+                is_optional = True
             elif child_type == "decorator":
                 # Some decorators may be children
                 decorator_text = self._extract_decorator_from_field(child)
                 if decorator_text:
                     attributes.append(decorator_text)
 
-        access = self._format_access_string(access, is_readonly)
+        # Build access string with all modifiers in proper order
+        # Order: access_modifier [static] [readonly]
+        access_parts = []
+        if access_modifier is None:
+            access_modifier = "public"
+        access_parts.append(access_modifier)
+
+        if is_static:
+            access_parts.append("static")
+        if is_readonly:
+            access_parts.append("readonly")
+
+        access = " ".join(access_parts)
 
         if field_name:
-            return FieldInfo(
-                name=field_name,
-                type=field_type,
-                access=access,
-                doc=doc,
-                attributes=attributes if attributes else None
-            )
+            # Try to create TypeScriptFieldInfo if available
+            try:
+                return TypeScriptFieldInfo(
+                    name=field_name,
+                    type=field_type,
+                    access=access,
+                    doc=doc,
+                    attributes=attributes if attributes else None,
+                    is_readonly=is_readonly,
+                    is_optional=is_optional
+                )
+            except (NameError, TypeError):
+                # Fall back to base FieldInfo if TypeScriptFieldInfo not available
+                return FieldInfo(
+                    name=field_name,
+                    type=field_type,
+                    access=access,
+                    doc=doc,
+                    attributes=attributes if attributes else None
+                )
         return None
 
     def _extract_decorator_from_field(self, decorator_node):
@@ -254,11 +315,138 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         return None
 
     def _extract_field_type(self, type_annotation_node):
-        """Extract field type from type_annotation node."""
+        """
+        Extract field type from type_annotation node.
+        Uses type extractor for complex types when available.
+        """
+        # Try using type extractor for full type AST
+        if hasattr(self.analyzer, 'type_extractor'):
+            type_ast = self.analyzer.type_extractor.extract_type_annotation(type_annotation_node)
+            if type_ast:
+                return self._type_dict_to_string(type_ast)
+
+        # Fallback to text extraction
         type_children = self.analyzer.get_node_children(type_annotation_node)
         if type_children and len(type_children) > 1:
             return self.analyzer.get_text(type_children[1])
         return None
+
+    def _type_dict_to_string(self, type_dict: Dict[str, Any]) -> str:
+        """
+        Convert a type dictionary AST to a string representation.
+
+        Args:
+            type_dict: Type AST dictionary from TypeScriptTypeExtractor
+
+        Returns:
+            String representation of the type
+        """
+        if not type_dict:
+            return "unknown"
+
+        type_kind = type_dict.get("type", "unknown")
+
+        # Reference types: MyType, IUser
+        if type_kind == "reference":
+            return type_dict.get("name", "unknown")
+
+        # Nested reference: Module.Type
+        elif type_kind == "nested_reference":
+            return type_dict.get("name", "unknown")
+
+        # Predefined types: string, number, boolean
+        elif type_kind == "predefined":
+            return type_dict.get("name", "unknown")
+
+        # Generic types: Array<T>, Promise<string>
+        elif type_kind == "generic":
+            name = type_dict.get("name", "unknown")
+            type_args = type_dict.get("typeArguments", [])
+            if type_args:
+                args_str = ", ".join(self._type_dict_to_string(arg) for arg in type_args)
+                return f"{name}<{args_str}>"
+            return name
+
+        # Union types: Type1 | Type2
+        elif type_kind == "union":
+            types = type_dict.get("types", [])
+            types_str = " | ".join(self._type_dict_to_string(t) for t in types)
+            return types_str
+
+        # Intersection types: Type1 & Type2
+        elif type_kind == "intersection":
+            types = type_dict.get("types", [])
+            types_str = " & ".join(self._type_dict_to_string(t) for t in types)
+            return types_str
+
+        # Array types: Type[]
+        elif type_kind == "array":
+            element_type = type_dict.get("elementType")
+            if element_type:
+                return f"{self._type_dict_to_string(element_type)}[]"
+            return "unknown[]"
+
+        # Tuple types: [Type1, Type2, ...Type3]
+        elif type_kind == "tuple":
+            elements = type_dict.get("elements", [])
+            elem_strs = []
+            for elem in elements:
+                elem_type = elem.get("type", {})
+                elem_kind = elem.get("kind", "required")
+                type_str = self._type_dict_to_string(elem_type)
+                if elem_kind == "optional":
+                    type_str += "?"
+                elif elem_kind == "rest":
+                    type_str = f"...{type_str}"
+                elem_strs.append(type_str)
+            return f"[{', '.join(elem_strs)}]"
+
+        # Function types: (args) => ReturnType
+        elif type_kind == "function":
+            params = type_dict.get("parameters", [])
+            return_type = type_dict.get("returnType")
+            params_str = ", ".join(
+                f"{p['name']}: {self._type_dict_to_string(p.get('type', {}))}"
+                if p.get('type') else p['name']
+                for p in params
+            )
+            ret_str = self._type_dict_to_string(return_type) if return_type else "void"
+            return f"({params_str}) => {ret_str}"
+
+        # Keyof type: keyof T
+        elif type_kind == "keyof":
+            target = type_dict.get("target")
+            if target:
+                return f"keyof {self._type_dict_to_string(target)}"
+            return "keyof unknown"
+
+        # Lookup type: T[K]
+        elif type_kind == "lookup":
+            obj = type_dict.get("object")
+            index = type_dict.get("index")
+            if obj and index:
+                obj_str = self._type_dict_to_string(obj)
+                index_str = self._type_dict_to_string(index)
+                return f"{obj_str}[{index_str}]"
+            return "unknown[unknown]"
+
+        # Readonly type: readonly Type
+        elif type_kind == "readonly":
+            inner = type_dict.get("innerType")
+            if inner:
+                return f"readonly {self._type_dict_to_string(inner)}"
+            return "readonly unknown"
+
+        # Literal types: "string", 42, true
+        elif type_kind == "literal":
+            return type_dict.get("value", "unknown")
+
+        # Typeof: typeof value
+        elif type_kind == "typeof":
+            return f"typeof {type_dict.get('value', 'unknown')}"
+
+        # Fallback: return name or unknown
+        return type_dict.get("name", "unknown")
 
     def _extract_access_modifier(self, accessibility_node):
         """Extract access modifier (public, private, protected) from accessibility_modifier node."""
@@ -268,20 +456,24 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
                 return modifier_text
         return None
 
-    def _format_access_string(self, access, is_readonly):
-        """Format access string with readonly modifier and default to public."""
-        if access is None:
-            access = "public"
-        if is_readonly:
-            access = f"{access} readonly"
-        return access
-
 
 class TypeScriptAnalyzer(JavaScriptAnalyzer):
     """
     Analyzer for TypeScript source files.
     Extends JavaScriptAnalyzer since TypeScript is a superset of JavaScript.
     """
+
+    def __init__(self, *args, **kwargs):
+        """Initialize the TypeScript analyzer with type extractor."""
+        super().__init__(*args, **kwargs)
+        self._type_extractor = None
+
+    @property
+    def type_extractor(self) -> TypeScriptTypeExtractor:
+        """Lazy-loaded type extractor instance."""
+        if self._type_extractor is None:
+            self._type_extractor = TypeScriptTypeExtractor(self)
+        return self._type_extractor
 
     def get_language(self) -> str:
         return "typescript"
@@ -304,13 +496,18 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         """
         Extract function information from a function declaration node.
         Extends JavaScript function extraction to handle TypeScript-specific features.
+        Handles: abstract, override, readonly, static, async, and access modifiers.
         """
         func_info = super().extract_function_info(node, siblings, idx)
 
         # Check node type to determine if it's an abstract method
         node_type = self.get_node_type(node)
         is_abstract = node_type in ("abstract_method_signature", "method_signature")
+        is_override = False
+        is_static = False
+        is_readonly = False
         attributes: List[str] = []
+        access_modifier = None
 
         # Look at preceding siblings for decorators (they come before the method in TypeScript)
         if siblings and idx > 0:
@@ -337,6 +534,17 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
             if child_type == "abstract":
                 is_abstract = True
 
+            # Check for override modifier (TypeScript 4.3+)
+            # Tree-sitter wraps this in an override_modifier node
+            elif child_type == "override_modifier":
+                is_override = True
+            elif child_type == "override":
+                is_override = True
+
+            # Check for static modifier
+            elif child_type == "static":
+                is_static = True
+
             # Extract decorators from children (some decorators may be children)
             elif child_type == "decorator":
                 decorator_text = self._extract_decorator_text(child)
@@ -355,23 +563,41 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 for modifier_child in self.get_node_children(child):
                     modifier_text = self.get_text(modifier_child).strip()
                     if modifier_text in ("public", "private", "protected"):
-                        func_info.access = modifier_text
+                        access_modifier = modifier_text
                         break
 
-            # Check for readonly modifier
+            # Check for readonly modifier (getter accessors)
             elif child_type == "readonly":
-                # Readonly can be combined with access modifiers
-                if func_info.access:
-                    func_info.access = f"{func_info.access} readonly"
-                else:
-                    func_info.access = "readonly"
+                is_readonly = True
 
-        # TypeScript defaults to public if no access modifier specified
-        if func_info.access is None:
-            func_info.access = "public"
+        # Build access string with all modifiers in proper order
+        # Order: access_modifier [static] [readonly] [override] [async]
+        access_parts = []
+
+        # Default to public if no access modifier specified
+        if access_modifier is None:
+            access_modifier = "public"
+        access_parts.append(access_modifier)
+
+        if is_static:
+            access_parts.append("static")
+        if is_readonly:
+            access_parts.append("readonly")
+        if is_override:
+            access_parts.append("override")
+
+        func_info.access = " ".join(access_parts)
 
         # Set the abstract flag
         func_info.is_abstract = is_abstract
+
+        # Set the override flag if using new TypeScript models
+        if hasattr(func_info, 'is_override'):
+            func_info.is_override = is_override
+
+        # Set the readonly flag if using new TypeScript models
+        if hasattr(func_info, 'is_readonly'):
+            func_info.is_readonly = is_readonly
 
         # Set attributes if any decorators were found
         if attributes:
@@ -434,3 +660,548 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                     if self.get_node_type(child) == "string":
                         deps.append(self.get_text(child).strip('"\''))
         return deps
+
+    def _convert_type_ast_to_string(self, type_dict: Dict[str, Any]) -> str:
+        """
+        Convert a type dictionary AST to a string representation.
+        This is a wrapper that uses the builder's method if available.
+
+        Args:
+            type_dict: Type AST dictionary from TypeScriptTypeExtractor
+
+        Returns:
+            String representation of the type
+        """
+        # Create a temporary builder instance to use its conversion method
+        builder = TypeScriptClassInfoBuilder(self)
+        return builder._type_dict_to_string(type_dict)
+    def extract_interfaces(self, root_node) -> List[InterfaceInfo]:
+        """
+        Extract interface declarations from TypeScript code.
+
+        Args:
+            root_node: The root AST node to traverse
+
+        Returns:
+            List of InterfaceInfo objects representing interfaces in the code
+        """
+        interfaces = []
+
+        for node in self.get_node_children(root_node):
+            node_type = self.get_node_type(node)
+
+            if node_type == "interface_declaration":
+                interface_info = self._extract_interface_info(node)
+                if interface_info:
+                    interfaces.append(interface_info)
+
+        return interfaces
+
+    def _extract_interface_info(self, node) -> Optional[InterfaceInfo]:
+        """
+        Extract detailed information from an interface declaration node.
+
+        Args:
+            node: The interface_declaration AST node
+
+        Returns:
+            InterfaceInfo object with interface details
+        """
+        interface_name = None
+        type_parameters: List[TypeParameter] = []
+        extends_list: List[str] = []
+        method_signatures: List[TypeScriptMethodInfo] = []
+        property_signatures: List[TypeScriptFieldInfo] = []
+        index_signatures: List[Dict[str, Any]] = []
+        call_signatures: List[Dict[str, Any]] = []
+
+        for child in self.get_node_children(node):
+            child_type = self.get_node_type(child)
+
+            # Extract interface name
+            if child_type == "type_identifier":
+                interface_name = self.get_text(child)
+
+            # Extract type parameters (generics)
+            elif child_type == "type_parameters":
+                type_parameters = self._extract_type_parameters(child)
+
+            # Extract extends clause
+            elif child_type == "extends_type_clause":
+                extends_list = self._extract_interface_extends(child)
+
+            # Extract interface body
+            elif child_type in ("interface_body", "object_type"):
+                body_children = self.get_node_children(child)
+                for body_child in body_children:
+                    body_child_type = self.get_node_type(body_child)
+
+                    # Method signatures
+                    if body_child_type == "method_signature":
+                        method_sig = self._extract_method_signature(body_child)
+                        if method_sig:
+                            method_signatures.append(method_sig)
+
+                    # Property signatures
+                    elif body_child_type == "property_signature":
+                        prop_sig = self._extract_property_signature(body_child)
+                        if prop_sig:
+                            property_signatures.append(prop_sig)
+
+                    # Index signatures
+                    elif body_child_type == "index_signature":
+                        index_sig = self._extract_index_signature(body_child)
+                        if index_sig:
+                            index_signatures.append(index_sig)
+
+                    # Call signatures
+                    elif body_child_type == "call_signature":
+                        call_sig = self._extract_call_signature(body_child)
+                        if call_sig:
+                            call_signatures.append(call_sig)
+
+                    # Construct signatures (new (...): Type)
+                    elif body_child_type == "construct_signature":
+                        construct_sig = self._extract_construct_signature(body_child)
+                        if construct_sig:
+                            index_signatures.append({"type": "construct", **construct_sig})
+
+        if interface_name:
+            return InterfaceInfo(
+                name=interface_name,
+                type_parameters=type_parameters,
+                extends=extends_list,
+                method_signatures=method_signatures,
+                property_signatures=property_signatures,
+                index_signatures=index_signatures,
+                call_signatures=call_signatures
+            )
+
+        return None
+
+    def _extract_type_parameters(self, type_params_node) -> List[TypeParameter]:
+        """Extract generic type parameters from a type_parameters node."""
+        type_params = []
+
+        for param_node in self.get_node_children(type_params_node):
+            if self.get_node_type(param_node) == "type_parameter":
+                param_name = None
+                constraint = None
+                default = None
+
+                for child in self.get_node_children(param_node):
+                    child_type = self.get_node_type(child)
+
+                    if child_type == "type_identifier":
+                        param_name = self.get_text(child)
+                    elif child_type == "constraint":
+                        constraint_children = self.get_node_children(child)
+                        if constraint_children:
+                            for constraint_child in constraint_children:
+                                if self.get_node_type(constraint_child) not in {"extends"}:
+                                    constraint = {
+                                        "type": self.get_node_type(constraint_child),
+                                        "text": self.get_text(constraint_child)
+                                    }
+                                    break
+                    elif child_type == "default_type":
+                        default_children = self.get_node_children(child)
+                        if default_children:
+                            default = {
+                                "type": self.get_node_type(default_children[0]),
+                                "text": self.get_text(default_children[0])
+                            }
+
+                if param_name:
+                    type_params.append(TypeParameter(
+                        name=param_name,
+                        constraint=constraint,
+                        default=default
+                    ))
+
+        return type_params
+
+    def _extract_interface_extends(self, extends_clause) -> List[str]:
+        """Extract interface names from extends clause."""
+        extends_list = []
+
+        for child in self.get_node_children(extends_clause):
+            child_type = self.get_node_type(child)
+
+            if child_type in {"type_identifier", "identifier"}:
+                extends_list.append(self.get_text(child))
+            elif child_type == "generic_type":
+                extends_list.append(self.get_text(child))
+
+        return extends_list
+
+    def _extract_method_signature(self, method_node) -> Optional[TypeScriptMethodInfo]:
+        """Extract method signature from interface (without implementation)."""
+        method_name = None
+        return_type = None
+        is_optional = False
+        parameters = []
+
+        for child in self.get_node_children(method_node):
+            child_type = self.get_node_type(child)
+
+            if child_type in {"property_identifier", "identifier"}:
+                method_name = self.get_text(child)
+            elif child_type == "?":
+                is_optional = True
+            elif child_type == "formal_parameters":
+                parameters = self._extract_parameters_from_node(child)
+            elif child_type == "type_annotation":
+                type_children = self.get_node_children(child)
+                if type_children and len(type_children) > 1:
+                    return_type = self.get_text(type_children[1])
+
+        if method_name:
+            params_str = ", ".join([
+                f"{p.name}{': ' + p.type if p.type else ''}"
+                for p in parameters
+            ])
+            signature = f"{method_name}({params_str})"
+            if return_type:
+                signature += f": {return_type}"
+
+            return TypeScriptMethodInfo(
+                name=method_name,
+                signature=signature,
+                doc=None,
+                metrics=None,
+                parameters=parameters,
+                return_type=return_type,
+                is_abstract=True
+            )
+
+        return None
+
+    def _extract_property_signature(self, property_node) -> Optional[TypeScriptFieldInfo]:
+        """Extract property signature from interface."""
+        property_name = None
+        property_type = None
+        is_optional = False
+        is_readonly = False
+
+        for child in self.get_node_children(property_node):
+            child_type = self.get_node_type(child)
+
+            if child_type in {"property_identifier", "identifier"}:
+                property_name = self.get_text(child)
+            elif child_type == "?":
+                is_optional = True
+            elif child_type == "readonly":
+                is_readonly = True
+            elif child_type == "type_annotation":
+                type_children = self.get_node_children(child)
+                if type_children and len(type_children) > 1:
+                    property_type = self.get_text(type_children[1])
+
+        if property_name:
+            return TypeScriptFieldInfo(
+                name=property_name,
+                type=property_type,
+                is_readonly=is_readonly,
+                is_optional=is_optional
+            )
+
+        return None
+
+    def _extract_index_signature(self, index_node) -> Optional[Dict[str, Any]]:
+        """Extract index signature ([key: string]: Type)."""
+        key_name = None
+        key_type = None
+        value_type = None
+        found_bracket = False
+
+        children = list(self.get_node_children(index_node))
+
+        for i, child in enumerate(children):
+            child_type = self.get_node_type(child)
+
+            # Start of bracket
+            if child_type == "[":
+                found_bracket = True
+
+            # Key name (identifier after '[')
+            elif found_bracket and child_type == "identifier" and key_name is None:
+                key_name = self.get_text(child)
+
+            # Key type (predefined_type or type_identifier after key name)
+            elif found_bracket and key_name and child_type in ("predefined_type", "type_identifier"):
+                key_type = self.get_text(child)
+
+            # End of bracket
+            elif child_type == "]":
+                found_bracket = False
+
+            # Value type annotation (after ']')
+            elif not found_bracket and child_type == "type_annotation":
+                type_children = self.get_node_children(child)
+                if type_children and len(type_children) > 1:
+                    value_type = self.get_text(type_children[1])
+
+        if key_name:
+            return {
+                "key": {"name": key_name, "type": key_type},
+                "value": value_type
+            }
+
+        return None
+
+    def _extract_call_signature(self, call_node) -> Optional[Dict[str, Any]]:
+        """Extract call signature ((args): ReturnType)."""
+        parameters = []
+        return_type = None
+
+        for child in self.get_node_children(call_node):
+            child_type = self.get_node_type(child)
+
+            if child_type == "formal_parameters":
+                parameters = self._extract_parameters_from_node(child)
+            elif child_type == "type_annotation":
+                type_children = self.get_node_children(child)
+                if type_children and len(type_children) > 1:
+                    return_type = self.get_text(type_children[1])
+
+        return {
+            "parameters": [{"name": p.name, "type": p.type} for p in parameters],
+            "return_type": return_type
+        }
+
+    def _extract_construct_signature(self, construct_node) -> Optional[Dict[str, Any]]:
+        """Extract construct signature (new (...): Type)."""
+        parameters = []
+        return_type = None
+
+        for child in self.get_node_children(construct_node):
+            child_type = self.get_node_type(child)
+
+            if child_type == "formal_parameters":
+                parameters = self._extract_parameters_from_node(child)
+            elif child_type == "type_annotation":
+                type_children = self.get_node_children(child)
+                if type_children and len(type_children) > 1:
+                    return_type = self.get_text(type_children[1])
+
+        return {
+            "parameters": [{"name": p.name, "type": p.type} for p in parameters],
+            "return_type": return_type
+        }
+
+    def _extract_parameters_from_node(self, params_node) -> list:
+        """Extract parameters from a formal_parameters node."""
+        return self.get_parameters(params_node)
+
+    def extract_namespaces(self, root_node, parent_namespace: Optional[str] = None) -> List[NamespaceInfo]:
+        """
+        Extract namespace declarations from TypeScript code.
+        Handles nested namespaces recursively.
+
+        Args:
+            root_node: The root AST node to traverse
+            parent_namespace: Parent namespace path (for nested namespaces)
+
+        Returns:
+            List of NamespaceInfo objects representing namespaces in the code
+        """
+        namespaces = []
+
+        for node in self.get_node_children(root_node):
+            node_type = self.get_node_type(node)
+
+            # Handle internal_module (tree-sitter TypeScript parser)
+            if node_type in ["namespace_declaration", "module_declaration", "internal_module"]:
+                namespace_info = self._extract_namespace_info(node, parent_namespace)
+                if namespace_info:
+                    namespaces.append(namespace_info)
+            # Also check expression_statement which may contain internal_module
+            elif node_type == "expression_statement":
+                for child in self.get_node_children(node):
+                    if self.get_node_type(child) == "internal_module":
+                        namespace_info = self._extract_namespace_info(child, parent_namespace)
+                        if namespace_info:
+                            namespaces.append(namespace_info)
+
+        return namespaces
+
+    def _extract_namespace_info(self, node, parent_namespace: Optional[str] = None) -> Optional[NamespaceInfo]:
+        """
+        Extract detailed information from a namespace declaration node.
+
+        Args:
+            node: The namespace_declaration AST node
+            parent_namespace: Parent namespace path
+
+        Returns:
+            NamespaceInfo object with namespace details
+        """
+        namespace_name = None
+        classes: List[TypeScriptClassInfo] = []
+        interfaces: List[InterfaceInfo] = []
+        functions: List[TypeScriptMethodInfo] = []
+        nested_namespaces: List[NamespaceInfo] = []
+
+        for child in self.get_node_children(node):
+            child_type = self.get_node_type(child)
+
+            if child_type == "identifier":
+                namespace_name = self.get_text(child)
+
+            elif child_type in ["statement_block", "namespace_block"]:
+                full_namespace = namespace_name
+                if parent_namespace:
+                    full_namespace = f"{parent_namespace}.{namespace_name}"
+
+                body_children = self.get_node_children(child)
+
+                for body_child in body_children:
+                    body_child_type = self.get_node_type(body_child)
+
+                    # Handle export statements that wrap declarations
+                    if body_child_type == "export_statement":
+                        # Extract the actual declaration from the export
+                        for export_child in self.get_node_children(body_child):
+                            export_child_type = self.get_node_type(export_child)
+
+                            if export_child_type in ["class_declaration", "abstract_class_declaration"]:
+                                class_info = self.extract_class_info(export_child, body_children, 0)
+                                if class_info:
+                                    ts_class = self._convert_to_typescript_class(class_info, full_namespace)
+                                    classes.append(ts_class)
+
+                            elif export_child_type == "interface_declaration":
+                                interface_info = self._extract_interface_info(export_child)
+                                if interface_info:
+                                    interface_info.namespace = full_namespace
+                                    interfaces.append(interface_info)
+
+                            elif export_child_type == "function_declaration":
+                                func_info = self.extract_function_info(export_child, body_children, 0)
+                                if func_info:
+                                    ts_func = self._convert_to_typescript_method(func_info)
+                                    functions.append(ts_func)
+
+                            elif export_child_type == "internal_module":
+                                nested_ns = self._extract_namespace_info(export_child, full_namespace)
+                                if nested_ns:
+                                    nested_namespaces.append(nested_ns)
+
+                    # Handle direct declarations (non-exported)
+                    elif body_child_type in ["class_declaration", "abstract_class_declaration"]:
+                        class_info = self.extract_class_info(body_child, body_children, 0)
+                        if class_info:
+                            ts_class = self._convert_to_typescript_class(class_info, full_namespace)
+                            classes.append(ts_class)
+
+                    elif body_child_type == "interface_declaration":
+                        interface_info = self._extract_interface_info(body_child)
+                        if interface_info:
+                            interface_info.namespace = full_namespace
+                            interfaces.append(interface_info)
+
+                    elif body_child_type == "function_declaration":
+                        func_info = self.extract_function_info(body_child, body_children, 0)
+                        if func_info:
+                            ts_func = self._convert_to_typescript_method(func_info)
+                            functions.append(ts_func)
+
+                    elif body_child_type in ["namespace_declaration", "module_declaration", "internal_module"]:
+                        nested_ns = self._extract_namespace_info(body_child, full_namespace)
+                        if nested_ns:
+                            nested_namespaces.append(nested_ns)
+
+        if namespace_name:
+            return NamespaceInfo(
+                name=namespace_name,
+                classes=classes,
+                interfaces=interfaces,
+                functions=functions,
+                nested_namespaces=nested_namespaces,
+                parent_namespace=parent_namespace
+            )
+
+        return None
+
+    def extract_classes_with_implements(self, root_node) -> List[TypeScriptClassInfo]:
+        """
+        Extract classes with implements clause (interface implementation).
+
+        Args:
+            root_node: The root AST node to traverse
+
+        Returns:
+            List of TypeScriptClassInfo objects with implements field populated
+        """
+        classes = []
+
+        for node in self.get_node_children(root_node):
+            node_type = self.get_node_type(node)
+
+            if node_type in ["class_declaration", "abstract_class_declaration"]:
+                class_info = self.extract_class_info(node, [], 0)
+
+                if class_info:
+                    implements_list = self._extract_implements_clause(node)
+                    ts_class = self._convert_to_typescript_class(class_info)
+                    ts_class.implements = implements_list
+                    classes.append(ts_class)
+
+        return classes
+
+    def _extract_implements_clause(self, class_node) -> List[str]:
+        """Extract implemented interfaces from class declaration."""
+        implements_list = []
+
+        for child in self.get_node_children(class_node):
+            child_type = self.get_node_type(child)
+
+            if child_type == "class_heritage":
+                for heritage_child in self.get_node_children(child):
+                    if self.get_node_type(heritage_child) == "implements_clause":
+                        for impl_child in self.get_node_children(heritage_child):
+                            impl_type = self.get_node_type(impl_child)
+
+                            if impl_type in {"type_identifier", "identifier"}:
+                                implements_list.append(self.get_text(impl_child))
+                            elif impl_type == "generic_type":
+                                implements_list.append(self.get_text(impl_child))
+
+        return implements_list
+
+    def _convert_to_typescript_class(self, class_info: ClassInfo, namespace: Optional[str] = None) -> TypeScriptClassInfo:
+        """Convert ClassInfo to TypeScriptClassInfo."""
+        if isinstance(class_info, TypeScriptClassInfo):
+            if namespace:
+                class_info.namespace = namespace
+            return class_info
+
+        return TypeScriptClassInfo(
+            name=class_info.name,
+            doc=class_info.doc,
+            methods=[self._convert_to_typescript_method(m) for m in class_info.methods],
+            fields=[self._convert_to_typescript_field(f) for f in (class_info.fields or [])],
+            bases=class_info.bases,
+            namespace=namespace,
+            kind=class_info.kind,
+            attributes=class_info.attributes,
+            access=class_info.access,
+            is_abstract=class_info.is_abstract,
+            is_static=class_info.is_static,
+            generics=class_info.generics
+        )
+
+    def _convert_to_typescript_method(self, func_info: FunctionInfo) -> TypeScriptMethodInfo:
+        """Convert FunctionInfo to TypeScriptMethodInfo."""
+        if isinstance(func_info, TypeScriptMethodInfo):
+            return func_info
+
+        return TypeScriptMethodInfo(**func_info.model_dump())
+
+    def _convert_to_typescript_field(self, field_info: FieldInfo) -> TypeScriptFieldInfo:
+        """Convert FieldInfo to TypeScriptFieldInfo."""
+        if isinstance(field_info, TypeScriptFieldInfo):
+            return field_info
+
+        return TypeScriptFieldInfo(**field_info.model_dump())

@@ -23,7 +23,7 @@ def test_detect_language():
     assert detect_language("/path/to/file.js") == "javascript"
     assert detect_language("/path/to/file.jsx") == "javascript"
     assert detect_language("/path/to/file.ts") == "typescript"
-    assert detect_language("/path/to/file.tsx") == "typescript"
+    assert detect_language("/path/to/file.tsx") == "tsx"  # TSX is separate from TypeScript
     assert detect_language("/path/to/file.cs") == "csharp"
     assert detect_language("/path/to/file.rb") == "ruby"
 
@@ -129,6 +129,7 @@ def test_valid_languages():
     assert "python" in VALID_LANGUAGES
     assert "javascript" in VALID_LANGUAGES
     assert "typescript" in VALID_LANGUAGES
+    assert "tsx" in VALID_LANGUAGES  # TSX is a separate language
     assert "csharp" in VALID_LANGUAGES
     assert "ruby" in VALID_LANGUAGES
 

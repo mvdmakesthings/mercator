@@ -25,6 +25,7 @@ VALID_LANGUAGES: FrozenSet[str] = frozenset({
     "python",
     "javascript",
     "typescript",
+    "tsx",
     "csharp",
     "ruby"
 })
@@ -38,7 +39,8 @@ EXTENSION_TO_LANGUAGE: Mapping[str, str] = MappingProxyType({
     ".jsx": "javascript",
     # TypeScript
     ".ts": "typescript",
-    ".tsx": "typescript",
+    # TSX (TypeScript with JSX)
+    ".tsx": "tsx",
     # C#
     ".cs": "csharp",
     # Ruby

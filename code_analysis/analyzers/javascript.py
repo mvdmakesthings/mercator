@@ -55,12 +55,13 @@ class JavaScriptClassInfoBuilder(ClassInfoBuilder):
 
         In JavaScript, fields can be defined in the class body or through
         this.field assignments in the constructor.
+        Supports both public fields and private fields (# syntax).
         """
         field_name = None
         is_static = False
         decorators = []
 
-        # Check if field is static
+        # Check if field is static by examining the node text
         node_text = self.analyzer.get_text(field_node)
         if node_text.strip().startswith('static'):
             is_static = True
@@ -74,6 +75,7 @@ class JavaScriptClassInfoBuilder(ClassInfoBuilder):
 
         if field_name and field_name not in self.field_names:
             self.field_names.add(field_name)
+            # Detect access modifier - private fields start with #
             access_modifier = self.analyzer._detect_access_modifier(field_name)
             return FieldInfo(
                 name=field_name,
@@ -195,17 +197,27 @@ class JavaScriptAnalyzer(BaseAnalyzer):
     def extract_function_info(self, node, siblings, idx) -> FunctionInfo:
         """
         Extract function information from a function or method declaration node.
-        Detects static, async, getter, and setter modifiers for methods.
-        Also extracts decorators and access modifiers.
+
+        Detects and classifies methods by kind:
+        - constructor: Constructor methods
+        - getter: Get accessors
+        - setter: Set accessors
+        - generator: Generator methods (*)
+        - async_generator: Async generator methods
+        - method: Regular methods
+
+        Also extracts decorators, access modifiers, and other attributes.
         """
         func_name = None
         func_doc = self.get_documentation(node, siblings, idx)
         parameters = []
         is_static = False
         is_async = False
+        is_generator = False
         attributes = []
         decorators = []
         access_modifier = None
+        method_kind = None
 
         # Check for modifiers by examining the node text and children
         # In JavaScript, "static" and "async" are keywords that appear before the method name
@@ -218,22 +230,45 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         if 'async' in node_text.split('(')[0]:  # Check if 'async' appears before parameters
             is_async = True
 
-        # Check for getter/setter by examining child nodes
-        # Tree-sitter represents these as 'get' or 'set' child nodes in method_definition
+        # Check for generator methods (identified by * token)
+        # Generator methods have syntax like: *methodName() or async *methodName()
+        if '*' in node_text.split('(')[0]:
+            is_generator = True
+
+        # Check for getter/setter/constructor by examining child nodes
+        # Tree-sitter represents these as special child nodes in method_definition
         for child in self.get_node_children(node):
             child_type = self.get_node_type(child)
             if child_type == "get":
                 attributes.append("getter")
+                method_kind = "getter"
             elif child_type == "set":
                 attributes.append("setter")
+                method_kind = "setter"
             elif child_type in ("identifier", "property_identifier", "private_property_identifier"):
                 func_name = self.get_text(child)
+                # Check if this is a constructor
+                if func_name == "constructor":
+                    method_kind = "constructor"
                 # Detect access modifier from naming conventions
                 access_modifier = self._detect_access_modifier(func_name)
             elif child_type == "formal_parameters":
                 parameters = self.get_parameters(child)
             elif child_type == "decorator":
                 decorators.append(self._extract_decorator(child))
+
+        # Determine method kind if not already set
+        if method_kind is None:
+            if is_generator and is_async:
+                method_kind = "async_generator"
+            elif is_generator:
+                method_kind = "generator"
+            else:
+                method_kind = "method"
+
+        # Add method kind to attributes
+        if method_kind:
+            attributes.append(method_kind)
 
         return FunctionInfo(
             name=func_name or "",
@@ -343,18 +378,33 @@ class JavaScriptAnalyzer(BaseAnalyzer):
         Extract decorator information from a decorator node.
 
         Decorators in JavaScript/TypeScript appear as @decorator or @decorator(args).
+        This method extracts the full decorator including arguments by examining
+        the decorator node structure.
+
+        For simple decorators: @decorator
+        For decorators with args: @decorator(arg1, arg2) or @decorator({...})
 
         Args:
             decorator_node: AST node for the decorator
 
         Returns:
-            String representation of the decorator
+            String representation of the decorator including arguments
         """
-        # Get the full text of the decorator, including @ symbol
+        # Get the full text of the decorator, including @ symbol and arguments
         decorator_text = self.get_text(decorator_node)
 
-        # For more detailed extraction, we could parse the decorator's structure
-        # but for now, just return the full text
+        # The decorator node may contain:
+        # - identifier: simple decorator like @component
+        # - call_expression: decorator with arguments like @component({...})
+        # We already get the full text, which includes all arguments
+
+        # For more structured extraction in the future, we could parse:
+        # for child in self.get_node_children(decorator_node):
+        #     child_type = self.get_node_type(child)
+        #     if child_type == "call_expression":
+        #         # Extract function name and arguments separately
+        #         pass
+
         return decorator_text
 
     def _parse_jsdoc(self, doc_text: str) -> Optional[Documentation]:
