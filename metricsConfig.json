@@ -464,6 +464,42 @@
         "critical": 100
       },
       "description": "The highest response for a class (RFC) value found in any class."
+    },
+    "documentation_coverage": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 70,
+        "high": 50,
+        "critical": 30
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of classes and functions that have documentation"
+    },
+    "documentation_completeness": {
+      "min": 70,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of documented items that have complete structured documentation (parameters, returns, exceptions)"
+    },
+    "undocumented_public_items": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 20,
+        "high": 50,
+        "critical": 100
+      },
+      "higherIsBetter": false,
+      "description": "Number of public classes and methods without documentation"
     }
   },
   "weights": {
@@ -492,6 +528,8 @@
     "max_fan_out": 6,
     "avg_fan_out": 5,
     "max_method_length": 7,
-    "sloc": 8
+    "sloc": 8,
+    "documentation_coverage": 8,
+    "documentation_completeness": 5
   }
 }

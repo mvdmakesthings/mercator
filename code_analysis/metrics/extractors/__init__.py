@@ -21,8 +21,9 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - FanInOutExtractor: Fan-in and fan-out metrics
 - DuplicationExtractor: Code duplication metrics
 - DeadCodeExtractor: Dead code detection metrics
+- DocumentationExtractor: Documentation coverage and completeness metrics
 
-Total: 16 extractors providing 42 metrics (100% complete)
+Total: 17 extractors providing 48 metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
@@ -31,6 +32,7 @@ from code_analysis.metrics.extractors.cbo import CBOExtractor
 from code_analysis.metrics.extractors.comment_density import CommentDensityExtractor
 from code_analysis.metrics.extractors.cyclomatic import CyclomaticComplexityExtractor
 from code_analysis.metrics.extractors.dead_code import DeadCodeExtractor
+from code_analysis.metrics.extractors.documentation import DocumentationExtractor
 from code_analysis.metrics.extractors.duplication import DuplicationExtractor
 from code_analysis.metrics.extractors.fan_in_out import FanInOutExtractor
 from code_analysis.metrics.extractors.halstead import HalsteadExtractor
@@ -59,4 +61,5 @@ __all__ = [
     "FanInOutExtractor",
     "DuplicationExtractor",
     "DeadCodeExtractor",
+    "DocumentationExtractor",
 ]

@@ -16,6 +16,7 @@ from code_analysis.metrics.extractors import (
     CommentDensityExtractor,
     CyclomaticComplexityExtractor,
     DeadCodeExtractor,
+    DocumentationExtractor,
     DuplicationExtractor,
     FanInOutExtractor,
     HalsteadExtractor,
@@ -71,6 +72,7 @@ def register_default_extractors(force: bool = False) -> None:
         # Foundational metrics
         LocExtractor(),
         CommentDensityExtractor(),
+        DocumentationExtractor(),
 
         # Complexity metrics
         CyclomaticComplexityExtractor(),

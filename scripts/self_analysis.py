@@ -6,7 +6,11 @@ This script runs Mercator against its own codebase and generates a markdown repo
 with comprehensive metrics, code smells, and recommendations.
 
 Usage:
-    python scripts/self_analysis.py [--output OUTPUT_PATH]
+    python scripts/self_analysis.py [--output OUTPUT_PATH] [--format FORMAT]
+
+Formats:
+    standard: Traditional markdown report (human-friendly)
+    llm: LLM-optimized report with XML tags and token efficiency (~2000 tokens)
 
 Requirements:
     - Run from the Mercator root directory
@@ -20,6 +24,18 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
+
+# Import LLM report generator
+try:
+    # Add scripts directory to path for imports
+    scripts_dir = Path(__file__).parent
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    from report_template_llm import generate_llm_report
+    HAS_LLM_SUPPORT = True
+except ImportError as e:
+    HAS_LLM_SUPPORT = False
+    print(f"Warning: LLM report support not available: {e}")
 
 
 def run_analysis(target_dir: str = "code_analysis") -> Tuple[bool, str]:
@@ -71,6 +87,39 @@ def load_summary(summary_path: Path) -> Dict[str, Any]:
 
     print(f"✓ Loaded summary with {len(data.get('results', []))} file results")
     return data
+
+
+def extract_code_smells_for_llm(results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Extract code smells in format expected by LLM report generator.
+
+    Args:
+        results: List of per-file analysis results
+
+    Returns:
+        List of code smell dictionaries with file, type, and description
+    """
+    smells = []
+
+    for result in results:
+        file_path = result.get('filepath', result.get('file_path', 'unknown'))
+
+        for smell in result.get('code_smells', []):
+            # Code smells can be either strings or dicts
+            if isinstance(smell, str):
+                smells.append({
+                    'file': file_path,
+                    'type': 'code_smell',
+                    'description': smell
+                })
+            elif isinstance(smell, dict):
+                smells.append({
+                    'file': file_path,
+                    'type': smell.get('type', 'code_smell'),
+                    'description': smell.get('description', smell.get('type', 'Unknown'))
+                })
+
+    return smells
 
 
 def analyze_file_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -448,16 +497,30 @@ def main():
     parser.add_argument(
         "--output",
         "-o",
-        default="SELF_ANALYSIS.md",
-        help="Output path for markdown report (default: SELF_ANALYSIS.md)"
+        default=None,
+        help="Output path for markdown report (default: SELF_ANALYSIS.md for standard, SELF_ANALYSIS_LLM.md for llm)"
     )
     parser.add_argument(
         "--skip-analysis",
         action="store_true",
         help="Skip running analysis and use existing summary.json"
     )
+    parser.add_argument(
+        "--format",
+        "-f",
+        choices=["standard", "llm"],
+        default="standard",
+        help="Report format: standard (traditional) or llm (optimized for LLMs with XML tags)"
+    )
 
     args = parser.parse_args()
+
+    # Set default output path based on format
+    if args.output is None:
+        if args.format == "llm":
+            args.output = "SELF_ANALYSIS_LLM.md"
+        else:
+            args.output = "SELF_ANALYSIS.md"
 
     # Ensure we're in the right directory
     if not Path("code_analysis").exists():
@@ -488,19 +551,60 @@ def main():
     stats = analyze_file_results(data.get('results', []))
     print(f"✓ Found {sum(stats['code_smells'].values())} code smells across {len(stats['files_with_issues'])} files")
 
-    # Generate report
-    print("Generating markdown report...")
-    report = generate_markdown_report(data, stats)
-
-    # Write report
+    # Generate report based on format
     output_path = Path(args.output)
-    with open(output_path, 'w', encoding='utf-8') as f:
-        f.write(report)
 
-    print(f"\n✓ Report generated: {output_path}")
-    print(f"  - Total files analyzed: {data.get('analyzed_files', 'N/A')}")
-    print(f"  - Total code smells: {sum(stats['code_smells'].values())}")
-    print(f"  - Files with issues: {len(stats['files_with_issues'])}")
+    if args.format == "llm":
+        # Check if LLM support is available
+        if not HAS_LLM_SUPPORT:
+            print("\nError: LLM format requested but report_template_llm.py not found")
+            print("Ensure scripts/report_template_llm.py and scripts/metric_context.py exist")
+            sys.exit(1)
+
+        print("Generating LLM-optimized report...")
+
+        # Extract code smells in LLM format
+        smells = extract_code_smells_for_llm(data.get('results', []))
+
+        # Prepare summary dict for LLM report
+        metrics = data.get('codebase_metrics', {})
+        summary = {
+            'total_files': data.get('analyzed_files', 0),
+            'failed_files': data.get('failed_files', 0),
+            'total_classes': stats['total_classes'],
+            'total_methods': stats['total_methods'],
+            'total_lines': stats['total_lines'],
+            'code_lines': stats['total_code_lines'],
+            'comment_lines': stats['total_comment_lines'],
+            'files_with_code_smells': len(stats['files_with_issues']),
+            'avg_cyclomatic_complexity': metrics.get('avg_cyclomatic_complexity', 0),
+            'avg_method_length': metrics.get('avg_method_length', 0),
+            'comment_density': metrics.get('comment_density', 0),
+            'maintainability_index': metrics.get('maintainability_index', 0),
+            'avg_nesting_depth': metrics.get('avg_nesting_depth', 0),
+        }
+
+        # Generate LLM report
+        generate_llm_report(
+            summary=summary,
+            smells=smells,
+            analyzed_dir="code_analysis",
+            output_path=str(output_path)
+        )
+
+    else:
+        # Generate standard markdown report
+        print("Generating markdown report...")
+        report = generate_markdown_report(data, stats)
+
+        # Write report
+        with open(output_path, 'w', encoding='utf-8') as f:
+            f.write(report)
+
+        print(f"\n✓ Report generated: {output_path}")
+        print(f"  - Total files analyzed: {data.get('analyzed_files', 'N/A')}")
+        print(f"  - Total code smells: {sum(stats['code_smells'].values())}")
+        print(f"  - Files with issues: {len(stats['files_with_issues'])}")
 
     return 0
 

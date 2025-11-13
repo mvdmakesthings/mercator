@@ -745,9 +745,19 @@ def test_jsdoc_extraction():
     assert calc_func.name == "calculateSum"
     assert calc_func.doc is not None
     assert "Calculate the sum" in calc_func.doc.summary
-    assert calc_func.doc.details is not None
-    assert "@param" in calc_func.doc.details
-    assert "@returns" in calc_func.doc.details
+    # Check for StructuredDocumentation with parsed tags
+    from code_analysis.models import StructuredDocumentation
+    assert isinstance(calc_func.doc, StructuredDocumentation)
+    assert len(calc_func.doc.parameters) == 2
+    assert "a" in calc_func.doc.parameters
+    assert calc_func.doc.parameters["a"].type == "number"
+    assert "first number" in calc_func.doc.parameters["a"].description
+    assert "b" in calc_func.doc.parameters
+    assert calc_func.doc.parameters["b"].type == "number"
+    assert "second number" in calc_func.doc.parameters["b"].description
+    assert calc_func.doc.returns is not None
+    assert calc_func.doc.returns.type == "number"
+    assert "sum" in calc_func.doc.returns.description
 
     # Check class JSDoc
     assert len(result.classes) == 1
