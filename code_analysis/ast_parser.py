@@ -7,12 +7,14 @@ from tree_sitter_javascript import language as javascript_language
 from tree_sitter_python import language as python_language
 from tree_sitter_ruby import language as ruby_language
 from tree_sitter_typescript import language_typescript as typescript_language
+from tree_sitter_typescript import language_tsx as tsx_language
 from tree_sitter import Language, Parser
 
 LANGUAGE_OBJECTS = {
     "python": Language(python_language()),
     "javascript": Language(javascript_language()),
     "typescript": Language(typescript_language()),
+    "tsx": Language(tsx_language()),
     "csharp": Language(csharp_language()),
     "c_sharp": Language(csharp_language()),
     "ruby": Language(ruby_language()),

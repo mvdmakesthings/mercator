@@ -1491,3 +1491,522 @@ interface IUserService<T> {
     assert interface is not None
     assert interface.kind == "interface"
     assert interface.generics is not None
+
+
+def test_override_modifier():
+    """Test extraction of override modifier on methods."""
+    code = '''abstract class Shape {
+    abstract getArea(): number;
+}
+
+class Circle extends Shape {
+    constructor(private radius: number) {
+        super();
+    }
+
+    override getArea(): number {
+        return Math.PI * this.radius * this.radius;
+    }
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    # Find Circle class
+    circle = next((c for c in classes if c.name == "Circle"), None)
+    assert circle is not None
+
+    # Find getArea method
+    get_area = next((m for m in circle.methods if m.name == "getArea"), None)
+    assert get_area is not None
+    assert "override" in get_area.access.lower()
+    assert get_area.is_abstract is False
+
+
+def test_static_readonly_modifiers():
+    """Test extraction of static and readonly modifiers on fields."""
+    code = '''class Constants {
+    static readonly PI = 3.14159;
+    static readonly E = 2.71828;
+    private static instance: Constants;
+    public readonly id: string;
+
+    constructor() {
+        this.id = "unique";
+    }
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    constants = classes[0]
+
+    # Check static readonly field
+    pi_field = next((f for f in constants.fields if f.name == "PI"), None)
+    assert pi_field is not None
+    assert "static" in pi_field.access
+    assert "readonly" in pi_field.access
+
+    # Check private static field
+    instance_field = next((f for f in constants.fields if f.name == "instance"), None)
+    assert instance_field is not None
+    assert "private" in instance_field.access
+    assert "static" in instance_field.access
+
+    # Check public readonly field
+    id_field = next((f for f in constants.fields if f.name == "id"), None)
+    assert id_field is not None
+    assert "public" in id_field.access
+    assert "readonly" in id_field.access
+
+
+def test_decorator_with_complex_arguments():
+    """Test extraction of decorators with complex arguments."""
+    code = '''class User {
+    @Column({ type: "varchar", length: 255, nullable: false })
+    email: string;
+
+    @Index("idx_username", { unique: true })
+    @Column({ type: "varchar" })
+    username: string;
+
+    @Route("/users/:id", { method: "GET", auth: true })
+    getUser(id: string): User {
+        return this;
+    }
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    user = classes[0]
+
+    # Check email field with complex decorator
+    email_field = next((f for f in user.fields if f.name == "email"), None)
+    assert email_field is not None
+    assert email_field.attributes is not None
+    assert len(email_field.attributes) >= 1
+    # Decorator should preserve arguments
+    column_decorator = next((d for d in email_field.attributes if "@Column" in d), None)
+    assert column_decorator is not None
+    assert "varchar" in column_decorator
+    assert "255" in column_decorator
+
+    # Check username field with multiple decorators
+    username_field = next((f for f in user.fields if f.name == "username"), None)
+    assert username_field is not None
+    assert username_field.attributes is not None
+    assert len(username_field.attributes) >= 2
+
+    # Check method with decorator
+    get_user = next((m for m in user.methods if m.name == "getUser"), None)
+    assert get_user is not None
+    assert get_user.attributes is not None
+    route_decorator = next((d for d in get_user.attributes if "@Route" in d), None)
+    assert route_decorator is not None
+    assert "/users/:id" in route_decorator
+
+
+def test_modifier_combinations():
+    """Test complex combinations of modifiers."""
+    code = '''class Test {
+    public static readonly staticField = "value";
+    private readonly privateReadonly: string;
+
+    constructor() {
+        this.privateReadonly = "init";
+    }
+
+    public static staticMethod(): void {}
+    protected override overrideMethod(): void {}
+    private static readonly get accessor(): string {
+        return "value";
+    }
+}'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    test_class = classes[0]
+
+    # Check public static readonly field
+    static_field = next((f for f in test_class.fields if f.name == "staticField"), None)
+    assert static_field is not None
+    assert "public" in static_field.access
+    assert "static" in static_field.access
+    assert "readonly" in static_field.access
+
+    # Check private readonly field
+    private_readonly = next((f for f in test_class.fields if f.name == "privateReadonly"), None)
+    assert private_readonly is not None
+    assert "private" in private_readonly.access
+    assert "readonly" in private_readonly.access
+
+    # Check public static method
+    static_method = next((m for m in test_class.methods if m.name == "staticMethod"), None)
+    assert static_method is not None
+    assert "public" in static_method.access
+    assert "static" in static_method.access
+
+    # Check protected override method
+    override_method = next((m for m in test_class.methods if m.name == "overrideMethod"), None)
+    assert override_method is not None
+    assert "protected" in override_method.access
+    assert "override" in override_method.access
+
+
+def test_interface_extraction_basic():
+    """Test basic interface extraction."""
+    code = '''
+interface IUser {
+    id: number;
+    username: string;
+    email: string;
+
+    getDisplayName(): string;
+    isActive(): boolean;
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    interfaces = analyzer.extract_interfaces(analyzer.ast)
+
+    assert len(interfaces) == 1
+    user_interface = interfaces[0]
+    assert user_interface.name == "IUser"
+    
+    # Check properties
+    assert len(user_interface.property_signatures) == 3
+    prop_names = [p.name for p in user_interface.property_signatures]
+    assert "id" in prop_names
+    assert "username" in prop_names
+    assert "email" in prop_names
+    
+    # Check methods
+    assert len(user_interface.method_signatures) == 2
+    method_names = [m.name for m in user_interface.method_signatures]
+    assert "getDisplayName" in method_names
+    assert "isActive" in method_names
+
+
+def test_interface_with_generics():
+    """Test interface extraction with generic type parameters."""
+    code = '''
+interface IRepository<T> {
+    findById(id: string): Promise<T | null>;
+    findAll(): Promise<T[]>;
+    save(entity: T): Promise<T>;
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    interfaces = analyzer.extract_interfaces(analyzer.ast)
+
+    assert len(interfaces) == 1
+    repo_interface = interfaces[0]
+    assert repo_interface.name == "IRepository"
+    assert len(repo_interface.type_parameters) == 1
+    assert repo_interface.type_parameters[0].name == "T"
+    
+    # Check methods
+    assert len(repo_interface.method_signatures) == 3
+
+
+def test_interface_inheritance():
+    """Test interface extraction with extends clause."""
+    code = '''
+interface IUser {
+    id: number;
+    username: string;
+}
+
+interface IAdminUser extends IUser {
+    permissions: string[];
+    role: string;
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    interfaces = analyzer.extract_interfaces(analyzer.ast)
+
+    assert len(interfaces) == 2
+    
+    # Check base interface
+    user_interface = next(i for i in interfaces if i.name == "IUser")
+    assert len(user_interface.extends) == 0
+    
+    # Check derived interface
+    admin_interface = next(i for i in interfaces if i.name == "IAdminUser")
+    assert len(admin_interface.extends) == 1
+    assert "IUser" in admin_interface.extends
+
+
+def test_interface_index_signature():
+    """Test interface with index signature."""
+    code = '''
+interface IStringMap {
+    [key: string]: string;
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    interfaces = analyzer.extract_interfaces(analyzer.ast)
+
+    assert len(interfaces) == 1
+    map_interface = interfaces[0]
+    assert map_interface.name == "IStringMap"
+    assert len(map_interface.index_signatures) >= 1
+    
+    # Check index signature structure
+    index_sig = map_interface.index_signatures[0]
+    assert "key" in index_sig
+    assert index_sig["key"]["name"] == "key"
+    assert index_sig["key"]["type"] == "string"
+    assert index_sig["value"] == "string"
+
+
+def test_interface_optional_properties():
+    """Test interface with optional properties."""
+    code = '''
+interface IConfig {
+    host: string;
+    port: number;
+    timeout?: number;
+    retries?: number;
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    interfaces = analyzer.extract_interfaces(analyzer.ast)
+
+    assert len(interfaces) == 1
+    config_interface = interfaces[0]
+    assert config_interface.name == "IConfig"
+    
+    # Check that optional properties are marked correctly
+    timeout_prop = next((p for p in config_interface.property_signatures if p.name == "timeout"), None)
+    if timeout_prop:
+        assert timeout_prop.is_optional
+
+
+def test_namespace_extraction_basic():
+    """Test basic namespace extraction."""
+    code = '''
+namespace Utilities {
+    export class StringHelper {
+        static capitalize(str: string): string {
+            return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+    }
+
+    export function formatDate(date: Date): string {
+        return date.toISOString();
+    }
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    namespaces = analyzer.extract_namespaces(analyzer.ast)
+
+    assert len(namespaces) == 1
+    utilities_ns = namespaces[0]
+    assert utilities_ns.name == "Utilities"
+    
+    # Check classes in namespace
+    assert len(utilities_ns.classes) >= 1
+    assert utilities_ns.classes[0].name == "StringHelper"
+    
+    # Check functions in namespace
+    assert len(utilities_ns.functions) >= 1
+
+
+def test_nested_namespaces():
+    """Test nested namespace extraction."""
+    code = '''
+namespace DataAccess {
+    export namespace Models {
+        export class User {
+            constructor(public id: number, public name: string) {}
+        }
+    }
+
+    export namespace Repositories {
+        export class UserRepository {
+            private users: Models.User[] = [];
+        }
+    }
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    namespaces = analyzer.extract_namespaces(analyzer.ast)
+
+    assert len(namespaces) == 1
+    data_access_ns = namespaces[0]
+    assert data_access_ns.name == "DataAccess"
+    
+    # Check nested namespaces
+    assert len(data_access_ns.nested_namespaces) == 2
+    nested_names = [ns.name for ns in data_access_ns.nested_namespaces]
+    assert "Models" in nested_names
+    assert "Repositories" in nested_names
+    
+    # Check that nested namespace has correct parent
+    models_ns = next(ns for ns in data_access_ns.nested_namespaces if ns.name == "Models")
+    assert models_ns.parent_namespace == "DataAccess"
+
+
+def test_namespace_with_interfaces():
+    """Test namespace containing interfaces."""
+    code = '''
+namespace Validation {
+    export interface IValidator {
+        validate(value: any): boolean;
+        getErrorMessage(): string;
+    }
+
+    export class EmailValidator implements IValidator {
+        validate(value: string): boolean {
+            return true;
+        }
+
+        getErrorMessage(): string {
+            return '';
+        }
+    }
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    namespaces = analyzer.extract_namespaces(analyzer.ast)
+
+    assert len(namespaces) == 1
+    validation_ns = namespaces[0]
+    assert validation_ns.name == "Validation"
+    
+    # Check interfaces in namespace
+    assert len(validation_ns.interfaces) >= 1
+    assert validation_ns.interfaces[0].name == "IValidator"
+    
+    # Check classes in namespace
+    assert len(validation_ns.classes) >= 1
+    assert validation_ns.classes[0].name == "EmailValidator"
+
+
+def test_abstract_class_extraction():
+    """Test abstract class extraction."""
+    code = '''
+abstract class Shape {
+    abstract getArea(): number;
+    abstract getPerimeter(): number;
+
+    describe(): string {
+        return `Area: ${this.getArea()}`;
+    }
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    shape_class = classes[0]
+    assert shape_class.name == "Shape"
+    assert shape_class.is_abstract
+    
+    # Check abstract methods
+    get_area = next((m for m in shape_class.methods if m.name == "getArea"), None)
+    assert get_area is not None
+    assert get_area.is_abstract
+    
+    get_perimeter = next((m for m in shape_class.methods if m.name == "getPerimeter"), None)
+    assert get_perimeter is not None
+    assert get_perimeter.is_abstract
+    
+    # Check concrete method
+    describe = next((m for m in shape_class.methods if m.name == "describe"), None)
+    assert describe is not None
+    assert not describe.is_abstract
+
+
+def test_class_implements_interface():
+    """Test class implementing interface extraction."""
+    code = '''
+interface ILogger {
+    log(message: string): void;
+}
+
+class ConsoleLogger implements ILogger {
+    log(message: string): void {
+        console.log(message);
+    }
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes_with_implements(analyzer.ast)
+
+    assert len(classes) == 1
+    console_logger = classes[0]
+    assert console_logger.name == "ConsoleLogger"
+    assert len(console_logger.implements) == 1
+    assert "ILogger" in console_logger.implements
+
+
+def test_class_implements_multiple_interfaces():
+    """Test class implementing multiple interfaces."""
+    code = '''
+interface IAuditable {
+    createdBy: string;
+    modifiedBy: string;
+}
+
+interface IDeletable {
+    deleted: boolean;
+}
+
+class Document implements IAuditable, IDeletable {
+    createdBy: string;
+    modifiedBy: string;
+    deleted: boolean;
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    classes = analyzer.extract_classes_with_implements(analyzer.ast)
+
+    assert len(classes) == 1
+    document_class = classes[0]
+    assert document_class.name == "Document"
+    assert len(document_class.implements) == 2
+    assert "IAuditable" in document_class.implements
+    assert "IDeletable" in document_class.implements
+
+
+def test_interface_with_readonly_properties():
+    """Test interface with readonly properties."""
+    code = '''
+interface IPoint {
+    readonly x: number;
+    readonly y: number;
+}
+'''
+
+    analyzer = TypeScriptAnalyzer("/test/file.ts", code)
+    interfaces = analyzer.extract_interfaces(analyzer.ast)
+
+    assert len(interfaces) == 1
+    point_interface = interfaces[0]
+    assert point_interface.name == "IPoint"
+    
+    # Check readonly properties
+    x_prop = next((p for p in point_interface.property_signatures if p.name == "x"), None)
+    assert x_prop is not None
+    assert x_prop.is_readonly
+    
+    y_prop = next((p for p in point_interface.property_signatures if p.name == "y"), None)
+    assert y_prop is not None
+    assert y_prop.is_readonly

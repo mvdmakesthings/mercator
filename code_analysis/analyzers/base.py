@@ -150,7 +150,7 @@ class BaseAnalyzer(ABC):
         # Detect code smells if enabled
         code_smells = []
         if self.config.detect_code_smells:
-            code_smells = detect_code_smells(self.code, language=self.get_language())
+            code_smells = detect_code_smells(self.code, language=self.get_language(), file_path=self.filepath)
         
         # Extract dependencies
         dependencies = self.extract_dependencies()

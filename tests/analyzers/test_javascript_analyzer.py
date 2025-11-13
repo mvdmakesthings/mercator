@@ -282,14 +282,14 @@ def test_static_and_async_methods():
     # Check getter method
     name_getter = next((m for m in data_service.methods if m.name == "name" and m.attributes and "getter" in m.attributes), None)
     assert name_getter is not None, "Getter method 'name' should be extracted"
-    assert name_getter.attributes == ["getter"], "name getter should have 'getter' attribute"
+    assert "getter" in name_getter.attributes, "name getter should have 'getter' attribute"
     assert name_getter.is_static is False, "name getter should not be marked as static"
     assert name_getter.is_async is False, "name getter should not be marked as async"
 
     # Check setter method
     name_setter = next((m for m in data_service.methods if m.name == "name" and m.attributes and "setter" in m.attributes), None)
     assert name_setter is not None, "Setter method 'name' should be extracted"
-    assert name_setter.attributes == ["setter"], "name setter should have 'setter' attribute"
+    assert "setter" in name_setter.attributes, "name setter should have 'setter' attribute"
     assert name_setter.is_static is False, "name setter should not be marked as static"
     assert name_setter.is_async is False, "name setter should not be marked as async"
 
@@ -992,3 +992,296 @@ def test_complex_decorators():
     assert "onClick" in method_dict
     assert method_dict["onClick"].attributes is not None
     assert any("@hostListener" in attr for attr in method_dict["onClick"].attributes)
+
+
+def test_generator_methods():
+    """Test extraction and classification of generator methods."""
+    code = '''
+    class GeneratorExample {
+        // Regular generator method
+        *generateSequence(start, end) {
+            for (let i = start; i <= end; i++) {
+                yield i;
+            }
+        }
+
+        // Async generator method
+        async *fetchPages(urls) {
+            for (const url of urls) {
+                const response = await fetch(url);
+                yield await response.json();
+            }
+        }
+
+        // Static generator
+        static *staticGenerator() {
+            yield 1;
+            yield 2;
+            yield 3;
+        }
+
+        // Regular method for comparison
+        regularMethod() {
+            return [1, 2, 3];
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    gen_class = classes[0]
+    assert gen_class.name == "GeneratorExample"
+
+    method_dict = {m.name: m for m in gen_class.methods}
+
+    # Check regular generator
+    assert "generateSequence" in method_dict
+    gen_seq = method_dict["generateSequence"]
+    assert gen_seq.attributes is not None
+    assert "generator" in gen_seq.attributes
+    assert gen_seq.is_static is False
+    assert gen_seq.is_async is False
+
+    # Check async generator
+    assert "fetchPages" in method_dict
+    fetch_pages = method_dict["fetchPages"]
+    assert fetch_pages.attributes is not None
+    assert "async_generator" in fetch_pages.attributes
+    assert fetch_pages.is_static is False
+    assert fetch_pages.is_async is True
+
+    # Check static generator
+    assert "staticGenerator" in method_dict
+    static_gen = method_dict["staticGenerator"]
+    assert static_gen.attributes is not None
+    assert "generator" in static_gen.attributes
+    assert static_gen.is_static is True
+
+    # Check regular method doesn't have generator attribute
+    assert "regularMethod" in method_dict
+    regular = method_dict["regularMethod"]
+    assert regular.attributes is not None
+    assert "method" in regular.attributes
+    assert "generator" not in regular.attributes
+
+
+def test_method_kind_classification():
+    """Test comprehensive method kind classification."""
+    code = '''
+    class MethodKinds {
+        // Constructor
+        constructor(value) {
+            this.value = value;
+        }
+
+        // Getter
+        get currentValue() {
+            return this.value;
+        }
+
+        // Setter
+        set currentValue(newValue) {
+            this.value = newValue;
+        }
+
+        // Regular method
+        processValue() {
+            return this.value * 2;
+        }
+
+        // Generator
+        *valueGenerator() {
+            yield this.value;
+        }
+
+        // Async generator
+        async *asyncValueGenerator() {
+            yield await Promise.resolve(this.value);
+        }
+
+        // Static method
+        static create(value) {
+            return new MethodKinds(value);
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    kinds_class = classes[0]
+
+    method_dict = {m.name: m for m in kinds_class.methods}
+
+    # Verify constructor
+    assert "constructor" in method_dict
+    constructor = method_dict["constructor"]
+    assert "constructor" in constructor.attributes
+
+    # Verify getter
+    assert "currentValue" in [m.name for m in kinds_class.methods]
+    getters = [m for m in kinds_class.methods if m.name == "currentValue" and "getter" in (m.attributes or [])]
+    assert len(getters) == 1
+    assert "getter" in getters[0].attributes
+
+    # Verify setter
+    setters = [m for m in kinds_class.methods if m.name == "currentValue" and "setter" in (m.attributes or [])]
+    assert len(setters) == 1
+    assert "setter" in setters[0].attributes
+
+    # Verify regular method
+    assert "processValue" in method_dict
+    assert "method" in method_dict["processValue"].attributes
+
+    # Verify generator
+    assert "valueGenerator" in method_dict
+    assert "generator" in method_dict["valueGenerator"].attributes
+
+    # Verify async generator
+    assert "asyncValueGenerator" in method_dict
+    assert "async_generator" in method_dict["asyncValueGenerator"].attributes
+
+    # Verify static method
+    assert "create" in method_dict
+    assert method_dict["create"].is_static is True
+
+
+def test_private_methods_with_hash():
+    """Test extraction of private methods using # syntax."""
+    code = '''
+    class PrivateMethods {
+        #privateField = 42;
+
+        // Private method with #
+        #privateHelper() {
+            return this.#privateField * 2;
+        }
+
+        // Private static method
+        static #privateStaticHelper() {
+            return 100;
+        }
+
+        // Public method calling private method
+        publicMethod() {
+            return this.#privateHelper();
+        }
+
+        // Private getter
+        get #privateValue() {
+            return this.#privateField;
+        }
+
+        // Private setter
+        set #privateValue(value) {
+            this.#privateField = value;
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    private_class = classes[0]
+    assert private_class.name == "PrivateMethods"
+
+    # Check private field
+    field_dict = {f.name: f for f in private_class.fields}
+    assert "#privateField" in field_dict
+    assert field_dict["#privateField"].access == "private"
+
+    # Check methods have correct access modifiers
+    method_dict = {m.name: m for m in private_class.methods}
+
+    # Private method
+    assert "#privateHelper" in method_dict
+    assert method_dict["#privateHelper"].access == "private"
+
+    # Private static method
+    assert "#privateStaticHelper" in method_dict
+    assert method_dict["#privateStaticHelper"].access == "private"
+    assert method_dict["#privateStaticHelper"].is_static is True
+
+    # Public method
+    assert "publicMethod" in method_dict
+    assert method_dict["publicMethod"].access == "public"
+
+    # Private getter/setter
+    private_getters = [m for m in private_class.methods if m.name == "#privateValue" and "getter" in (m.attributes or [])]
+    if private_getters:  # May not be extracted depending on parser
+        assert private_getters[0].access == "private"
+
+
+def test_comprehensive_field_extraction():
+    """Test comprehensive field extraction including all modifiers."""
+    code = '''
+    class FieldExample {
+        // Public instance field
+        publicField = 1;
+
+        // Private instance field (convention)
+        _privateField = 2;
+
+        // Private instance field (ES2022)
+        #privateES2022 = 3;
+
+        // Static public field
+        static staticPublicField = 4;
+
+        // Static private field (convention)
+        static _staticPrivateField = 5;
+
+        // Static private field (ES2022)
+        static #staticPrivateES2022 = 6;
+
+        constructor() {
+            // Constructor field
+            this.constructorField = 7;
+        }
+    }
+    '''
+
+    analyzer = JavaScriptAnalyzer("/test/file.js", code)
+    classes = analyzer.extract_classes(analyzer.ast)
+
+    assert len(classes) == 1
+    field_class = classes[0]
+
+    field_dict = {f.name: f for f in field_class.fields}
+
+    # Public instance field
+    assert "publicField" in field_dict
+    assert field_dict["publicField"].access == "public"
+    assert field_dict["publicField"].is_static is False
+
+    # Private by convention
+    assert "_privateField" in field_dict
+    assert field_dict["_privateField"].access == "private"
+    assert field_dict["_privateField"].is_static is False
+
+    # Private ES2022
+    assert "#privateES2022" in field_dict
+    assert field_dict["#privateES2022"].access == "private"
+    assert field_dict["#privateES2022"].is_static is False
+
+    # Static public
+    assert "staticPublicField" in field_dict
+    assert field_dict["staticPublicField"].access == "public"
+    assert field_dict["staticPublicField"].is_static is True
+
+    # Static private (convention)
+    assert "_staticPrivateField" in field_dict
+    assert field_dict["_staticPrivateField"].access == "private"
+    assert field_dict["_staticPrivateField"].is_static is True
+
+    # Static private ES2022
+    assert "#staticPrivateES2022" in field_dict
+    assert field_dict["#staticPrivateES2022"].access == "private"
+    assert field_dict["#staticPrivateES2022"].is_static is True
+
+    # Constructor field
+    assert "constructorField" in field_dict

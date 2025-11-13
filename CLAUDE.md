@@ -501,6 +501,48 @@ ConfigurationError: Invalid metrics configuration at 'metrics -> avg_cyclomatic_
 Schema path: properties -> metrics -> patternProperties -> .* -> properties -> type -> enum
 ```
 
+### Understanding Maintainability Index
+
+The Maintainability Index (MI) is a composite metric that estimates how easy code is to maintain. However, the formula has important limitations for modern Python code.
+
+**The Formula (Oman & Hagemeister, 1992):**
+```
+MI = 171 - 5.2 × ln(Halstead Volume) - 0.23 × Cyclomatic Complexity - 16.2 × ln(LOC)
+MI = (MI / 171) × 100  # Normalized to 0-100
+```
+
+**Why Mercator Uses Adjusted Thresholds:**
+
+The original formula was designed for C and Pascal code in the early 1990s. Modern Python code naturally scores lower due to:
+
+1. **Type Hints**: `Optional[Union[str, int]]` adds many unique symbols
+2. **Descriptive Names**: `calculate_maintainability_index` vs `calc_mi`
+3. **Rich Standard Library**: Extensive imports increase vocabulary
+4. **Modern Best Practices**: Comprehensive docstrings, type annotations
+
+**Example:** A well-written 100-line Python file with type hints and good documentation might score 25-35 MI, which would be "critical" under 1992 thresholds but is actually healthy modern code.
+
+**Adjusted Thresholds in metricsConfig.json:**
+- **Critical**: < 15 (truly problematic code)
+- **High**: < 25 (needs attention)
+- **Warning**: < 35 (room for improvement)
+- **Good**: 35-100 (healthy modern Python)
+
+**How to Use MI:**
+- ✅ Track trends over time (improving/degrading)
+- ✅ Compare modules within the same codebase
+- ✅ Use alongside other metrics (complexity, length, comments)
+- ❌ Don't compare to 1992 thresholds or C/C++ projects
+- ❌ Don't use as the sole quality indicator
+
+**Alternative Metrics to Prioritize:**
+- **Cyclomatic Complexity**: More actionable (refactor complex functions)
+- **Method Length**: Easier to interpret (break down long methods)
+- **Comment Density**: Clear quality signal (add documentation)
+- **Code Smells**: Specific issues to fix
+
+For more context on MI limitations with Python, see the research comparing MI across languages and the impact of modern language features on legacy metrics.
+
 ## Adding a New Language
 
 1. Create analyzer in `code_analysis/analyzers/{language}.py`:

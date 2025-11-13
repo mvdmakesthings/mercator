@@ -43,9 +43,8 @@ def test_detect_code_smells_empty_code():
     """Test that detect_code_smells handles empty code"""
     smells = detect_code_smells("", "python")
     assert isinstance(smells, list)
-    # The implementation detects "No script entry point found" for empty code
-    assert len(smells) == 1
-    assert "No script entry point found" in smells[0]
+    # Empty code should return empty list (no smells to detect)
+    assert len(smells) == 0
 
 
 def test_detect_code_smells_invalid_language():

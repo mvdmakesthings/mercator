@@ -31,6 +31,10 @@ class CodeSmell:
 class CodeSmellDetector(ABC):
     """Base class for language-specific code smell detectors."""
 
+    # Configurable settings (can be overridden by subclasses or instance attributes)
+    LINE_LENGTH_LIMIT = 120
+    CHECK_ENTRY_POINTS = True  # Set to False to skip entry point checks globally
+
     def __init__(self):
         self._cached_lines = None
         self._cached_code = None
@@ -88,6 +92,45 @@ class CodeSmellDetector(ABC):
 
         return results
 
+    def _should_check_entry_point(self, file_path: Optional[str]) -> bool:
+        """
+        Determine if entry point check should be performed for this file.
+
+        Entry point checks are skipped for library modules. They should only be
+        performed for:
+        - Files in scripts/, bin/, or tools/ directories
+        - Files with executable shebang (#!/usr/bin/env...)
+        - Explicitly marked as scripts
+
+        Args:
+            file_path: Optional file path to analyze
+
+        Returns:
+            True if entry point check should be performed, False otherwise
+        """
+        if not self.CHECK_ENTRY_POINTS:
+            return False
+
+        if not file_path:
+            # No path provided - skip entry point check (conservative approach)
+            return False
+
+        # Normalize path separators for cross-platform compatibility
+        path_lower = file_path.lower().replace('\\', '/')
+
+        # Check if file is in a scripts/bin/tools directory
+        script_indicators = ['/scripts/', '/bin/', '/tools/', '/cli/']
+        if any(indicator in path_lower for indicator in script_indicators):
+            return True
+
+        # Check if filename suggests it's a script (e.g., main.py, cli.py, __main__.py)
+        script_names = ['main.py', 'cli.py', '__main__.py', 'run.py', 'app.py']
+        if any(path_lower.endswith(name) for name in script_names):
+            return True
+
+        # Otherwise, assume it's a library module and skip entry point check
+        return False
+
     def _detect_dangerous_calls(
         self,
         code: str,
@@ -136,9 +179,55 @@ class CodeSmellDetector(ABC):
 
         return smells
 
+    def _is_in_string_or_comment(self, line_number: int) -> bool:
+        """
+        Heuristic check if a line is inside a multi-line string/docstring or comment.
+
+        This is a simple heuristic that tracks triple quotes. It's not perfect but
+        catches most common cases like docstrings.
+
+        Args:
+            line_number: 1-based line number to check
+
+        Returns:
+            True if the line appears to be inside a string/docstring/comment
+        """
+        if not self.lines or line_number < 1 or line_number > len(self.lines):
+            return False
+
+        in_triple_quote = False
+        quote_char = None  # Track which quote type we're in (""" or ''')
+
+        for i, line in enumerate(self.lines, 1):
+            stripped = line.strip()
+
+            # Check for triple quotes
+            if '"""' in stripped:
+                if not in_triple_quote:
+                    in_triple_quote = True
+                    quote_char = '"""'
+                elif quote_char == '"""':
+                    in_triple_quote = False
+                    quote_char = None
+
+            if "'''" in stripped:
+                if not in_triple_quote:
+                    in_triple_quote = True
+                    quote_char = "'''"
+                elif quote_char == "'''":
+                    in_triple_quote = False
+                    quote_char = None
+
+            # If we've reached the target line, return whether we're in a string
+            if i == line_number:
+                return in_triple_quote
+
+        return False
+
     def _check_line_patterns(
         self,
-        patterns: List[tuple] | None = None
+        patterns: List[tuple] | None = None,
+        skip_strings: bool = True
     ) -> List[CodeSmell]:
         """
         Check lines for specific patterns and report code smells.
@@ -149,6 +238,7 @@ class CodeSmellDetector(ABC):
                 - message: Error message to report
                 - is_regex: If True, pattern is regex; if False, literal substring match
                 - strip_before_check: If True, strip line before checking (optional, default False)
+            skip_strings: If True, skip lines that appear to be in strings/docstrings (default True)
 
         Returns:
             List of CodeSmell objects for detected patterns
@@ -166,6 +256,10 @@ class CodeSmellDetector(ABC):
         smells = []
 
         for i, line in enumerate(self.lines or [], 1):
+            # Skip lines in strings/docstrings if requested
+            if skip_strings and self._is_in_string_or_comment(i):
+                continue
+
             for pattern_tuple in patterns:
                 # Unpack tuple with default for optional 4th element
                 pattern = pattern_tuple[0]
@@ -214,8 +308,14 @@ class CodeSmellDetector(ABC):
         return []
 
     @abstractmethod
-    def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
-        """Detect language-specific code smells."""
+    def detect_language_specific_smells(self, code: str, file_path: Optional[str] = None) -> List[CodeSmell]:
+        """
+        Detect language-specific code smells.
+
+        Args:
+            code: Source code to analyze
+            file_path: Optional file path (used to determine if entry point check is needed)
+        """
         pass
 
     def detect_common_smells(self, code: str) -> List[CodeSmell]:
@@ -223,10 +323,10 @@ class CodeSmellDetector(ABC):
         self._prepare_code(code)
         smells = []
 
-        # Check line length
+        # Check line length (configurable)
         for i, line in enumerate(self.lines or [], 1):
-            if len(line) > 120:
-                smells.append(CodeSmell("Long line detected (>120 chars)", i))
+            if len(line) > self.LINE_LENGTH_LIMIT:
+                smells.append(CodeSmell(f"Long line detected (>{self.LINE_LENGTH_LIMIT} chars)", i))
 
         # Check for TODOs using shared pattern checking
         common_patterns = [
@@ -236,29 +336,36 @@ class CodeSmellDetector(ABC):
 
         return smells
 
-    def detect_smells(self, code: str) -> List[CodeSmell]:
-        """Main method to detect all code smells."""
+    def detect_smells(self, code: str, file_path: Optional[str] = None) -> List[CodeSmell]:
+        """
+        Main method to detect all code smells.
+
+        Args:
+            code: Source code to analyze
+            file_path: Optional file path (used to determine if entry point check is needed)
+        """
         if not code:
-            return [CodeSmell("No script entry point found")]
+            return []
 
         self._prepare_code(code)
         smells = self.detect_common_smells(code)
-        smells.extend(self.detect_language_specific_smells(code))
+        smells.extend(self.detect_language_specific_smells(code, file_path))
         return smells
 
 
 class CSharpSmellDetector(CodeSmellDetector):
     """C# specific code smell detector."""
 
-    def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
+    def detect_language_specific_smells(self, code: str, file_path: Optional[str] = None) -> List[CodeSmell]:
         smells = []
 
         # Entity counting using shared helper
         smells.extend(self._count_entities(code, r'^.*\bclass\b', 10, "classes"))
 
-        # Entry point check
-        if not re.search(r'(public\s+)?static\s+void\s+Main', code):
-            smells.append(CodeSmell("No entry point (Main method) found"))
+        # Entry point check (only for scripts, not library modules)
+        if self._should_check_entry_point(file_path):
+            if not re.search(r'(public\s+)?static\s+void\s+Main', code):
+                smells.append(CodeSmell("No entry point (Main method) found"))
 
         # Line-specific checks using shared pattern checking
         csharp_patterns = [
@@ -279,16 +386,17 @@ class CSharpSmellDetector(CodeSmellDetector):
 class PythonSmellDetector(CodeSmellDetector):
     """Python specific code smell detector using AST-based analysis."""
 
-    def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
+    def detect_language_specific_smells(self, code: str, file_path: Optional[str] = None) -> List[CodeSmell]:
         smells = []
 
         # Entity counting using shared helper
         smells.extend(self._count_entities(code, r"^def ", 20, "functions"))
         smells.extend(self._count_entities(code, r"^class ", 10, "classes"))
 
-        # Entry point check
-        if "if __name__ == '__main__'" not in code:
-            smells.append(CodeSmell("No script entry point found"))
+        # Entry point check (only for scripts, not library modules)
+        if self._should_check_entry_point(file_path):
+            if "if __name__ == '__main__'" not in code:
+                smells.append(CodeSmell("No script entry point found"))
 
         # AST-based detection for security and anti-pattern issues
         smells.extend(self._detect_dangerous_calls(
@@ -319,7 +427,7 @@ class PythonSmellDetector(CodeSmellDetector):
 class JavaScriptTypeScriptSmellDetector(CodeSmellDetector):
     """JavaScript/TypeScript specific code smell detector using AST-based analysis."""
 
-    def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
+    def detect_language_specific_smells(self, code: str, file_path: Optional[str] = None) -> List[CodeSmell]:
         smells = []
 
         # Function count checks (regular + arrow functions)
@@ -333,9 +441,10 @@ class JavaScriptTypeScriptSmellDetector(CodeSmellDetector):
         # Entity counting using shared helper
         smells.extend(self._count_entities(code, r"^class ", 10, "classes"))
 
-        # Entry point check
-        if not any(entry in code for entry in ["module.exports", "export default", "export function", "exports."]):
-            smells.append(CodeSmell("No module export or entry point found"))
+        # Entry point check (only for scripts, not library modules)
+        if self._should_check_entry_point(file_path):
+            if not any(entry in code for entry in ["module.exports", "export default", "export function", "exports."]):
+                smells.append(CodeSmell("No module export or entry point found"))
 
         # AST-based detection for security issues
         smells.extend(self._detect_dangerous_calls(
@@ -367,16 +476,17 @@ class JavaScriptTypeScriptSmellDetector(CodeSmellDetector):
 class RubySmellDetector(CodeSmellDetector):
     """Ruby specific code smell detector using AST-based analysis."""
 
-    def detect_language_specific_smells(self, code: str) -> List[CodeSmell]:
+    def detect_language_specific_smells(self, code: str, file_path: Optional[str] = None) -> List[CodeSmell]:
         smells = []
 
         # Entity counting using shared helper
         smells.extend(self._count_entities(code, r"^def ", 20, "methods"))
         smells.extend(self._count_entities(code, r"^class ", 10, "classes"))
 
-        # Entry point check
-        if not any(entry in code for entry in ["if __FILE__ == $0", "module ", "def self."]):
-            smells.append(CodeSmell("No script/module entry point found"))
+        # Entry point check (only for scripts, not library modules)
+        if self._should_check_entry_point(file_path):
+            if not any(entry in code for entry in ["if __FILE__ == $0", "module ", "def self."]):
+                smells.append(CodeSmell("No script/module entry point found"))
 
         # AST-based detection for security issues
         smells.extend(self._detect_dangerous_calls(
@@ -420,13 +530,14 @@ def _get_detector(language: str) -> Optional[CodeSmellDetector]:
     return None
 
 
-def detect_code_smells(code: str, language: str) -> List[str]:
+def detect_code_smells(code: str, language: str, file_path: Optional[str] = None) -> List[str]:
     """
     Detect code smells in the given code for the specified language.
 
     Args:
         code: The source code to analyze
         language: The programming language of the code
+        file_path: Optional file path (used to determine if entry point check is needed)
 
     Returns:
         A list of code smell descriptions
@@ -444,4 +555,4 @@ def detect_code_smells(code: str, language: str) -> List[str]:
         return [f"Unknown language: {language}"]
 
     # Convert CodeSmell objects to strings for backward compatibility
-    return [str(smell) for smell in detector.detect_smells(code)]
+    return [str(smell) for smell in detector.detect_smells(code, file_path)]
