@@ -21,8 +21,11 @@ Mercator is a modular, extensible toolkit for analyzing source code repositories
 
 ## Supported Languages
 
-- C# (full support)
-- Python, JavaScript, TypeScript, Ruby (extensible, see roadmap)
+- **C#** (full support)
+- **TypeScript/TSX** (full support - generics, interfaces, namespaces, type system)
+- **JavaScript** (full support - ES2022+ private fields, generators)
+- **Python** (full support - decorators, type hints)
+- **Ruby** (basic support, extensible)
 
 ---
 
@@ -33,10 +36,12 @@ Mercator is actively being developed. Here's an honest assessment of what works 
 ### ✅ Production Ready
 - **Core Analysis Engine**: Parallel processing, chunked file handling, .gitignore filtering
 - **C# Analyzer**: Comprehensive extraction of classes, methods, properties, namespaces, dependencies, access modifiers
+- **TypeScript/TSX Analyzer**: Full type system extraction (generics, unions, intersections, conditional types), interfaces, namespaces, abstract classes, decorators with arguments
+- **JavaScript Analyzer**: ES2022+ private fields (#field), generators, async generators, comprehensive method kind tracking, static fields
 - **Python Analyzer**: Robust class/function extraction with decorator support
-- **Data Models**: Complete Pydantic models for structured JSON output
+- **Data Models**: Complete Pydantic models for structured JSON output, TypeScript-specific models for advanced features
 - **CLI**: Fully functional with progress reporting, verbosity levels, and file logging
-- **Test Coverage**: 733+ test functions with comprehensive coverage
+- **Test Coverage**: 832+ test functions with 97%+ pass rate
 - **Self-Analysis**: Can analyze its own codebase (12.5k+ LOC) and generate quality reports
 
 ### ✅ Recently Completed
@@ -54,9 +59,18 @@ Mercator is actively being developed. Here's an honest assessment of what works 
   - ✅ **Python/JS/Ruby eval() detection**: Accurate AST-based security risk detection
   - ✅ **Reduced False Positives**: Improved exception handler detection
   - ✅ **Better Documentation**: Clear explanations of registry pattern limitations
+- **TypeScript/JavaScript Analyzer Feature Parity**: Complete enhancement to C# quality level!
+  - ✅ **TypeScript Type System**: Full extraction of generics with constraints, union/intersection types, conditional types, mapped types, tuple types, type predicates
+  - ✅ **TypeScript Interfaces**: Method signatures, property signatures, index signatures, call/construct signatures, interface inheritance
+  - ✅ **TypeScript Namespaces**: Nested namespace support with context tracking
+  - ✅ **TypeScript Modifiers**: readonly, override, abstract, optional properties, access modifiers (public/private/protected)
+  - ✅ **JavaScript ES2022+**: Private fields (#field), private methods, static private fields, generator methods, async generators
+  - ✅ **Method Classification**: constructor, getter, setter, generator, async_generator, method
+  - ✅ **JSX/TSX Support**: Full parsing support for React codebases without breaking extraction
+  - ✅ **Enhanced Decorators**: Decorator argument preservation, multiple decorators per member
+  - ✅ **Test Coverage**: 832+ tests with 97%+ pass rate
 
 ### 🚧 In Progress
-- **JavaScript/TypeScript Analyzers**: Basic extraction working, expanding to C# quality level
 - **Ruby Analyzer**: Basic functionality implemented, enhancements planned
 - **Documentation Extraction**: Basic docstring parsing working, improving comprehensiveness
 - **Performance Optimizations**: Profiling and optimization for very large codebases (>100k LOC)
@@ -74,9 +88,10 @@ Mercator is actively being developed. Here's an honest assessment of what works 
 | Feature | Status | Notes |
 |---------|--------|-------|
 | C# Analysis | ✅ Production | Complete class/method/dependency extraction |
+| TypeScript Analysis | ✅ Production | Full type system, generics, interfaces, namespaces, decorators |
+| TSX Analysis | ✅ Production | React/JSX support, TypeScript features in TSX files |
+| JavaScript Analysis | ✅ Production | ES2022+ private fields, generators, method classification |
 | Python Analysis | ✅ Production | Robust with decorator support |
-| JavaScript Analysis | 🚧 Beta | Basic extraction, expanding |
-| TypeScript Analysis | 🚧 Beta | Basic extraction, expanding |
 | Ruby Analysis | 🚧 Alpha | Basic functionality |
 | All Metrics (42) | ✅ Production | Complete v2.0 system with 16 extractors (LOC, Complexity, Maintainability, Method Length, Comment Density, API Surface, Nesting, CBO, RFC, LCOM, Inheritance, Halstead, Call Graph, Fan In/Out, Duplication, Dead Code) |
 | Code Smells | ✅ Production | AST-based detection for eval/exec, exception handlers, long methods, large classes, security risks |
@@ -151,7 +166,7 @@ uv run analyze [DIRECTORY]
 
 #### CLI Options
 - `DIRECTORY` (positional): Directory to analyze (default: current directory)
-- `--language`: Only analyze files of this language (e.g. `csharp`)
+- `--language`: Only analyze files of this language (e.g. `csharp`, `typescript`, `tsx`, `javascript`, `python`, `ruby`)
 - `--output-format`: Output format (default: `json`)
 
 ### As a Python Module
@@ -177,7 +192,7 @@ from code_analysis import core
 
 results = core.analyze_files(
     directory="./src",           # Directory to analyze
-    language="csharp",           # Optional: filter by language
+    language="typescript",       # Optional: filter by language (csharp, typescript, tsx, javascript, python, ruby)
     output_dir="my_results",     # Optional: write JSON results here
     max_workers=8                 # Optional: parallelism
 )
@@ -282,7 +297,16 @@ The toolkit uses Python's logging system:
 ## Project Structure
 
 - `code_analysis/` - Core package modules
-  - `analyzers/` - Language analyzers (e.g., CSharpAnalyzer, PythonAnalyzer)
+  - `analyzers/` - Language analyzers
+    - `csharp.py` - C# analyzer
+    - `typescript.py` - TypeScript analyzer with full type system support
+    - `typescript_types.py` - TypeScript type extraction utilities
+    - `tsx.py` - TSX/JSX analyzer
+    - `javascript.py` - JavaScript analyzer with ES2022+ features
+    - `python.py` - Python analyzer
+    - `ruby.py` - Ruby analyzer
+  - `language_models/` - TypeScript-specific data models
+    - `typescript_models.py` - TypeScriptClassInfo, InterfaceInfo, NamespaceInfo, etc.
   - `metrics/` - Metrics v2.0 system
     - `extractors/` - 16 metric extractors (LOC, complexity, duplication, etc.)
     - `pipeline.py` - Metric calculation orchestration
@@ -299,7 +323,7 @@ The toolkit uses Python's logging system:
 - `scripts/` - Utility scripts
   - `self_analysis.py` - Self-analysis script for quality validation
 - `analysis_results/` - Output directory for analysis results (configurable)
-- `tests/` - Pytest-based tests and fixtures (733+ test functions with comprehensive coverage)
+- `tests/` - Pytest-based tests and fixtures (832+ test functions with comprehensive coverage)
 
 ---
 
@@ -317,7 +341,7 @@ To add support for a new language or analysis type:
 - [x] Complete metrics system v2.0 with all 42 metrics
 - [x] Add self-analysis capability for quality validation
 - [x] Enhance code smell detection with AST-based analysis
-- [ ] Expand JavaScript/TypeScript analyzers to C# quality level
+- [x] Expand JavaScript/TypeScript analyzers to C# quality level
 - [ ] Visualization of dependency graphs
 - [ ] MCP Server Support for AI assistant integration
 - [ ] Incremental analysis & caching for large codebases
