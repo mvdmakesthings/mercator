@@ -533,6 +533,54 @@
       },
       "higherIsBetter": false,
       "description": "Number of public classes and methods without documentation"
+    },
+    "type_coverage_overall": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Overall type coverage percentage (parameters + return types)"
+    },
+    "type_coverage_params": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of function parameters with type hints"
+    },
+    "type_coverage_returns": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of functions with return type annotations"
+    },
+    "any_type_usage": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 50
+      },
+      "higherIsBetter": false,
+      "description": "Count of Any/any/unknown type usage (escape hatches)"
     }
   },
   "weights": {
@@ -566,6 +614,10 @@
     "max_method_length": 7,
     "sloc": 8,
     "documentation_coverage": 8,
-    "documentation_completeness": 5
+    "documentation_completeness": 5,
+    "type_coverage_overall": 9,
+    "type_coverage_params": 7,
+    "type_coverage_returns": 7,
+    "any_type_usage": 6
   }
 }

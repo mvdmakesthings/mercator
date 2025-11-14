@@ -45,6 +45,7 @@ from code_analysis.metrics.extractors.maintainability_index import Maintainabili
 from code_analysis.metrics.extractors.method_length import MethodLengthExtractor
 from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
 from code_analysis.metrics.extractors.rfc import RFCExtractor
+from code_analysis.metrics.extractors.type_safety import TypeSafetyExtractor
 
 __all__ = [
     "LocExtractor",
@@ -65,4 +66,5 @@ __all__ = [
     "DuplicationExtractor",
     "DeadCodeExtractor",
     "DocumentationExtractor",
+    "TypeSafetyExtractor",
 ]

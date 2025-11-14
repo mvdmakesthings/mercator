@@ -24,7 +24,7 @@ from code_analysis.models import (
 # Python parameter extraction configuration
 PYTHON_PARAM_CONFIG = {
     "param_list_types": ["parameters"],
-    "param_node_types": ["identifier", "default_parameter", "typed_parameter"],
+    "param_node_types": ["identifier", "default_parameter", "typed_parameter", "typed_default_parameter"],
     "name_node_types": ["identifier"],
     "type_node_types": ["type"],
     "default_node_types": ["default_parameter"],

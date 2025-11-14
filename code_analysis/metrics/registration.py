@@ -27,6 +27,7 @@ from code_analysis.metrics.extractors import (
     MethodLengthExtractor,
     NestingDepthExtractor,
     RFCExtractor,
+    TypeSafetyExtractor,
 )
 from code_analysis.metrics.extractors.maintainability_index import (
     MaintainabilityIndexExtractor,
@@ -104,6 +105,7 @@ def register_default_extractors(force: bool = False) -> None:
         # Code quality metrics
         DuplicationExtractor(),
         DeadCodeExtractor(),
+        TypeSafetyExtractor(),
     ]
 
     # Register each extractor
