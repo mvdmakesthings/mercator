@@ -22,6 +22,39 @@
       },
       "description": "The total cyclomatic complexity summed across all classes in the codebase."
     },
+    "avg_cognitive_complexity": {
+      "min": 1,
+      "max": 10,
+      "type": "average",
+      "severity": {
+        "warning": 15,
+        "high": 25,
+        "critical": 50
+      },
+      "description": "The average cognitive complexity of all methods based on the SonarSource standard, measuring code understandability by accounting for nesting depth and control flow."
+    },
+    "max_cognitive_complexity": {
+      "min": 1,
+      "max": 15,
+      "type": "total",
+      "severity": {
+        "warning": 25,
+        "high": 40,
+        "critical": 60
+      },
+      "description": "The maximum cognitive complexity found in any single method, identifying the most complex function in the codebase."
+    },
+    "high_cognitive_functions_count": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "description": "The count of functions with cognitive complexity exceeding 15 (SonarQube threshold), indicating functions that need refactoring."
+    },
     "avg_method_length": {
       "min": 5,
       "max": 20,
@@ -503,7 +536,10 @@
     }
   },
   "weights": {
-    "avg_cyclomatic_complexity": 10,
+    "avg_cyclomatic_complexity": 3,
+    "avg_cognitive_complexity": 10,
+    "max_cognitive_complexity": 5,
+    "high_cognitive_functions_count": 7,
     "loc": 8,
     "avg_cbo": 9,
     "avg_lcom": 8,

@@ -7,6 +7,7 @@ Each extractor implements the MetricExtractor protocol.
 All extractors have been successfully migrated to the v2.0 architecture:
 - LocExtractor: Lines of code metrics
 - CyclomaticComplexityExtractor: Cyclomatic complexity metrics
+- CognitiveComplexityExtractor: Cognitive complexity metrics (SonarSource standard)
 - MaintainabilityIndexExtractor: Maintainability index metric
 - MethodLengthExtractor: Method length metrics
 - CommentDensityExtractor: Comment density metrics
@@ -23,13 +24,14 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - DeadCodeExtractor: Dead code detection metrics
 - DocumentationExtractor: Documentation coverage and completeness metrics
 
-Total: 17 extractors providing 48 metrics (100% complete)
+Total: 18 extractors providing 52+ metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
 from code_analysis.metrics.extractors.call_graph import CallGraphExtractor
 from code_analysis.metrics.extractors.cbo import CBOExtractor
 from code_analysis.metrics.extractors.comment_density import CommentDensityExtractor
+from code_analysis.metrics.extractors.cognitive import CognitiveComplexityExtractor
 from code_analysis.metrics.extractors.cyclomatic import CyclomaticComplexityExtractor
 from code_analysis.metrics.extractors.dead_code import DeadCodeExtractor
 from code_analysis.metrics.extractors.documentation import DocumentationExtractor
@@ -47,6 +49,7 @@ from code_analysis.metrics.extractors.rfc import RFCExtractor
 __all__ = [
     "LocExtractor",
     "CyclomaticComplexityExtractor",
+    "CognitiveComplexityExtractor",
     "MaintainabilityIndexExtractor",
     "MethodLengthExtractor",
     "CommentDensityExtractor",

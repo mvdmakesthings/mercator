@@ -13,6 +13,7 @@ from code_analysis.metrics.extractors import (
     APISurfaceExtractor,
     CBOExtractor,
     CallGraphExtractor,
+    CognitiveComplexityExtractor,
     CommentDensityExtractor,
     CyclomaticComplexityExtractor,
     DeadCodeExtractor,
@@ -79,6 +80,7 @@ def register_default_extractors(force: bool = False) -> None:
 
         # Complexity metrics
         CyclomaticComplexityExtractor(),
+        CognitiveComplexityExtractor(),
         NestingDepthExtractor(),
         HalsteadExtractor(),
 

@@ -10,6 +10,40 @@ Mercator is a modular, extensible toolkit for analyzing source code repositories
 **Build Tool:** UV
 **Supported Analysis Languages:** C# (full), Python, JavaScript, TypeScript, Ruby (extensible)
 
+## Modernization Implementation Plan Tracking
+
+Mercator is undergoing a comprehensive modernization to add 50+ new metrics across 4 priority levels. Progress is tracked in `MODERNIZATION_IMPLEMENTATION_PLAN.md`.
+
+**IMPORTANT:** When completing any section from the modernization plan:
+
+1. **Update the Progress Tracker** at the top of `MODERNIZATION_IMPLEMENTATION_PLAN.md`
+   - Change the checkbox from `[ ]` to `[x]`
+   - Update status from 🔲 NOT STARTED to ✅ COMPLETE with date
+   - Add implementation details as sub-bullets (extractor name, test count, etc.)
+   - Update section counts and overall progress percentage
+
+2. **Implementation Status Indicators:**
+   - 🔲 NOT STARTED - No work begun
+   - 🔄 IN PROGRESS - Currently being implemented
+   - ✅ COMPLETE - Fully implemented, tested, and integrated
+
+3. **Example Update:**
+   ```markdown
+   - [x] **1.1 Cognitive Complexity** ✅ COMPLETE (2025-01-14)
+     - ✅ CognitiveComplexityExtractor implemented
+     - ✅ 27 comprehensive tests (100% passing)
+     - ✅ Registered in metrics pipeline
+     - ✅ Metrics added to metricsConfig.json
+     - ✅ Self-analysis validated (codebase avg: 6.07)
+   ```
+
+4. **When to Update:**
+   - After completing implementation AND tests AND integration
+   - After verifying with self-analysis (if applicable)
+   - Before moving to the next section
+
+**Current Status:** Priority 1, Section 1.1 (Cognitive Complexity) complete. Next: 1.2 Type Safety Coverage.
+
 ## Essential Commands
 
 ### Environment Setup
