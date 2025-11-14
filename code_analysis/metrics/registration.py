@@ -26,6 +26,7 @@ from code_analysis.metrics.extractors import (
     LocExtractor,
     MethodLengthExtractor,
     NestingDepthExtractor,
+    ReadabilityExtractor,
     RFCExtractor,
     TypeSafetyExtractor,
 )
@@ -106,6 +107,7 @@ def register_default_extractors(force: bool = False) -> None:
         DuplicationExtractor(),
         DeadCodeExtractor(),
         TypeSafetyExtractor(),
+        ReadabilityExtractor(),
     ]
 
     # Register each extractor

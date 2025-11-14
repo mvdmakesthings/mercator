@@ -581,6 +581,54 @@
       },
       "higherIsBetter": false,
       "description": "Count of Any/any/unknown type usage (escape hatches)"
+    },
+    "identifier_quality_score": {
+      "min": 70,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 60,
+        "high": 50,
+        "critical": 40
+      },
+      "higherIsBetter": true,
+      "description": "Composite score (0-100) measuring identifier naming quality based on meaningfulness, length appropriateness, and convention consistency"
+    },
+    "todo_comment_ratio": {
+      "min": 0,
+      "max": 10,
+      "type": "percentage",
+      "severity": {
+        "warning": 15,
+        "high": 25,
+        "critical": 40
+      },
+      "higherIsBetter": false,
+      "description": "Percentage of comments that are TODO/FIXME/HACK markers, indicating technical debt and unfinished work"
+    },
+    "commented_code_lines": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 20
+      },
+      "higherIsBetter": false,
+      "description": "Total number of lines containing commented-out code (dead code that should be removed)"
+    },
+    "fstring_usage_percent": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of string formatting using f-strings (Python) or template literals (JavaScript/TypeScript), indicating use of modern, readable string formatting"
     }
   },
   "weights": {
@@ -618,6 +666,10 @@
     "type_coverage_overall": 9,
     "type_coverage_params": 7,
     "type_coverage_returns": 7,
-    "any_type_usage": 6
+    "any_type_usage": 6,
+    "identifier_quality_score": 6,
+    "todo_comment_ratio": 3,
+    "commented_code_lines": 2,
+    "fstring_usage_percent": 2
   }
 }

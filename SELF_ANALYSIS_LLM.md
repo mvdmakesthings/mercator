@@ -1,8 +1,8 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-14 13:58:02
+Generated: 2025-11-14 15:16:43
 Analysis Version: v2.0-LLM
-Analyzed: code_analysis (67 files)
+Analyzed: code_analysis (68 files)
 Failed Files: 0
 </metadata>
 
@@ -12,15 +12,15 @@ Failed Files: 0
 **Quick Stats:**
 | Metric | Value |
 |--------|-------|
-| Files Analyzed | 67 |
-| Total Classes | 112 |
+| Files Analyzed | 68 |
+| Total Classes | 113 |
 | Total Methods | 52 |
-| Total Lines | 19,656 |
-| Code Smells | 14 (0 critical, 5 warning, 3 info) |
+| Total Lines | 20,676 |
+| Code Smells | 19 (0 critical, 5 warning, 5 info) |
 
 **Top 3 Priorities:**
-1. ⚠️ **Warning:** Line 65: Use of global statement (can lead to hard-to-track state) in `code_analysis/metrics/registration.py`
-2. ⚠️ **Warning:** Line 155: Use of global statement (can lead to hard-to-track state) in `code_analysis/metrics/registration.py`
+1. ⚠️ **Warning:** Line 203: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
+2. ⚠️ **Warning:** Line 228: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
 3. ⚠️ **Warning:** Too many classes in one file in `code_analysis/models.py`
 </executive_summary>
 
@@ -30,18 +30,18 @@ Failed Files: 0
 ### Code Size
 | Metric | Value | Details |
 |--------|-------|---------|
-| Total Lines | 19,656 | Including code, comments, blank lines |
-| Code Lines | 19,656 | Actual executable code |
-| Comment Lines | 7,801 | Documentation and comments |
+| Total Lines | 20,676 | Including code, comments, blank lines |
+| Code Lines | 20,676 | Actual executable code |
+| Comment Lines | 8,261 | Documentation and comments |
 
 ### Quality Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
 | Avg Cyclomatic Complexity | 0.86 | ✅ | <5 ideal | Simple, easy-to-test methods. Excellent maintainability. |
-| Avg Method Length | 27.2 lines | ⚠️ | ≤20 ideal | Reasonable length. Some methods could be simplified. |
+| Avg Method Length | 27.7 lines | ⚠️ | ≤20 ideal | Reasonable length. Some methods could be simplified. |
 | Comment Density | 41.9% | ⚠️ | 20-40% ideal | Healthy documentation level. Good balance of code and comments. |
-| Maintainability Index | 26.5 | ⚠️ | ≥35 ideal | Acceptable for modern Python with type hints. This is normal. |
-| Avg Nesting Depth | 1.44 | ✅ | ≤3 ideal | Flat, readable code structure. Easy to follow logic. |
+| Maintainability Index | 26.2 | ⚠️ | ≥35 ideal | Acceptable for modern Python with type hints. This is normal. |
+| Avg Nesting Depth | 1.46 | ✅ | ≤3 ideal | Flat, readable code structure. Easy to follow logic. |
 
 **Note:** Maintainability Index values of 25-35 are normal for modern Python with type hints. The 1992 formula wasn't designed for typed Python.
 
@@ -54,13 +54,13 @@ Failed Files: 0
 ### ⚠️ Warning Issues (Count: 5)
 
 <issue severity="warning">
-**Type:** Line 65: Use of global statement (can lead to hard-to-track state)
-**Location:** `code_analysis/metrics/registration.py`
+**Type:** Line 203: Use of global statement (can lead to hard-to-track state)
+**Location:** `code_analysis/config.py`
 </issue>
 
 <issue severity="warning">
-**Type:** Line 155: Use of global statement (can lead to hard-to-track state)
-**Location:** `code_analysis/metrics/registration.py`
+**Type:** Line 228: Use of global statement (can lead to hard-to-track state)
+**Location:** `code_analysis/config.py`
 </issue>
 
 <issue severity="warning">
@@ -70,7 +70,7 @@ Failed Files: 0
 
 *...and 2 more warning(s). See full analysis for details.*
 
-### ℹ️ Informational Issues (Count: 3)
+### ℹ️ Informational Issues (Count: 5)
 
 Minor style and formatting issues. See full analysis for details.
 

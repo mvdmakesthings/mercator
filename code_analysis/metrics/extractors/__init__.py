@@ -23,8 +23,10 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - DuplicationExtractor: Code duplication metrics
 - DeadCodeExtractor: Dead code detection metrics
 - DocumentationExtractor: Documentation coverage and completeness metrics
+- TypeSafetyExtractor: Type safety coverage metrics
+- ReadabilityExtractor: Code readability metrics
 
-Total: 18 extractors providing 52+ metrics (100% complete)
+Total: 20 extractors providing 60+ metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
@@ -44,6 +46,7 @@ from code_analysis.metrics.extractors.loc import LocExtractor
 from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
 from code_analysis.metrics.extractors.method_length import MethodLengthExtractor
 from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
+from code_analysis.metrics.extractors.readability import ReadabilityExtractor
 from code_analysis.metrics.extractors.rfc import RFCExtractor
 from code_analysis.metrics.extractors.type_safety import TypeSafetyExtractor
 
@@ -67,4 +70,5 @@ __all__ = [
     "DeadCodeExtractor",
     "DocumentationExtractor",
     "TypeSafetyExtractor",
+    "ReadabilityExtractor",
 ]
