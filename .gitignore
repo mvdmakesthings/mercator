@@ -47,3 +47,5 @@ dist/
 # Temp Files
 analysis_results/
 analysis_output/
+
+.osv_cache/
