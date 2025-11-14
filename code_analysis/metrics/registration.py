@@ -17,6 +17,7 @@ from code_analysis.metrics.extractors import (
     CommentDensityExtractor,
     CyclomaticComplexityExtractor,
     DeadCodeExtractor,
+    DependencyHealthExtractor,
     DocumentationExtractor,
     DuplicationExtractor,
     FanInOutExtractor,
@@ -25,6 +26,7 @@ from code_analysis.metrics.extractors import (
     LCOMExtractor,
     LocExtractor,
     MethodLengthExtractor,
+    ModernPatternsExtractor,
     NestingDepthExtractor,
     ReadabilityExtractor,
     RFCExtractor,
@@ -108,6 +110,10 @@ def register_default_extractors(force: bool = False) -> None:
         DeadCodeExtractor(),
         TypeSafetyExtractor(),
         ReadabilityExtractor(),
+        ModernPatternsExtractor(),
+
+        # Dependency health metrics
+        DependencyHealthExtractor(),
     ]
 
     # Register each extractor

@@ -1,8 +1,8 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-14 15:16:43
+Generated: 2025-11-14 16:05:14
 Analysis Version: v2.0-LLM
-Analyzed: code_analysis (68 files)
+Analyzed: code_analysis (69 files)
 Failed Files: 0
 </metadata>
 
@@ -12,16 +12,16 @@ Failed Files: 0
 **Quick Stats:**
 | Metric | Value |
 |--------|-------|
-| Files Analyzed | 68 |
-| Total Classes | 113 |
+| Files Analyzed | 69 |
+| Total Classes | 114 |
 | Total Methods | 52 |
-| Total Lines | 20,676 |
-| Code Smells | 19 (0 critical, 5 warning, 5 info) |
+| Total Lines | 21,790 |
+| Code Smells | 23 (0 critical, 5 warning, 5 info) |
 
 **Top 3 Priorities:**
-1. ⚠️ **Warning:** Line 203: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
-2. ⚠️ **Warning:** Line 228: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
-3. ⚠️ **Warning:** Too many classes in one file in `code_analysis/models.py`
+1. ⚠️ **Warning:** Too many classes in one file in `code_analysis/models.py`
+2. ⚠️ **Warning:** Line 203: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
+3. ⚠️ **Warning:** Line 228: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
 </executive_summary>
 
 <metrics>
@@ -30,18 +30,18 @@ Failed Files: 0
 ### Code Size
 | Metric | Value | Details |
 |--------|-------|---------|
-| Total Lines | 20,676 | Including code, comments, blank lines |
-| Code Lines | 20,676 | Actual executable code |
-| Comment Lines | 8,261 | Documentation and comments |
+| Total Lines | 21,790 | Including code, comments, blank lines |
+| Code Lines | 21,790 | Actual executable code |
+| Comment Lines | 8,807 | Documentation and comments |
 
 ### Quality Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
 | Avg Cyclomatic Complexity | 0.86 | ✅ | <5 ideal | Simple, easy-to-test methods. Excellent maintainability. |
-| Avg Method Length | 27.7 lines | ⚠️ | ≤20 ideal | Reasonable length. Some methods could be simplified. |
-| Comment Density | 41.9% | ⚠️ | 20-40% ideal | Healthy documentation level. Good balance of code and comments. |
-| Maintainability Index | 26.2 | ⚠️ | ≥35 ideal | Acceptable for modern Python with type hints. This is normal. |
-| Avg Nesting Depth | 1.46 | ✅ | ≤3 ideal | Flat, readable code structure. Easy to follow logic. |
+| Avg Method Length | 28.2 lines | ⚠️ | ≤20 ideal | Reasonable length. Some methods could be simplified. |
+| Comment Density | 42.0% | ⚠️ | 20-40% ideal | Healthy documentation level. Good balance of code and comments. |
+| Maintainability Index | 25.8 | ⚠️ | ≥35 ideal | Acceptable for modern Python with type hints. This is normal. |
+| Avg Nesting Depth | 1.47 | ✅ | ≤3 ideal | Flat, readable code structure. Easy to follow logic. |
 
 **Note:** Maintainability Index values of 25-35 are normal for modern Python with type hints. The 1992 formula wasn't designed for typed Python.
 
@@ -54,6 +54,11 @@ Failed Files: 0
 ### ⚠️ Warning Issues (Count: 5)
 
 <issue severity="warning">
+**Type:** Too many classes in one file
+**Location:** `code_analysis/models.py`
+</issue>
+
+<issue severity="warning">
 **Type:** Line 203: Use of global statement (can lead to hard-to-track state)
 **Location:** `code_analysis/config.py`
 </issue>
@@ -61,11 +66,6 @@ Failed Files: 0
 <issue severity="warning">
 **Type:** Line 228: Use of global statement (can lead to hard-to-track state)
 **Location:** `code_analysis/config.py`
-</issue>
-
-<issue severity="warning">
-**Type:** Too many classes in one file
-**Location:** `code_analysis/models.py`
 </issue>
 
 *...and 2 more warning(s). See full analysis for details.*
@@ -81,9 +81,9 @@ Minor style and formatting issues. See full analysis for details.
 ## Actionable Recommendations
 
 ### Short-term Improvements (This Sprint)
-1. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
-2. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
-3. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
+1. **Error Handling:** Improve 2 broad exception handler(s) with specific catches and logging
+2. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
+3. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 4. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 5. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 

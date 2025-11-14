@@ -629,6 +629,342 @@
       },
       "higherIsBetter": true,
       "description": "Percentage of string formatting using f-strings (Python) or template literals (JavaScript/TypeScript), indicating use of modern, readable string formatting"
+    },
+    "async_functions": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of async/await functions in Python, indicating adoption of asynchronous programming patterns"
+    },
+    "dataclass_usage": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of @dataclass decorators in Python, indicating use of modern data container patterns"
+    },
+    "pattern_matching": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of match/case statements (Python 3.10+), indicating use of structural pattern matching"
+    },
+    "walrus_operator": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of walrus operator (:=) usage (Python 3.8+), indicating use of assignment expressions"
+    },
+    "context_managers": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of with statements, indicating proper resource management patterns"
+    },
+    "total_comprehensions": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Total count of list/dict/set comprehensions and generator expressions, indicating use of Pythonic iteration patterns"
+    },
+    "arrow_function_usage": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of arrow function expressions (=>), indicating use of modern JavaScript syntax"
+    },
+    "const_let_ratio": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 75,
+        "high": 60,
+        "critical": 40
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of variable declarations using const/let vs var, indicating modern JavaScript practices"
+    },
+    "async_await_usage": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of async functions and await expressions, indicating use of modern asynchronous patterns"
+    },
+    "destructuring_usage": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of object and array destructuring patterns, indicating use of modern JavaScript syntax"
+    },
+    "optional_chaining": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of optional chaining (?.) operator usage, indicating safe property access patterns"
+    },
+    "spread_operator": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of spread operator (...) usage in arrays, objects, and function parameters"
+    },
+    "safe_navigation": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of safe navigation (&.) operator usage (Ruby 2.3+), indicating null-safe method chaining"
+    },
+    "symbol_to_proc": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of symbol-to-proc (&:) usage, indicating concise Ruby block syntax"
+    },
+    "keyword_args": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of keyword argument parameters, indicating use of named parameters for readability"
+    },
+    "endless_methods": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of endless method definitions (Ruby 3.0+), indicating use of concise method syntax"
+    },
+    "modernization_score": {
+      "min": 70,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 60,
+        "high": 50,
+        "critical": 40
+      },
+      "higherIsBetter": true,
+      "description": "Weighted score (0-100) measuring adoption of modern language features across Python, JavaScript/TypeScript, and Ruby"
+    },
+    "total_dependencies": {
+      "min": 0,
+      "max": 100,
+      "type": "total",
+      "severity": {
+        "warning": 200,
+        "high": 300,
+        "critical": 500
+      },
+      "higherIsBetter": false,
+      "description": "Total number of package dependencies across all ecosystems"
+    },
+    "outdated_dependencies": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 20
+      },
+      "higherIsBetter": false,
+      "description": "Number of dependencies behind their latest available version"
+    },
+    "vulnerable_dependencies": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Number of dependencies with known security vulnerabilities (CVEs)"
+    },
+    "critical_vulnerabilities": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 2,
+        "critical": 3
+      },
+      "higherIsBetter": false,
+      "description": "Number of critical severity vulnerabilities (CVSS 9.0-10.0)"
+    },
+    "high_vulnerabilities": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of high severity vulnerabilities (CVSS 7.0-8.9)"
+    },
+    "medium_vulnerabilities": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 40
+      },
+      "higherIsBetter": false,
+      "description": "Number of medium severity vulnerabilities (CVSS 4.0-6.9)"
+    },
+    "low_vulnerabilities": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 20,
+        "high": 40,
+        "critical": 80
+      },
+      "higherIsBetter": false,
+      "description": "Number of low severity vulnerabilities (CVSS 0.1-3.9)"
+    },
+    "dependency_health_score": {
+      "min": 80,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 70,
+        "high": 50,
+        "critical": 30
+      },
+      "higherIsBetter": true,
+      "description": "Composite dependency health score (0-100) based on vulnerabilities and outdated packages"
+    },
+    "python_dependencies": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": false,
+      "description": "Number of Python (PyPI) package dependencies"
+    },
+    "javascript_dependencies": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": false,
+      "description": "Number of JavaScript/TypeScript (npm) package dependencies"
+    },
+    "ruby_dependencies": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": false,
+      "description": "Number of Ruby (RubyGems) package dependencies"
     }
   },
   "weights": {
@@ -670,6 +1006,34 @@
     "identifier_quality_score": 6,
     "todo_comment_ratio": 3,
     "commented_code_lines": 2,
-    "fstring_usage_percent": 2
+    "fstring_usage_percent": 2,
+    "async_functions": 3,
+    "dataclass_usage": 3,
+    "pattern_matching": 2,
+    "walrus_operator": 1,
+    "context_managers": 2,
+    "total_comprehensions": 2,
+    "arrow_function_usage": 3,
+    "const_let_ratio": 7,
+    "async_await_usage": 3,
+    "destructuring_usage": 2,
+    "optional_chaining": 2,
+    "spread_operator": 2,
+    "safe_navigation": 2,
+    "symbol_to_proc": 2,
+    "keyword_args": 2,
+    "endless_methods": 2,
+    "modernization_score": 10,
+    "total_dependencies": 3,
+    "outdated_dependencies": 6,
+    "vulnerable_dependencies": 10,
+    "critical_vulnerabilities": 10,
+    "high_vulnerabilities": 9,
+    "medium_vulnerabilities": 7,
+    "low_vulnerabilities": 4,
+    "dependency_health_score": 10,
+    "python_dependencies": 1,
+    "javascript_dependencies": 1,
+    "ruby_dependencies": 1
   }
 }

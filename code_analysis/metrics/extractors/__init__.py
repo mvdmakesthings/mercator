@@ -25,8 +25,9 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - DocumentationExtractor: Documentation coverage and completeness metrics
 - TypeSafetyExtractor: Type safety coverage metrics
 - ReadabilityExtractor: Code readability metrics
+- ModernPatternsExtractor: Modern pattern usage metrics
 
-Total: 20 extractors providing 60+ metrics (100% complete)
+Total: 21 extractors providing 60+ metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
@@ -36,6 +37,7 @@ from code_analysis.metrics.extractors.comment_density import CommentDensityExtra
 from code_analysis.metrics.extractors.cognitive import CognitiveComplexityExtractor
 from code_analysis.metrics.extractors.cyclomatic import CyclomaticComplexityExtractor
 from code_analysis.metrics.extractors.dead_code import DeadCodeExtractor
+from code_analysis.metrics.extractors.dependency_health import DependencyHealthExtractor
 from code_analysis.metrics.extractors.documentation import DocumentationExtractor
 from code_analysis.metrics.extractors.duplication import DuplicationExtractor
 from code_analysis.metrics.extractors.fan_in_out import FanInOutExtractor
@@ -45,6 +47,7 @@ from code_analysis.metrics.extractors.lcom import LCOMExtractor
 from code_analysis.metrics.extractors.loc import LocExtractor
 from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
 from code_analysis.metrics.extractors.method_length import MethodLengthExtractor
+from code_analysis.metrics.extractors.modern_patterns import ModernPatternsExtractor
 from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
 from code_analysis.metrics.extractors.readability import ReadabilityExtractor
 from code_analysis.metrics.extractors.rfc import RFCExtractor
@@ -68,7 +71,9 @@ __all__ = [
     "FanInOutExtractor",
     "DuplicationExtractor",
     "DeadCodeExtractor",
+    "DependencyHealthExtractor",
     "DocumentationExtractor",
     "TypeSafetyExtractor",
     "ReadabilityExtractor",
+    "ModernPatternsExtractor",
 ]
