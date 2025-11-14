@@ -111,8 +111,16 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
                     )
 
             # Direct child methods/fields/constants/singleton_class
-            elif child_type in {"method", "singleton_method", "instance_variable", "singleton_class", "assignment"}:
-                current_access = self._process_member(child, children, m_idx, methods, fields, constants, current_access)
+            elif child_type in {
+                "method",
+                "singleton_method",
+                "instance_variable",
+                "singleton_class",
+                "assignment",
+            }:
+                current_access = self._process_member(
+                    child, children, m_idx, methods, fields, constants, current_access
+                )
 
         return methods, fields, constants
 
@@ -377,7 +385,8 @@ class RubyAnalyzer(BaseAnalyzer):
                     classes.append(class_info)
 
                     # Extract nested classes within this class
-                    nested_classes = self._extract_nested_classes(node, self._build_namespace_path(parent_namespace, class_info.name))
+                    namespace = self._build_namespace_path(parent_namespace, class_info.name)
+                    nested_classes = self._extract_nested_classes(node, namespace)
                     classes.extend(nested_classes)
 
             elif node_type == "module":
@@ -386,7 +395,8 @@ class RubyAnalyzer(BaseAnalyzer):
                     classes.append(module_info)
 
                     # Extract nested classes/modules within this module
-                    nested_classes = self._extract_nested_classes(node, self._build_namespace_path(parent_namespace, module_info.name))
+                    namespace = self._build_namespace_path(parent_namespace, module_info.name)
+                    nested_classes = self._extract_nested_classes(node, namespace)
                     classes.extend(nested_classes)
 
         return classes

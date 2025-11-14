@@ -119,7 +119,13 @@ class MetricsAggregator:
                 # Average metrics: take mean
                 aggregated_metrics[metric_name] = statistics.mean(values)
 
-            elif metric_type == "total" or metric_name in ("loc", "sloc", "blank_lines", "comment_lines", "total_lines"):
+            elif metric_type == "total" or metric_name in (
+                "loc",
+                "sloc",
+                "blank_lines",
+                "comment_lines",
+                "total_lines",
+            ):
                 # Total metrics: sum
                 aggregated_metrics[f"total_{metric_name}"] = sum(values)
                 # Also include average for totals

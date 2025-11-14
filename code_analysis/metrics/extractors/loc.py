@@ -16,6 +16,129 @@ from typing import Any, Dict, List, Optional
 from code_analysis.models import ClassInfo, FunctionInfo
 
 
+class _LineTypeCounter:
+    """
+    Helper class to count different types of lines (blank, comment, source).
+
+    Manages state machine for detecting multi-line comments and docstrings.
+    """
+
+    def __init__(self):
+        """Initialize line counters and comment state."""
+        self.blank = 0
+        self.comment = 0
+        self.sloc = 0
+        self.in_block_comment = False
+        self.docstring_quote_style: Optional[str] = None
+
+    def process_line(self, line: str) -> None:
+        """
+        Process a single line and update counters.
+
+        Args:
+            line: Line of source code to classify
+        """
+        stripped = line.strip()
+
+        # Handle block comments (C-style /* */)
+        if self._is_c_style_block_comment(stripped):
+            return
+
+        # Handle Python docstrings (triple quotes)
+        if self._is_python_docstring(stripped):
+            return
+
+        # Blank line
+        if not stripped:
+            self.blank += 1
+            return
+
+        # Single-line comment
+        if self._is_single_line_comment(stripped):
+            self.comment += 1
+            return
+
+        # Block comment start (C-style /* */)
+        if self._is_c_style_block_start(stripped):
+            return
+
+        # Python docstrings (triple quotes)
+        if self._is_python_docstring_start(stripped):
+            return
+
+        # Source line
+        self.sloc += 1
+
+    def _is_c_style_block_comment(self, stripped: str) -> bool:
+        """Check if line is inside a C-style block comment."""
+        if self.in_block_comment and self.docstring_quote_style is None:
+            self.comment += 1
+            if "*/" in stripped or '"""' in stripped or "'''" in stripped:
+                self.in_block_comment = False
+            return True
+        return False
+
+    def _is_python_docstring(self, stripped: str) -> bool:
+        """Check if line is inside a Python docstring."""
+        if self.in_block_comment and self.docstring_quote_style is not None:
+            self.comment += 1
+            # Check if this line closes the docstring with matching quotes
+            if self.docstring_quote_style in stripped:
+                self.in_block_comment = False
+                self.docstring_quote_style = None
+            return True
+        return False
+
+    def _is_single_line_comment(self, stripped: str) -> bool:
+        """Check if line is a single-line comment."""
+        return stripped.startswith("//") or stripped.startswith("#")
+
+    def _is_c_style_block_start(self, stripped: str) -> bool:
+        """Check if line starts a C-style block comment."""
+        if "/*" in stripped:
+            self.comment += 1
+            if "*/" not in stripped:
+                self.in_block_comment = True
+            return True
+        return False
+
+    def _is_python_docstring_start(self, stripped: str) -> bool:
+        """Check if line starts a Python docstring."""
+        if stripped.startswith('"""') or stripped.startswith("'''"):
+            self.comment += 1
+            # Determine quote style
+            quote_style = '"""' if stripped.startswith('"""') else "'''"
+
+            # Check if it's a single-line docstring (opens and closes on same line)
+            if stripped.count(quote_style) >= 2:
+                # Single-line docstring, already counted as comment
+                pass
+            else:
+                # Multi-line docstring, track the quote style
+                self.in_block_comment = True
+                self.docstring_quote_style = quote_style
+            return True
+        return False
+
+    def to_dict(self, total: int) -> Dict[str, int]:
+        """
+        Convert counters to dictionary result.
+
+        Args:
+            total: Total number of lines in file
+
+        Returns:
+            Dictionary with line count metrics
+        """
+        return {
+            "loc": total,
+            "sloc": self.sloc,
+            "comment_lines": self.comment,
+            "blank_lines": self.blank,
+            "total_lines": total,  # Backward compatibility
+        }
+
+
 class LocExtractor:
     """
     Extracts lines of code metrics from source code.
@@ -75,75 +198,9 @@ class LocExtractor:
             }
 
         lines = code.splitlines()
-        total = len(lines)
-        blank = 0
-        comment = 0
-        sloc = 0
-        in_block_comment = False
-        docstring_quote_style = None  # Track which quote style opened the docstring
+        counter = _LineTypeCounter()
 
         for line in lines:
-            stripped = line.strip()
+            counter.process_line(line)
 
-            # Handle block comments (C-style /* */)
-            if in_block_comment and docstring_quote_style is None:
-                comment += 1
-                if "*/" in stripped or '"""' in stripped or "'''" in stripped:
-                    in_block_comment = False
-                continue
-
-            # Handle Python docstrings (track quote style)
-            if in_block_comment and docstring_quote_style is not None:
-                comment += 1
-                # Check if this line closes the docstring with matching quotes
-                if docstring_quote_style in stripped:
-                    in_block_comment = False
-                    docstring_quote_style = None
-                continue
-
-            # Blank line
-            if not stripped:
-                blank += 1
-                continue
-
-            # Single-line comment
-            if stripped.startswith("//") or stripped.startswith("#"):
-                comment += 1
-                continue
-
-            # Block comment start (C-style /* */)
-            if "/*" in stripped:
-                comment += 1
-                if "*/" not in stripped:
-                    in_block_comment = True
-                continue
-
-            # Python docstrings (triple quotes)
-            if stripped.startswith('"""') or stripped.startswith("'''"):
-                comment += 1
-                # Determine quote style
-                if stripped.startswith('"""'):
-                    quote_style = '"""'
-                else:
-                    quote_style = "'''"
-                
-                # Check if it's a single-line docstring (opens and closes on same line)
-                if stripped.count(quote_style) >= 2:
-                    # Single-line docstring, already counted as comment
-                    pass
-                else:
-                    # Multi-line docstring, track the quote style
-                    in_block_comment = True
-                    docstring_quote_style = quote_style
-                continue
-
-            # Source line
-            sloc += 1
-
-        return {
-            "loc": total,
-            "sloc": sloc,
-            "comment_lines": comment,
-            "blank_lines": blank,
-            "total_lines": total,  # Backward compatibility
-        }
+        return counter.to_dict(total=len(lines))

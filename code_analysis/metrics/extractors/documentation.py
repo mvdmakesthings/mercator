@@ -92,7 +92,31 @@ class DocumentationExtractor:
         validate_class_list(classes)
         validate_function_list(functions)
 
-        # Collect all items to analyze (classes + top-level functions + methods)
+        # Collect all documentable items
+        all_items = self._collect_documentable_items(classes, functions)
+
+        # Calculate documentation metrics
+        return self._calculate_documentation_metrics(all_items)
+
+    def _collect_documentable_items(
+        self, classes: List[ClassInfo], functions: List[FunctionInfo]
+    ) -> List[Dict[str, Any]]:
+        """
+        Collect all documentable items (classes, methods, functions) with metadata.
+
+        Args:
+            classes: Extracted class information
+            functions: Extracted function information
+
+        Returns:
+            List of dictionaries containing item metadata:
+            - type: "class", "method", or "function"
+            - doc: Documentation object or None
+            - access: Access modifier (public, private, etc.)
+            - has_params: Whether item has parameters
+            - has_return: Whether item has return type
+            - return_type: Return type string or None
+        """
         all_items = []
 
         # Add classes
@@ -127,7 +151,26 @@ class DocumentationExtractor:
                 "return_type": func.return_type,
             })
 
-        # Calculate metrics
+        return all_items
+
+    def _calculate_documentation_metrics(
+        self, all_items: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """
+        Calculate documentation coverage and completeness metrics.
+
+        Args:
+            all_items: List of documentable items with metadata
+
+        Returns:
+            Dictionary with documentation metrics:
+            - documentation_coverage: Percentage with docs (0-100)
+            - documentation_completeness: Percentage with complete docs (0-100)
+            - undocumented_items: Count without documentation
+            - documented_items: Count with documentation
+            - total_items: Total count of items
+            - undocumented_public_items: Public items without docs
+        """
         total_items = len(all_items)
         documented_items = sum(1 for item in all_items if item["doc"] is not None)
         undocumented_items = total_items - documented_items
@@ -139,35 +182,10 @@ class DocumentationExtractor:
         )
 
         # Calculate completeness - only for documented items with structured docs
-        complete_docs = 0
-        for item in all_items:
-            if item["doc"] is None:
-                continue
-
-            # Check if documentation is structured
-            if not isinstance(item["doc"], StructuredDocumentation):
-                continue
-
-            # For classes, structured doc is considered complete
-            if item["type"] == "class":
-                complete_docs += 1
-                continue
-
-            # For functions/methods, check if parameters and returns are documented
-            structured_doc = item["doc"]
-            is_complete = True
-
-            # If function has parameters, check if they're documented
-            if item["has_params"] and not structured_doc.parameters:
-                is_complete = False
-
-            # If function has return type, check if it's documented
-            # Exception: void/None returns don't require documentation
-            if item["has_return"] and item["return_type"] not in ["None", "void"] and structured_doc.returns is None:
-                is_complete = False
-
-            if is_complete:
-                complete_docs += 1
+        complete_docs = sum(
+            1 for item in all_items
+            if self._is_documentation_complete(item)
+        )
 
         # Calculate percentages
         documentation_coverage = safe_divide(documented_items, total_items) * 100
@@ -181,3 +199,48 @@ class DocumentationExtractor:
             "total_items": total_items,
             "undocumented_public_items": undocumented_public_items,
         }
+
+    def _is_documentation_complete(self, item: Dict[str, Any]) -> bool:
+        """
+        Check if an item has complete structured documentation.
+
+        Args:
+            item: Dictionary containing item metadata and documentation
+
+        Returns:
+            True if documentation is complete, False otherwise
+
+        Completeness criteria:
+        - Must have documentation
+        - Must be StructuredDocumentation (not just a simple string)
+        - For classes: structured doc is sufficient
+        - For functions/methods: must document parameters and return values
+        """
+        if item["doc"] is None:
+            return False
+
+        # Check if documentation is structured
+        if not isinstance(item["doc"], StructuredDocumentation):
+            return False
+
+        # For classes, structured doc is considered complete
+        if item["type"] == "class":
+            return True
+
+        # For functions/methods, check if parameters and returns are documented
+        structured_doc = item["doc"]
+
+        # If function has parameters, check if they're documented
+        if item["has_params"] and not structured_doc.parameters:
+            return False
+
+        # If function has return type, check if it's documented
+        # Exception: void/None returns don't require documentation
+        if (
+            item["has_return"]
+            and item["return_type"] not in ["None", "void"]
+            and structured_doc.returns is None
+        ):
+            return False
+
+        return True

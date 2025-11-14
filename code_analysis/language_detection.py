@@ -120,7 +120,10 @@ def get_extensions_for_language(language: str) -> Tuple[str, ...]:
     if not language:
         raise ValueError("language cannot be empty")
     if language not in VALID_LANGUAGES:
-        raise UnsupportedLanguageError(f"Language '{language}' is not supported. Valid languages are: {sorted(VALID_LANGUAGES)}")
+        valid_langs = sorted(VALID_LANGUAGES)
+        raise UnsupportedLanguageError(
+            f"Language '{language}' is not supported. Valid languages are: {valid_langs}"
+        )
 
     return LANGUAGE_TO_EXTENSIONS[language]
 
