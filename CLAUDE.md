@@ -42,7 +42,7 @@ Mercator is undergoing a comprehensive modernization to add 50+ new metrics acro
    - After verifying with self-analysis (if applicable)
    - Before moving to the next section
 
-**Current Status:** Priority 1, Section 1.1 (Cognitive Complexity) complete. Next: 1.2 Type Safety Coverage.
+**Current Status:** ✅ Modernization complete - All Priority 1-3 sections (10/10) implemented. Priority 4 deferred.
 
 ## Essential Commands
 
@@ -210,13 +210,12 @@ Mercator follows a **plugin/registry pattern** with clear separation of concerns
 - **Extractors** (`code_analysis/metrics/extractors/`):
   - `loc.py` - Lines of code metrics (completed)
   - `cyclomatic.py` - Cyclomatic complexity (completed)
-  - Additional extractors to be migrated from old system
+  - All 26 extractors fully migrated to v2.0 architecture
 - **Key Benefits**:
   - Type-safe with comprehensive type hints
   - Automatic dependency resolution (e.g., maintainability_index depends on cyclomatic_complexity)
-  - Graceful fallback to old system if new system unavailable
   - Clean separation: no test-specific code in production
-- **Migration Status**: Core infrastructure complete, 2 extractors refactored, integration layer active
+- **Migration Status**: ✅ Complete - All 26 extractors migrated, v2.0 architecture fully deployed
 - See `docs/metrics_architecture.md` for detailed design documentation
 
 ### Documentation Extraction Architecture
