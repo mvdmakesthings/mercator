@@ -30,6 +30,7 @@ from code_analysis.metrics.extractors import (
     NestingDepthExtractor,
     ReadabilityExtractor,
     RFCExtractor,
+    SecretDetectionExtractor,
     TypeSafetyExtractor,
 )
 from code_analysis.metrics.extractors.maintainability_index import (
@@ -114,6 +115,9 @@ def register_default_extractors(force: bool = False) -> None:
 
         # Dependency health metrics
         DependencyHealthExtractor(),
+
+        # Security metrics
+        SecretDetectionExtractor(),
     ]
 
     # Register each extractor

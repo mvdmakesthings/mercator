@@ -965,6 +965,66 @@
       },
       "higherIsBetter": false,
       "description": "Number of Ruby (RubyGems) package dependencies"
+    },
+    "total_secrets_found": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Total number of hardcoded secrets detected in code (API keys, passwords, tokens, private keys)"
+    },
+    "critical_secrets": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 2,
+        "critical": 3
+      },
+      "higherIsBetter": false,
+      "description": "Number of critical severity secrets (AWS keys, private keys, production credentials)"
+    },
+    "high_confidence_secrets": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Secrets detected with high confidence (>70% certainty, likely true positives)"
+    },
+    "avg_secret_entropy": {
+      "min": 0,
+      "max": 4.0,
+      "type": "average",
+      "severity": {
+        "warning": 4.5,
+        "high": 5.0,
+        "critical": 5.5
+      },
+      "higherIsBetter": false,
+      "description": "Average Shannon entropy of detected secrets (higher entropy indicates truly random/secure values)"
+    },
+    "high_entropy_secrets": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Number of secrets with high entropy (>4.0), indicating likely cryptographic material"
     }
   },
   "weights": {
@@ -1034,6 +1094,9 @@
     "dependency_health_score": 10,
     "python_dependencies": 1,
     "javascript_dependencies": 1,
-    "ruby_dependencies": 1
+    "ruby_dependencies": 1,
+    "total_secrets_found": 10,
+    "critical_secrets": 10,
+    "high_confidence_secrets": 8
   }
 }

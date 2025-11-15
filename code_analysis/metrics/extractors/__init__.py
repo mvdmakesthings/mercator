@@ -26,8 +26,9 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - TypeSafetyExtractor: Type safety coverage metrics
 - ReadabilityExtractor: Code readability metrics
 - ModernPatternsExtractor: Modern pattern usage metrics
+- SecretDetectionExtractor: Hardcoded secret detection metrics
 
-Total: 21 extractors providing 60+ metrics (100% complete)
+Total: 22 extractors providing 65+ metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
@@ -51,6 +52,7 @@ from code_analysis.metrics.extractors.modern_patterns import ModernPatternsExtra
 from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
 from code_analysis.metrics.extractors.readability import ReadabilityExtractor
 from code_analysis.metrics.extractors.rfc import RFCExtractor
+from code_analysis.metrics.extractors.secret_detection import SecretDetectionExtractor
 from code_analysis.metrics.extractors.type_safety import TypeSafetyExtractor
 
 __all__ = [
@@ -76,4 +78,5 @@ __all__ = [
     "TypeSafetyExtractor",
     "ReadabilityExtractor",
     "ModernPatternsExtractor",
+    "SecretDetectionExtractor",
 ]
