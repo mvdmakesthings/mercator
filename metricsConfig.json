@@ -1109,6 +1109,30 @@
       },
       "higherIsBetter": false,
       "description": "Number of tests with conditional logic (if/else statements reduce test determinism)"
+    },
+    "sqale_debt_minutes": {
+      "min": 0,
+      "max": 60,
+      "type": "total",
+      "severity": {
+        "warning": 120,
+        "high": 300,
+        "critical": 600
+      },
+      "higherIsBetter": false,
+      "description": "Total technical debt in minutes (SQALE remediation time to fix all quality issues)"
+    },
+    "sqale_debt_ratio": {
+      "min": 0,
+      "max": 5,
+      "type": "percentage",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 50
+      },
+      "higherIsBetter": false,
+      "description": "Technical debt as percentage of development cost (SQALE debt ratio). Rating: A<=5%, B<=10%, C<=20%, D<=50%, E>50%"
     }
   },
   "weights": {
@@ -1187,6 +1211,8 @@
     "tests_with_excessive_assertions": 4,
     "test_empty_catch": 5,
     "test_sleep_statements": 6,
-    "test_conditional_logic": 5
+    "test_conditional_logic": 5,
+    "sqale_debt_minutes": 8,
+    "sqale_debt_ratio": 10
   }
 }

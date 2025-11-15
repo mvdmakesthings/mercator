@@ -27,8 +27,10 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - ReadabilityExtractor: Code readability metrics
 - ModernPatternsExtractor: Modern pattern usage metrics
 - SecretDetectionExtractor: Hardcoded secret detection metrics
+- TestQualityExtractor: Test quality and smell detection metrics
+- SQALEExtractor: Technical debt rating and remediation metrics
 
-Total: 22 extractors providing 65+ metrics (100% complete)
+Total: 24 extractors providing 70+ metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
@@ -53,6 +55,7 @@ from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
 from code_analysis.metrics.extractors.readability import ReadabilityExtractor
 from code_analysis.metrics.extractors.rfc import RFCExtractor
 from code_analysis.metrics.extractors.secret_detection import SecretDetectionExtractor
+from code_analysis.metrics.extractors.sqale import SQALEExtractor
 from code_analysis.metrics.extractors.test_quality import TestQualityExtractor
 from code_analysis.metrics.extractors.type_safety import TypeSafetyExtractor
 
@@ -80,5 +83,6 @@ __all__ = [
     "ReadabilityExtractor",
     "ModernPatternsExtractor",
     "SecretDetectionExtractor",
+    "SQALEExtractor",
     "TestQualityExtractor",
 ]

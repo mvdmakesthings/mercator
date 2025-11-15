@@ -31,6 +31,7 @@ from code_analysis.metrics.extractors import (
     ReadabilityExtractor,
     RFCExtractor,
     SecretDetectionExtractor,
+    SQALEExtractor,
     TestQualityExtractor,
     TypeSafetyExtractor,
 )
@@ -122,6 +123,9 @@ def register_default_extractors(force: bool = False) -> None:
 
         # Test quality metrics
         TestQualityExtractor(),
+
+        # Technical debt metrics
+        SQALEExtractor(),
     ]
 
     # Register each extractor
