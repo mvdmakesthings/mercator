@@ -1205,6 +1205,90 @@
       },
       "higherIsBetter": false,
       "description": "Number of file pairs that change together frequently (>10 co-changes in 6 months). Indicates hidden dependencies, cross-cutting concerns, or architectural boundaries that should be formalized. High values suggest architectural issues."
+    },
+    "total_security_findings": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 20
+      },
+      "higherIsBetter": false,
+      "description": "Total number of security vulnerabilities detected by SAST tools (Bandit for Python, ESLint Security for JavaScript/TypeScript). Includes SQL injection, command injection, code injection, hardcoded credentials, weak cryptography, and other OWASP Top 10 vulnerabilities."
+    },
+    "critical_findings": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 2,
+        "critical": 3
+      },
+      "higherIsBetter": false,
+      "description": "Number of critical severity security findings (AWS keys, private keys, production credentials, SQL injection). Require immediate remediation before deployment."
+    },
+    "high_severity_findings": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 3,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of high severity security findings (command injection, code injection, weak cryptography). Should be fixed before next release."
+    },
+    "medium_severity_findings": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 40
+      },
+      "higherIsBetter": false,
+      "description": "Number of medium severity security findings. Should be addressed in upcoming sprints."
+    },
+    "low_severity_findings": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 20,
+        "high": 40,
+        "critical": 80
+      },
+      "higherIsBetter": false,
+      "description": "Number of low severity security findings. Can be addressed as part of regular maintenance."
+    },
+    "high_confidence_findings": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 3,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of high confidence security findings (low false positive rate). These should be prioritized for remediation."
+    },
+    "security_score": {
+      "min": 80,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 70,
+        "high": 50,
+        "critical": 30
+      },
+      "higherIsBetter": true,
+      "description": "Composite security score (0-100) based on SAST findings. Score decreases based on severity: -20 per critical, -10 per high, -5 per medium, -2 per low. Higher is better."
     }
   },
   "weights": {
@@ -1291,6 +1375,13 @@
     "file_age_days": 3,
     "commits_last_30days": 6,
     "hotspot_score": 10,
-    "temporal_coupling_pairs": 9
+    "temporal_coupling_pairs": 9,
+    "total_security_findings": 10,
+    "critical_findings": 10,
+    "high_severity_findings": 9,
+    "medium_severity_findings": 7,
+    "low_severity_findings": 4,
+    "high_confidence_findings": 8,
+    "security_score": 10
   }
 }

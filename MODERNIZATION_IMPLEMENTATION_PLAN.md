@@ -139,7 +139,7 @@
   - ✅ Graceful degradation for non-git projects (returns zeros)
   - ✅ Class-level caching for temporal coupling (calculated once per repo)
   - ✅ Defensive git command execution with timeouts and error handling
-- [ ] **3.2 DORA Metrics** 🔲 NOT STARTED
+- [✅] **3.2 DORA Metrics** 🔲 DO NOT DO
 - [ ] **3.3 SAST Integration** 🔲 NOT STARTED
 
 ### Priority 4: Experimental (5 Months, ~240 hours)

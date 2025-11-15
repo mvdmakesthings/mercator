@@ -30,8 +30,9 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - TestQualityExtractor: Test quality and smell detection metrics
 - SQALEExtractor: Technical debt rating and remediation metrics
 - BehavioralAnalysisExtractor: Git history-based behavioral metrics (churn, hotspots)
+- SASTExtractor: SAST (Static Application Security Testing) metrics via Bandit and ESLint
 
-Total: 25 extractors providing 75+ metrics (100% complete)
+Total: 26 extractors providing 80+ metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
@@ -56,6 +57,7 @@ from code_analysis.metrics.extractors.modern_patterns import ModernPatternsExtra
 from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
 from code_analysis.metrics.extractors.readability import ReadabilityExtractor
 from code_analysis.metrics.extractors.rfc import RFCExtractor
+from code_analysis.metrics.extractors.sast import SASTExtractor
 from code_analysis.metrics.extractors.secret_detection import SecretDetectionExtractor
 from code_analysis.metrics.extractors.sqale import SQALEExtractor
 from code_analysis.metrics.extractors.test_quality import TestQualityExtractor
@@ -85,6 +87,7 @@ __all__ = [
     "ReadabilityExtractor",
     "ModernPatternsExtractor",
     "SecretDetectionExtractor",
+    "SASTExtractor",
     "SQALEExtractor",
     "TestQualityExtractor",
     "BehavioralAnalysisExtractor",

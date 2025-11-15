@@ -31,6 +31,7 @@ from code_analysis.metrics.extractors import (
     NestingDepthExtractor,
     ReadabilityExtractor,
     RFCExtractor,
+    SASTExtractor,
     SecretDetectionExtractor,
     SQALEExtractor,
     TestQualityExtractor,
@@ -121,6 +122,7 @@ def register_default_extractors(force: bool = False) -> None:
 
         # Security metrics
         SecretDetectionExtractor(),
+        SASTExtractor(),
 
         # Test quality metrics
         TestQualityExtractor(),
