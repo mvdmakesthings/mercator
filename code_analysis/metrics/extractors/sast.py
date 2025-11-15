@@ -68,10 +68,15 @@ Tool Installation:
     # Or with uv:
     uv pip install bandit
 
-**ESLint Security Plugin**:
+**ESLint Security Plugin** (for JavaScript):
     npm install -g eslint eslint-plugin-security
     # Or locally:
     npm install --save-dev eslint eslint-plugin-security
+
+**TypeScript Support** (optional, required for .ts files):
+    npm install -g @typescript-eslint/parser typescript
+    # Or locally:
+    npm install --save-dev @typescript-eslint/parser typescript
 
 Dependencies:
 -------------
@@ -420,27 +425,70 @@ class SASTExtractor:
 
         Note:
             Requires ESLint and eslint-plugin-security to be installed.
+            TypeScript support requires @typescript-eslint/parser.
         """
         try:
-            # Determine file extension
+            # Determine file extension for stdin-filename
             extension = '.ts' if language == 'typescript' else '.js'
-
-            # Create temporary file
-            with tempfile.NamedTemporaryFile(
-                mode='w',
-                suffix=extension,
-                delete=False
-            ) as tmp_file:
-                tmp_file.write(code)
-                tmp_file_path = tmp_file.name
+            stdin_filename = file_path if file_path else f'temp{extension}'
 
             # Create minimal ESLint config (ESLint 9+ flat config format)
             # Use CommonJS format for compatibility with global node_modules
-            eslint_config_js = """
+            # For TypeScript, try to use @typescript-eslint/parser if available
+            if language == 'typescript':
+                eslint_config_js = """
+const security = require('eslint-plugin-security');
+
+// Try to load TypeScript parser, fall back to default if unavailable
+let parser;
+try {
+    parser = require('@typescript-eslint/parser');
+} catch (e) {
+    // TypeScript parser not available, will use default parser
+    parser = null;
+}
+
+const config = {
+    files: ['**/*.ts', '**/*.tsx'],  // Match TypeScript files
+    plugins: {
+        security
+    },
+    rules: {
+        ...security.configs.recommended.rules
+    },
+    languageOptions: {
+        ecmaVersion: 2021,
+        sourceType: 'module',
+        globals: {
+            // Node.js globals
+            console: 'readonly',
+            process: 'readonly',
+            require: 'readonly',
+            module: 'readonly',
+            __dirname: 'readonly',
+            __filename: 'readonly',
+            Buffer: 'readonly',
+            // Common browser globals
+            window: 'readonly',
+            document: 'readonly'
+        }
+    }
+};
+
+// Add TypeScript parser if available
+if (parser) {
+    config.languageOptions.parser = parser;
+}
+
+module.exports = [config];
+"""
+            else:
+                eslint_config_js = """
 const security = require('eslint-plugin-security');
 
 module.exports = [
     {
+        files: ['**/*.js', '**/*.jsx'],  // Match JavaScript files
         plugins: {
             security
         },
@@ -500,14 +548,17 @@ module.exports = [
                     # If we can't get npm prefix, continue with default environment
                     pass
 
-                # Run ESLint with security plugin
+                # Run ESLint with security plugin using stdin
+                # This avoids ESLint 9's "file ignored because outside of base path" issue
                 result = subprocess.run(
                     [
                         'eslint',
                         '--config', config_file,
                         '--format', 'json',
-                        tmp_file_path
+                        '--stdin',
+                        '--stdin-filename', stdin_filename
                     ],
+                    input=code,
                     capture_output=True,
                     text=True,
                     timeout=60,
@@ -526,9 +577,8 @@ module.exports = [
                     return []
 
             finally:
-                # Clean up temporary files
+                # Clean up temporary config file
                 try:
-                    os.unlink(tmp_file_path)
                     if config_file:
                         os.unlink(config_file)
                 except OSError:

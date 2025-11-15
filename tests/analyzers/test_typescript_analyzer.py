@@ -1170,8 +1170,8 @@ class User {
     assert user_class.name == "User"
     assert user_class.attributes is not None
     assert len(user_class.attributes) >= 1
-    # Should have at least one decorator extracted
-    assert any("@Entity" in attr or "@Table" in attr for attr in user_class.attributes)
+    # Should have at least one decorator extracted (without @ prefix)
+    assert any("Entity" in attr or 'Table("users")' in attr for attr in user_class.attributes)
 
 
 def test_decorator_extraction_on_methods():

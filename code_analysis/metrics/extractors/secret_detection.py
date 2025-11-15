@@ -164,17 +164,17 @@ class SecretDetectionExtractor:
             re.compile(r"AKIA[0-9A-Z]{16}"),
             "critical",
         ),
-        # AWS Secret Key - variable assignment (e.g., AWS_SECRET_ACCESS_KEY = "...")
+        # AWS Secret Key - variable assignment (e.g., AWS_SECRET_ACCESS_KEY = "..." or "Secret Key: ...")
         # Allow optional suffixes like _PRIMARY, _BACKUP, etc. after 'key'
         (
             "aws_secret_key",
-            re.compile(r"(?i)secret[_-]?(access[_-]?)?key\w*\s*=\s*['\"]([0-9a-zA-Z/+=]{32,})['\"]"),
+            re.compile(r"(?i)secret[_\s-]+(access[_\s-]+)?key\w*\s*[:=]\s*['\"]?([0-9a-zA-Z/+=]{32,})['\"]?"),
             "critical",
         ),
         # AWS Secret Key - dictionary value (e.g., "secret_key": "...")
         (
             "aws_secret_key",
-            re.compile(r"(?i)['\"]secret[_-]?(access[_-]?)?key['\"]?\s*:\s*['\"]([0-9a-zA-Z/+=]{32,})['\"]"),
+            re.compile(r"(?i)['\"]secret[_-]?(access[_-]?)?key['\"]?\s*:\s*['\"]?([0-9a-zA-Z/+=]{32,})['\"]?"),
             "critical",
         ),
         # GitHub Tokens (all formats: ghp_, gho_, ghu_, ghr_, ghs_)
@@ -276,13 +276,25 @@ class SecretDetectionExtractor:
             re.compile(r"(?i)(api[_-]?key|secret[_-]?key|service[_-]?key|app[_-]?secret|webhook[_-]?secret|client[_-]?secret)[\'\"\s]*[:=]\s*[\'\"]([0-9a-zA-Z\-_]{20,})[\'\"]"),
             "medium",
         ),
-        # Connection strings with passwords (postgres, mysql, mongodb, etc.)
+        # Generic high-entropy string assignments (catches KEY, TOKEN, HASH, SALT patterns with 20+ char values)
+        (
+            "generic_api_key",
+            re.compile(r"(?i)(key|token|hash|salt|secret)\d*\s*=\s*[\'\"]([0-9a-zA-Z\-_]{20,})[\'\"]"),
+            "medium",
+        ),
+        # Connection strings with passwords (URL format: postgres, mysql, mongodb, etc.)
         (
             "password_assignment",
             re.compile(r"(?i)(postgresql|mysql|mongodb|mariadb|oracle|mssql|sqlite)://[^:]+:([^@]{8,})@"),
             "low",
         ),
-        # Generic Passwords
+        # Connection strings with Password= or Pwd= (e.g., SQL Server, MySQL)
+        (
+            "password_assignment",
+            re.compile(r"(?i)(Password|Pwd)\s*=\s*([^;\"']{8,})[;\"']"),
+            "low",
+        ),
+        # Generic Password assignments
         (
             "password_assignment",
             re.compile(r"(?i)[pP][aA][sS][sS][wW][oO][rR][dD]\s*=\s*[\'\"]([^\'\"]{8,})[\'\"]"),
@@ -294,10 +306,11 @@ class SecretDetectionExtractor:
             re.compile(r"Bearer\s+[0-9a-zA-Z\-._~+/]+=*"),
             "medium",
         ),
-        # JWT Tokens (Base64.Base64.Base64 pattern - with minimum lengths)
+        # JWT Tokens (Base64.Base64.Base64 pattern)
+        # Accept any base64 in middle section (payload can be very long)
         (
             "jwt_token",
-            re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
+            re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"),
             "medium",
         ),
     ]
@@ -460,14 +473,14 @@ class SecretDetectionExtractor:
                     # Extract matched value
                     if match.groups():
                         # Pattern has capture group (e.g., api_key = "VALUE")
-                        # Use the last non-None captured group (handles multiple groups)
-                        # Skip group 1 if it's a non-capturing prefix (like api_key, secret_key pattern prefix)
+                        # Use the last non-None captured group (the actual secret value)
+                        # For patterns like (key|token|hash)\d*\s*=\s*"([value])", we want group 2, not group 1
                         value = None
                         for i in range(len(match.groups()), 0, -1):
                             group_val = match.group(i)
                             if group_val is not None:
-                                # Skip if this looks like a variable name prefix (contains underscore/dash)
-                                if i > 1 and ('_' in group_val or '-' in group_val) and len(group_val) < 30:
+                                # If this is group 1 and it's a short word (likely variable name prefix), skip it
+                                if i == 1 and len(group_val) <= 10 and group_val.isalpha():
                                     continue
                                 value = group_val
                                 break
