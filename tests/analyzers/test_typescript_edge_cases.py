@@ -4,7 +4,6 @@ Edge case tests for TypeScript analyzer.
 Tests unusual, boundary, and error conditions to ensure robustness.
 """
 
-import pytest
 from code_analysis.analyzers.typescript import TypeScriptAnalyzer
 
 
@@ -225,7 +224,7 @@ abstract class AllModifiers {
 }
 """
         analyzer = TypeScriptAnalyzer("test.ts", code)
-        result = analyzer.analyze()
+        analyzer.analyze()
 
         # Should parse without errors
         # Note: Some combinations may be invalid TypeScript but parser should handle gracefully

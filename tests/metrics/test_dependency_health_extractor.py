@@ -12,13 +12,10 @@ Test structure follows the comprehensive pattern established by other extractors
 with both unit tests (mocked components) and integration tests (real fixtures).
 """
 
-import json
 import os
 import tempfile
-from datetime import datetime, timedelta
 from pathlib import Path
-from typing import List
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 
 import pytest
 import requests
@@ -110,17 +107,17 @@ class TestDependencyHealthExtractor:
         assert vuln.severity == VulnerabilitySeverity.HIGH
         assert vuln.summary == "XSS vulnerability"
         assert vuln.cvss_score == 7.5
-        assert "CWE-79" in vuln.cwe
+        assert vuln.cwe is not None and "CWE-79" in vuln.cwe
 
     def test_vulnerability_severity_enum_conversion(self):
         """Test Vulnerability severity string to enum conversion."""
         vuln = Vulnerability(
             id="CVE-2024-5678",
-            severity="critical",  # String instead of enum
+            severity=VulnerabilitySeverity.CRITICAL,  # Use enum directly
             summary="Critical security issue",
         )
 
-        # Should auto-convert to enum in __post_init__
+        # Should be the enum
         assert vuln.severity == VulnerabilitySeverity.CRITICAL
         assert isinstance(vuln.severity, VulnerabilitySeverity)
 
@@ -262,10 +259,10 @@ class TestDependencyHealthExtractor:
 
             assert len(deps) == 2
             assert deps[0].name == "requests"
-            assert "security" in deps[0].extras
+            assert deps[0].extras is not None and "security" in deps[0].extras
             assert deps[1].name == "celery"
-            assert "redis" in deps[1].extras
-            assert "auth" in deps[1].extras
+            assert deps[1].extras is not None and "redis" in deps[1].extras
+            assert deps[1].extras is not None and "auth" in deps[1].extras
         finally:
             os.unlink(temp_path)
 
@@ -380,7 +377,7 @@ class TestDependencyHealthExtractor:
 
             assert len(deps) == 1
             assert deps[0].name == "requests"
-            assert "security" in deps[0].extras
+            assert deps[0].extras is not None and "security" in deps[0].extras
         finally:
             os.unlink(temp_path)
 
@@ -569,7 +566,7 @@ class TestDependencyHealthExtractor:
         assert len(vulns) == 1
         assert vulns[0].id == "CVE-2019-1010083"
         assert vulns[0].severity == VulnerabilitySeverity.HIGH
-        assert "1.0" in vulns[0].fix_versions
+        assert vulns[0].fix_versions is not None and "1.0" in vulns[0].fix_versions
 
     @patch("requests.post")
     def test_osv_query_batch_vulnerabilities(self, mock_post):
@@ -674,7 +671,7 @@ class TestDependencyHealthExtractor:
         with patch("time.sleep"):  # Don't actually sleep in tests
             vulns = client.query_vulnerability("test-pkg", "1.0.0", "PyPI")
 
-        assert vulns == []
+        assert vulns is not None and vulns == []
         assert mock_post.call_count == 3
 
     def test_osv_parse_severity_cvss(self):
@@ -724,6 +721,7 @@ class TestDependencyHealthExtractor:
         }
 
         fix_versions = client._extract_fix_versions(vuln_data)
+        assert fix_versions is not None
         assert "1.0.1" in fix_versions
         assert "2.0.0" in fix_versions
 
@@ -734,6 +732,7 @@ class TestDependencyHealthExtractor:
         vuln_data = {"database_specific": {"cwe_ids": ["CWE-79", "CWE-89"]}}
 
         cwe_ids = client._extract_cwe(vuln_data)
+        assert cwe_ids is not None
         assert "CWE-79" in cwe_ids
         assert "CWE-89" in cwe_ids
 

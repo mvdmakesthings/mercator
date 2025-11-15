@@ -3,9 +3,7 @@ Tests for the Ruby analyzer implementation.
 Tests focus on Ruby-specific features like dynamic typing, instance variables, and modules.
 """
 
-import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
-from code_analysis.models import ClassInfo, FunctionInfo
 
 
 def test_ruby_analyzer_initialization():

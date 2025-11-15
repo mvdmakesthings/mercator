@@ -15,13 +15,10 @@ Tests cover:
 
 import subprocess
 from pathlib import Path
-from typing import Dict, Any
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import patch, MagicMock
 
-import pytest
 
 from code_analysis.metrics.extractors.sast import SASTExtractor
-from code_analysis.models import ClassInfo, FunctionInfo
 
 
 class TestSASTExtractor:

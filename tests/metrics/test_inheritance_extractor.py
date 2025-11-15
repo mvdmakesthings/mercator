@@ -11,7 +11,6 @@ This module tests the inheritance metrics calculation, including:
 - External base classes
 """
 
-import pytest
 
 from code_analysis.metrics.extractors.inheritance import InheritanceExtractor
 from code_analysis.models import ClassInfo

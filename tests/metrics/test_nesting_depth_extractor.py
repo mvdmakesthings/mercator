@@ -7,10 +7,9 @@ to measure control flow structure depth.
 
 from unittest.mock import Mock
 
-import pytest
 
 from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
-from code_analysis.models import ClassInfo, FunctionInfo
+from code_analysis.models import FunctionInfo
 
 
 class TestNestingDepthExtractor:

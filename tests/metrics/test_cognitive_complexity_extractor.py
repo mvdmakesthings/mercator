@@ -15,7 +15,6 @@ Based on the Cognitive Complexity white paper by G. Ann Campbell (SonarSource).
 from unittest.mock import Mock
 from typing import List
 
-import pytest
 
 from code_analysis.models import ClassInfo, FunctionInfo
 

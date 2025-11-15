@@ -5,7 +5,6 @@ This module tests Lack of Cohesion of Methods (LCOM) calculation, which measures
 how related the methods in a class are based on shared field usage.
 """
 
-import pytest
 
 from code_analysis.metrics.extractors.lcom import LCOMExtractor
 from code_analysis.models import ClassInfo, FieldInfo, FunctionInfo

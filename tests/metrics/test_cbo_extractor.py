@@ -5,7 +5,6 @@ This module tests Coupling Between Objects (CBO) calculation, which measures
 the number of classes to which a given class is coupled.
 """
 
-import pytest
 
 from code_analysis.metrics.extractors.cbo import CBOExtractor
 from code_analysis.models import ClassInfo, FieldInfo, FunctionInfo, MethodParameter

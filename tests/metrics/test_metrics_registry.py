@@ -8,7 +8,6 @@ retrieval, dependency resolution, and validation.
 import pytest
 
 from code_analysis.metrics.registry import MetricsRegistry
-from code_analysis.models import ClassInfo, FunctionInfo
 
 
 class MockExtractorNoDeps:

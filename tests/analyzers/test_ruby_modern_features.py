@@ -3,7 +3,6 @@ Tests for Ruby 3.x modern features in the Ruby analyzer.
 Tests focus on endless methods, pattern matching, numbered parameters, and other Ruby 3.0+ syntax.
 """
 
-import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
 
 

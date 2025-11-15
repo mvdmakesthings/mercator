@@ -5,7 +5,6 @@ This module tests API surface area calculation, which counts public
 methods, fields, and properties per class.
 """
 
-import pytest
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
 from code_analysis.models import ClassInfo, FieldInfo, FunctionInfo

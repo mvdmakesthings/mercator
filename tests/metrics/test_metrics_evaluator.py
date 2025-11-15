@@ -5,7 +5,6 @@ This module tests threshold evaluation logic, severity determination,
 and edge cases in metric evaluation against configured thresholds.
 """
 
-import pytest
 
 from code_analysis.metrics.evaluator import MetricEvaluator
 from code_analysis.metrics.models import MetricConfig

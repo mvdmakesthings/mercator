@@ -5,11 +5,9 @@ This module tests metrics aggregation across files, including
 different aggregation strategies and statistical distributions.
 """
 
-import pytest
 from unittest.mock import Mock, patch
 
 from code_analysis.metrics.aggregator import MetricsAggregator
-from code_analysis.metrics.models import MetricConfig
 
 
 class TestMetricsAggregator:

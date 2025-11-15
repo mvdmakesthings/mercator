@@ -143,6 +143,7 @@ def test_parameter_extraction():
 
     assert len(functions) == 1
     func = functions[0]
+    assert func.parameters is not None
     assert len(func.parameters) >= 1
 
     # At least the required parameter should be extracted
@@ -236,6 +237,7 @@ def test_async_functions():
     assert len(functions) == 1
     fetch_fn = functions[0]
     assert fetch_fn.name == "fetchData"
+    assert fetch_fn.return_type is not None
     assert "Promise" in fetch_fn.return_type
 
 
@@ -491,6 +493,7 @@ class User {
     # Decorators shouldn't prevent extraction
     user = next((c for c in classes if c.name == "User"), None)
     assert user is not None
+    assert user.fields is not None
     assert len(user.fields) >= 2
     assert len(user.methods) >= 2
 
@@ -523,6 +526,7 @@ class Employee implements Person {
     # Interfaces may or may not be extracted - just verify Employee class is found
     employee = next((c for c in classes if c.name == "Employee"), None)
     assert employee is not None
+    assert employee.fields is not None
     assert len(employee.fields) >= 2
     assert len(employee.methods) >= 2
 
@@ -548,6 +552,7 @@ def test_access_modifiers():
     access_test = classes[0]
 
     # Should extract fields and methods regardless of access modifier
+    assert access_test.fields is not None
     assert len(access_test.fields) >= 3
     assert len(access_test.methods) >= 3
 
@@ -654,11 +659,13 @@ async function globalAsync(): Promise<void> {
     service = result.classes[0]
     fetch_data = next((m for m in service.methods if m.name == "fetchData"), None)
     assert fetch_data is not None
+    assert fetch_data.return_type is not None
     assert "Promise" in fetch_data.return_type
 
     # Check async function
     global_async = next((f for f in result.functions if f.name == "globalAsync"), None)
     assert global_async is not None
+    assert global_async.return_type is not None
     assert "Promise" in global_async.return_type
 
 
@@ -674,6 +681,7 @@ def test_empty_class():
     empty = classes[0]
     assert empty.name == "EmptyClass"
     assert len(empty.methods) == 0
+    assert empty.fields is not None
     assert len(empty.fields) == 0
 
 
@@ -695,11 +703,13 @@ class Greeter {
     # Check function with optional params
     greet_fn = result.functions[0]
     assert greet_fn.name == "greet"
+    assert greet_fn.parameters is not None
     assert len(greet_fn.parameters) >= 1
 
     # Check method with optional params
     greeter = result.classes[0]
     greet_method = greeter.methods[0]
+    assert greet_method.parameters is not None
     assert len(greet_method.parameters) >= 1
 
 
@@ -862,8 +872,8 @@ class Dog extends Animal {
     assert dog_make_sound.is_abstract is False
 
 
-def test_interface_with_generics():
-    """Test interface with generic type parameters."""
+def test_interface_with_generics_extraction():
+    """Test interface with generic type parameters extraction."""
     code = '''interface Repository<T, TId> {
     findById(id: TId): T | null;
     save(entity: T): TId;
@@ -1133,6 +1143,7 @@ def test_default_public_access():
     default_class = classes[0]
 
     # Check field defaults to public
+    assert default_class.fields is not None
     field = next((f for f in default_class.fields if f.name == "field"), None)
     assert field is not None
     assert field.access == "public"
@@ -1212,8 +1223,8 @@ def test_decorator_extraction_on_fields():
     assert any("@Column" in attr or "@Index" in attr for attr in email_field.attributes)
 
 
-def test_generic_constraints():
-    """Test extraction of generic type constraints."""
+def test_generic_constraints_detailed():
+    """Test extraction of generic type constraints with detailed assertions."""
     code = '''interface Identifiable {
     id: string;
 }
@@ -1271,8 +1282,11 @@ def test_interface_with_methods_and_properties():
     # Should have properties
     assert interface.fields is not None
     assert len(interface.fields) >= 2
-    assert any(f.name == "users" for f in interface.fields)
-    assert any(f.name == "currentUser" for f in interface.fields)
+    # Type narrowing for iteration
+    fields = interface.fields
+    assert fields is not None
+    assert any(f.name == "users" for f in fields)
+    assert any(f.name == "currentUser" for f in fields)
 
     # Should have methods
     assert len(interface.methods) >= 3
@@ -1330,6 +1344,7 @@ class Service {
     assert len(service_class.attributes) >= 2
 
     # Field should have multiple decorators
+    assert service_class.fields is not None
     data_field = next((f for f in service_class.fields if f.name == "data"), None)
     assert data_field is not None
     assert data_field.attributes is not None
@@ -1373,6 +1388,7 @@ class User {
     assert user_class.doc is not None
 
     # Field should have documentation
+    assert user_class.fields is not None
     email_field = next((f for f in user_class.fields if f.name == "email"), None)
     if email_field:
         assert email_field.doc is not None
@@ -1462,11 +1478,13 @@ interface IUserService<T> {
     assert base_repo.doc is not None
 
     # 3. Fields with access modifiers, decorators
+    assert base_repo.fields is not None
     items_field = next((f for f in base_repo.fields if f.name == "items"), None)
     if items_field:
         assert items_field.access is not None
-        assert "protected" in items_field.access.lower()
-        assert "readonly" in items_field.access.lower()
+        access_lower = items_field.access.lower()
+        assert "protected" in access_lower
+        assert "readonly" in access_lower
         # Field should have decorator
         assert items_field.attributes is not None
         assert len(items_field.attributes) >= 1
@@ -1519,6 +1537,7 @@ class Circle extends Shape {
     # Find getArea method
     get_area = next((m for m in circle.methods if m.name == "getArea"), None)
     assert get_area is not None
+    assert get_area.access is not None
     assert "override" in get_area.access.lower()
     assert get_area.is_abstract is False
 
@@ -1543,20 +1562,24 @@ def test_static_readonly_modifiers():
     constants = classes[0]
 
     # Check static readonly field
+    assert constants.fields is not None
     pi_field = next((f for f in constants.fields if f.name == "PI"), None)
     assert pi_field is not None
+    assert pi_field.access is not None
     assert "static" in pi_field.access
     assert "readonly" in pi_field.access
 
     # Check private static field
     instance_field = next((f for f in constants.fields if f.name == "instance"), None)
     assert instance_field is not None
+    assert instance_field.access is not None
     assert "private" in instance_field.access
     assert "static" in instance_field.access
 
     # Check public readonly field
     id_field = next((f for f in constants.fields if f.name == "id"), None)
     assert id_field is not None
+    assert id_field.access is not None
     assert "public" in id_field.access
     assert "readonly" in id_field.access
 
@@ -1584,12 +1607,15 @@ def test_decorator_with_complex_arguments():
     user = classes[0]
 
     # Check email field with complex decorator
+    assert user.fields is not None
     email_field = next((f for f in user.fields if f.name == "email"), None)
     assert email_field is not None
     assert email_field.attributes is not None
     assert len(email_field.attributes) >= 1
     # Decorator should preserve arguments
-    column_decorator = next((d for d in email_field.attributes if "@Column" in d), None)
+    email_attrs = email_field.attributes
+    assert email_attrs is not None
+    column_decorator = next((d for d in email_attrs if "@Column" in d), None)
     assert column_decorator is not None
     assert "varchar" in column_decorator
     assert "255" in column_decorator
@@ -1633,8 +1659,10 @@ def test_modifier_combinations():
     test_class = classes[0]
 
     # Check public static readonly field
+    assert test_class.fields is not None
     static_field = next((f for f in test_class.fields if f.name == "staticField"), None)
     assert static_field is not None
+    assert static_field.access is not None
     assert "public" in static_field.access
     assert "static" in static_field.access
     assert "readonly" in static_field.access
@@ -1642,18 +1670,21 @@ def test_modifier_combinations():
     # Check private readonly field
     private_readonly = next((f for f in test_class.fields if f.name == "privateReadonly"), None)
     assert private_readonly is not None
+    assert private_readonly.access is not None
     assert "private" in private_readonly.access
     assert "readonly" in private_readonly.access
 
     # Check public static method
     static_method = next((m for m in test_class.methods if m.name == "staticMethod"), None)
     assert static_method is not None
+    assert static_method.access is not None
     assert "public" in static_method.access
     assert "static" in static_method.access
 
     # Check protected override method
     override_method = next((m for m in test_class.methods if m.name == "overrideMethod"), None)
     assert override_method is not None
+    assert override_method.access is not None
     assert "protected" in override_method.access
     assert "override" in override_method.access
 

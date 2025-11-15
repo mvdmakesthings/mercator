@@ -15,12 +15,9 @@ Test structure:
 - Integration tests: multi-language, complex codebases (to be implemented by parallel agent)
 """
 
-from typing import List
-from unittest.mock import Mock
 
-import pytest
 
-from code_analysis.models import ClassInfo, FunctionInfo, MethodParameter
+from code_analysis.models import FunctionInfo
 
 
 class TestReadabilityExtractor:
@@ -215,7 +212,7 @@ class TestReadabilityExtractor:
 
     def test_identifier_quality_casing_conventions(self):
         """Test that casing conventions are enforced (PascalCase for classes)."""
-        from code_analysis.models import ClassInfo, FunctionInfo, MethodParameter
+        from code_analysis.models import ClassInfo, FunctionInfo
 
         # Test case with violated casing conventions
         # Class with lowercase name (should be penalized)

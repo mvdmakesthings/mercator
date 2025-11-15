@@ -14,12 +14,10 @@ The extractor gathers issues from various metrics (complexity, documentation, co
 and assigns remediation costs based on severity (blocker: 60min, critical: 30min, etc.).
 """
 
-from unittest.mock import Mock
 from typing import Dict, Any
 
 import pytest
 
-from code_analysis.models import ClassInfo, FunctionInfo
 
 
 def create_mock_context(

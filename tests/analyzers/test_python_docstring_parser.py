@@ -11,9 +11,6 @@ from code_analysis.analyzers.python_docstring_parser import (
     PythonDocstringParser,
 )
 from code_analysis.models import (
-    ExceptionDoc,
-    ParameterDoc,
-    ReturnDoc,
     StructuredDocumentation,
 )
 

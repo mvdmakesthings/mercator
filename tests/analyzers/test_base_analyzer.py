@@ -4,7 +4,7 @@ Tests for the base analyzer functionality.
 
 import pytest
 from code_analysis.analyzers.base import BaseAnalyzer, AnalyzerConfig
-from code_analysis.models import ClassInfo, FunctionInfo, Documentation
+from code_analysis.models import Documentation
 
 class MockAnalyzer(BaseAnalyzer):
     """Mock analyzer for testing base functionality."""

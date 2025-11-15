@@ -1,13 +1,13 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-15 01:37:42
+Generated: 2025-11-15 02:01:37
 Analysis Version: v2.0-LLM
 Analyzed: code_analysis (81 files)
 Failed Files: 0
 </metadata>
 
 <executive_summary>
-## Health Score: 78/100 (Grade C: Acceptable) ⚠️
+## Health Score: 73/100 (Grade C: Acceptable) ⚠️
 
 **Quick Stats:**
 | Metric | Value |
@@ -16,12 +16,12 @@ Failed Files: 0
 | Total Classes | 131 |
 | Total Methods | 70 |
 | Total Lines | 27,682 |
-| Code Smells | 33 (0 critical, 5 warning, 5 info) |
+| Code Smells | 34 (0 critical, 5 warning, 5 info) |
 
 **Top 3 Priorities:**
-1. ⚠️ **Warning:** Line 73: Use of global statement (can lead to hard-to-track state) in `code_analysis/metrics/registration.py`
-2. ⚠️ **Warning:** Line 181: Use of global statement (can lead to hard-to-track state) in `code_analysis/metrics/registration.py`
-3. ⚠️ **Warning:** Too many classes in one file in `code_analysis/models.py`
+1. ⚠️ **Warning:** Too many classes in one file in `code_analysis/models.py`
+2. ⚠️ **Warning:** Line 208: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
+3. ⚠️ **Warning:** Line 233: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
 </executive_summary>
 
 <metrics>
@@ -130,18 +130,18 @@ Failed Files: 0
 ### ⚠️ Warning Issues (Count: 5)
 
 <issue severity="warning">
-**Type:** Line 73: Use of global statement (can lead to hard-to-track state)
-**Location:** `code_analysis/metrics/registration.py`
-</issue>
-
-<issue severity="warning">
-**Type:** Line 181: Use of global statement (can lead to hard-to-track state)
-**Location:** `code_analysis/metrics/registration.py`
-</issue>
-
-<issue severity="warning">
 **Type:** Too many classes in one file
 **Location:** `code_analysis/models.py`
+</issue>
+
+<issue severity="warning">
+**Type:** Line 208: Use of global statement (can lead to hard-to-track state)
+**Location:** `code_analysis/config.py`
+</issue>
+
+<issue severity="warning">
+**Type:** Line 233: Use of global statement (can lead to hard-to-track state)
+**Location:** `code_analysis/config.py`
 </issue>
 
 *...and 2 more warning(s). See full analysis for details.*
@@ -157,10 +157,10 @@ Minor style and formatting issues. See full analysis for details.
 ## Actionable Recommendations
 
 ### Short-term Improvements (This Sprint)
-1. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
+1. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
 2. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
-3. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
-4. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
+3. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
+4. **Error Handling:** Improve 1 broad exception handler(s) with specific catches and logging
 5. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 
 ### Long-term Strategy (Next Quarter)

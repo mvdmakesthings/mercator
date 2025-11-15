@@ -9,7 +9,6 @@ import subprocess
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import pytest
 
 from code_analysis.utils.git_utils import (
     find_project_root,

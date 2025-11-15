@@ -5,20 +5,18 @@ This module tests error handling and edge cases in the metrics pipeline,
 including dependency resolution, extractor execution, and evaluation.
 """
 
-import pytest
 from unittest.mock import Mock, patch
 
 from code_analysis.metrics.pipeline import MetricsPipeline
 from code_analysis.metrics.registry import MetricsRegistry
 from code_analysis.metrics.models import MetricCalculationError
-from code_analysis.models import ClassInfo, FunctionInfo
 
 
 class MockExtractorSimple:
     """Simple mock extractor."""
 
-    name = "simple_metric"
-    depends_on = []
+    name: str = "simple_metric"
+    depends_on: list[str] = []
 
     def extract(self, code, classes, functions, ast_root=None, context=None):
         return {"simple_metric": 42}
@@ -27,8 +25,8 @@ class MockExtractorSimple:
 class MockExtractorWithDeps:
     """Mock extractor with dependencies."""
 
-    name = "dependent_metric"
-    depends_on = ["simple_metric"]
+    name: str = "dependent_metric"
+    depends_on: list[str] = ["simple_metric"]
 
     def extract(self, code, classes, functions, ast_root=None, context=None):
         return {"dependent_metric": context.get("simple_metric", 0) * 2}
@@ -37,8 +35,8 @@ class MockExtractorWithDeps:
 class MockExtractorReturnsNonDict:
     """Mock extractor that returns invalid type."""
 
-    name = "invalid_type"
-    depends_on = []
+    name: str = "invalid_type"
+    depends_on: list[str] = []
 
     def extract(self, code, classes, functions, ast_root=None, context=None):
         return "not a dict"
@@ -47,8 +45,8 @@ class MockExtractorReturnsNonDict:
 class MockExtractorRaisesCalculationError:
     """Mock extractor that raises MetricCalculationError."""
 
-    name = "calculation_error"
-    depends_on = []
+    name: str = "calculation_error"
+    depends_on: list[str] = []
 
     def extract(self, code, classes, functions, ast_root=None, context=None):
         raise MetricCalculationError("calculation_error", "Simulated calculation error")
@@ -57,8 +55,8 @@ class MockExtractorRaisesCalculationError:
 class MockExtractorRaisesException:
     """Mock extractor that raises unexpected exception."""
 
-    name = "unexpected_error"
-    depends_on = []
+    name: str = "unexpected_error"
+    depends_on: list[str] = []
 
     def extract(self, code, classes, functions, ast_root=None, context=None):
         raise RuntimeError("Unexpected runtime error")

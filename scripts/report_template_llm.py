@@ -8,15 +8,9 @@ for consumption by LLMs like Claude Code.
 import json
 import os
 from datetime import datetime
-from typing import Dict, List, Any, Optional, Tuple
-from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
-from metric_context import (
-    get_metric_explanation,
-    get_metric_status_emoji,
-    get_metric_interpretation,
-    get_metric_action
-)
+from metric_context import get_metric_interpretation
 
 # Metric categories for organized display
 METRIC_CATEGORIES = {
@@ -618,7 +612,7 @@ def generate_recommendations(summary: Dict[str, Any], smells: List[Dict[str, Any
             )
 
     # Long-term strategy
-    avg_complexity = summary.get('avg_cyclomatic_complexity', 0)
+    summary.get('avg_cyclomatic_complexity', 0)
     maintainability = summary.get('maintainability_index', 0)
     avg_method_length = summary.get('avg_method_length', 0)
 
@@ -677,14 +671,14 @@ def generate_llm_report(
     total_classes = summary.get('total_classes', 0)
     total_methods = summary.get('total_methods', 0)
     total_lines = summary.get('total_lines', 0)
-    code_lines = summary.get('code_lines', 0)
-    comment_lines = summary.get('comment_lines', 0)
+    summary.get('code_lines', 0)
+    summary.get('comment_lines', 0)
 
-    avg_complexity = summary.get('avg_cyclomatic_complexity', 0)
-    avg_method_length = summary.get('avg_method_length', 0)
-    comment_density = summary.get('comment_density', 0)
-    maintainability_index = summary.get('maintainability_index', 0)
-    avg_nesting = summary.get('avg_nesting_depth', 0)
+    summary.get('avg_cyclomatic_complexity', 0)
+    summary.get('avg_method_length', 0)
+    summary.get('comment_density', 0)
+    summary.get('maintainability_index', 0)
+    summary.get('avg_nesting_depth', 0)
 
     total_smells = len(smells)
     critical_count = len(top_issues['critical'])

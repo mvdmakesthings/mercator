@@ -15,13 +15,10 @@ Tests cover:
 - Edge cases (no commits, single contributor, new files)
 """
 
-from unittest.mock import Mock, patch, MagicMock
-from datetime import datetime, timedelta
-from typing import List, Optional
+from unittest.mock import patch
 
 import pytest
 
-from code_analysis.models import ClassInfo, FunctionInfo
 from code_analysis.metrics.extractors.behavioral import BehavioralAnalysisExtractor
 
 

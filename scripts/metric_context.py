@@ -5,7 +5,7 @@ Provides human and LLM-readable explanations for code quality metrics,
 including what they measure, why they matter, and how to interpret them.
 """
 
-from typing import Dict, Any
+from typing import Any, Dict
 
 METRIC_EXPLANATIONS = {
     "avg_cyclomatic_complexity": {
@@ -163,7 +163,7 @@ def get_metric_status_emoji(metric_name: str, value: float, thresholds: Dict[str
     Returns:
         Emoji string: ✅ (good), ⚠️ (warning), or ❌ (critical)
     """
-    explanation = METRIC_EXPLANATIONS.get(metric_name, {})
+    METRIC_EXPLANATIONS.get(metric_name, {})
 
     # Special handling for comment_density (range-based)
     if metric_name == "comment_density":

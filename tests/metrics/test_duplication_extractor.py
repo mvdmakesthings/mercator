@@ -5,11 +5,8 @@ This module tests the token-based duplication detection,
 focusing on various clone types and edge cases.
 """
 
-import pytest
-from unittest.mock import Mock
 
 from code_analysis.metrics.extractors.duplication import DuplicationExtractor
-from code_analysis.models import ClassInfo, FunctionInfo
 
 
 class MockNode:

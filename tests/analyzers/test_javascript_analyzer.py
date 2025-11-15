@@ -2,9 +2,8 @@
 Tests for the JavaScript analyzer implementation.
 """
 
-import pytest
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
-from code_analysis.models import ClassInfo, FunctionInfo, Documentation, MethodParameter
+from code_analysis.models import ClassInfo, FunctionInfo
 
 
 def test_javascript_analyzer_initialization():
@@ -50,15 +49,18 @@ def test_class_extraction():
     # Check base class
     base = next(c for c in classes if c.name == "BaseClass")
     assert isinstance(base, ClassInfo)
+    assert base.doc is not None
     assert "Base class documentation" in base.doc.summary
     assert len(base.methods) == 2  # constructor and method
+    assert base.fields is not None
     assert len(base.fields) == 1
     assert base.fields[0].name == "field"
-    
+
     # Check child class
     child = next(c for c in classes if c.name == "ChildClass")
     assert isinstance(child, ClassInfo)
     assert len(child.methods) == 1  # constructor
+    assert child.fields is not None
     assert len(child.fields) == 1
     assert child.fields[0].name == "childField"
     assert child.bases == ["BaseClass"]
@@ -97,13 +99,17 @@ def test_function_extraction():
     # Check simple function
     simple = next(f for f in functions if f.name == "simpleFunction")
     assert isinstance(simple, FunctionInfo)
+    assert simple.doc is not None
     assert "Simple function documentation" in simple.doc.summary
+    assert simple.parameters is not None
     assert len(simple.parameters) == 0
-    
+
     # Check complex function
     complex_func = next(f for f in functions if f.name == "complexFunction")
     assert isinstance(complex_func, FunctionInfo)
+    assert complex_func.doc is not None
     assert "Complex function documentation" in complex_func.doc.summary
+    assert complex_func.parameters is not None
     assert len(complex_func.parameters) == 3
     param_names = [p.name for p in complex_func.parameters]
     assert param_names == ["a", "b", "rest"]
@@ -172,14 +178,17 @@ def test_complete_analysis():
     assert len(result.classes) == 1
     person_class = result.classes[0]
     assert person_class.name == "Person"
+    assert person_class.doc is not None
     assert "Represents a person" in person_class.doc.summary
     assert len(person_class.methods) == 2
+    assert person_class.fields is not None
     assert len(person_class.fields) == 2
-    
+
     # Check functions
     assert len(result.functions) == 1
     create_func = result.functions[0]
     assert create_func.name == "createPerson"
+    assert create_func.doc is not None
     assert "Create a new person" in create_func.doc.summary
     
     # Check dependencies
@@ -280,15 +289,17 @@ def test_static_and_async_methods():
     assert process_data.is_async is False, "processData should not be marked as async"
 
     # Check getter method
-    name_getter = next((m for m in data_service.methods if m.name == "name" and m.attributes and "getter" in m.attributes), None)
+    name_getter = next((m for m in data_service.methods if m.name == "name" and m.attributes and "getter" in (m.attributes or [])), None)
     assert name_getter is not None, "Getter method 'name' should be extracted"
+    assert name_getter.attributes is not None
     assert "getter" in name_getter.attributes, "name getter should have 'getter' attribute"
     assert name_getter.is_static is False, "name getter should not be marked as static"
     assert name_getter.is_async is False, "name getter should not be marked as async"
 
     # Check setter method
-    name_setter = next((m for m in data_service.methods if m.name == "name" and m.attributes and "setter" in m.attributes), None)
+    name_setter = next((m for m in data_service.methods if m.name == "name" and m.attributes and "setter" in (m.attributes or [])), None)
     assert name_setter is not None, "Setter method 'name' should be extracted"
+    assert name_setter.attributes is not None
     assert "setter" in name_setter.attributes, "name setter should have 'setter' attribute"
     assert name_setter.is_static is False, "name setter should not be marked as static"
     assert name_setter.is_async is False, "name setter should not be marked as async"
@@ -311,6 +322,7 @@ def test_empty_class():
     empty_class = classes[0]
     assert empty_class.name == "EmptyClass"
     assert len(empty_class.methods) == 0
+    assert empty_class.fields is not None
     assert len(empty_class.fields) == 0
 
 
@@ -348,6 +360,7 @@ def test_nested_classes():
     # Check outer class has methods and fields
     outer = next(c for c in classes if c.name == "Outer")
     assert len(outer.methods) >= 2
+    assert outer.fields is not None
     assert len(outer.fields) >= 1
 
 
@@ -408,14 +421,17 @@ def test_complex_inheritance():
 
     # Check each class has expected methods and fields
     assert len(animal.methods) >= 2
+    assert animal.fields is not None
     assert len(animal.fields) >= 1
 
     assert len(mammal.methods) >= 2
     # Mammal has furColor field; name is inherited from Animal
+    assert mammal.fields is not None
     assert len(mammal.fields) >= 1
 
     assert len(dog.methods) >= 3
     # Dog has breed field; name and furColor are from parent classes
+    assert dog.fields is not None
     assert len(dog.fields) >= 1
 
 
@@ -458,6 +474,7 @@ def test_parameter_edge_cases():
 
     # Check no-params function specifically
     no_params = next(f for f in functions if f.name == "noParams")
+    assert no_params.parameters is not None
     assert len(no_params.parameters) == 0
 
 
@@ -623,6 +640,7 @@ def test_private_field_access_modifiers():
     assert access_class.name == "AccessModifiers"
 
     # Check fields have correct access modifiers
+    assert access_class.fields is not None
     field_dict = {f.name: f for f in access_class.fields}
 
     assert "#privateField" in field_dict
@@ -677,9 +695,10 @@ def test_decorator_extraction():
 
     # Check class decorator
     assert decorated_class.attributes is not None
-    assert "@component" in decorated_class.attributes
+    assert any("@component" in attr for attr in decorated_class.attributes)
 
     # Check field decorator
+    assert decorated_class.fields is not None
     field_dict = {f.name: f for f in decorated_class.fields}
     assert "decoratedField" in field_dict
     assert field_dict["decoratedField"].attributes is not None
@@ -695,9 +714,10 @@ def test_decorator_extraction():
     # Check getter decorator
     computed_getter = next((m for m in decorated_class.methods
                            if m.name == "computedValue" and m.attributes
-                           and "getter" in m.attributes), None)
+                           and "getter" in (m.attributes or [])), None)
     assert computed_getter is not None
-    assert "@computed" in computed_getter.attributes
+    assert computed_getter.attributes is not None
+    assert any("@computed" in attr for attr in computed_getter.attributes)
 
 
 def test_jsdoc_extraction():
@@ -803,6 +823,7 @@ def test_static_fields():
     assert static_class.name == "StaticExample"
 
     # Check static fields
+    assert static_class.fields is not None
     field_dict = {f.name: f for f in static_class.fields}
 
     assert "staticField" in field_dict
@@ -917,30 +938,34 @@ def test_getter_setter_methods():
     # Find getter and setter
     value_getter = next((m for m in prop_class.methods
                         if m.name == "value" and m.attributes
-                        and "getter" in m.attributes), None)
+                        and "getter" in (m.attributes or [])), None)
     assert value_getter is not None
+    assert value_getter.attributes is not None
     assert "getter" in value_getter.attributes
     assert value_getter.is_static is False
 
     value_setter = next((m for m in prop_class.methods
                         if m.name == "value" and m.attributes
-                        and "setter" in m.attributes), None)
+                        and "setter" in (m.attributes or [])), None)
     assert value_setter is not None
+    assert value_setter.attributes is not None
     assert "setter" in value_setter.attributes
     assert value_setter.is_static is False
 
     # Check read-only getter
     readonly_getter = next((m for m in prop_class.methods
                            if m.name == "readOnly" and m.attributes
-                           and "getter" in m.attributes), None)
+                           and "getter" in (m.attributes or [])), None)
     assert readonly_getter is not None
+    assert readonly_getter.attributes is not None
     assert "getter" in readonly_getter.attributes
 
     # Check static getter
     static_getter = next((m for m in prop_class.methods
                          if m.name == "staticProperty" and m.attributes
-                         and "getter" in m.attributes), None)
+                         and "getter" in (m.attributes or [])), None)
     assert static_getter is not None
+    assert static_getter.attributes is not None
     assert "getter" in static_getter.attributes
     assert static_getter.is_static is True
 
@@ -979,10 +1004,13 @@ def test_complex_decorators():
 
     # Check class decorators
     assert app_component.attributes is not None
-    assert any("@injectable()" in attr for attr in app_component.attributes)
-    assert any("@component" in attr for attr in app_component.attributes)
+    app_attrs = app_component.attributes
+    assert app_attrs is not None
+    assert any("@injectable()" in attr for attr in app_attrs)
+    assert any("@component" in attr for attr in app_attrs)
 
     # Check field decorators with arguments
+    assert app_component.fields is not None
     field_dict = {f.name: f for f in app_component.fields}
 
     assert "name" in field_dict
@@ -1129,29 +1157,35 @@ def test_method_kind_classification():
     # Verify constructor
     assert "constructor" in method_dict
     constructor = method_dict["constructor"]
+    assert constructor.attributes is not None
     assert "constructor" in constructor.attributes
 
     # Verify getter
     assert "currentValue" in [m.name for m in kinds_class.methods]
-    getters = [m for m in kinds_class.methods if m.name == "currentValue" and "getter" in (m.attributes or [])]
+    getters = [m for m in kinds_class.methods if m.name == "currentValue" and m.attributes and "getter" in (m.attributes or [])]
     assert len(getters) == 1
+    assert getters[0].attributes is not None
     assert "getter" in getters[0].attributes
 
     # Verify setter
-    setters = [m for m in kinds_class.methods if m.name == "currentValue" and "setter" in (m.attributes or [])]
+    setters = [m for m in kinds_class.methods if m.name == "currentValue" and m.attributes and "setter" in (m.attributes or [])]
     assert len(setters) == 1
+    assert setters[0].attributes is not None
     assert "setter" in setters[0].attributes
 
     # Verify regular method
     assert "processValue" in method_dict
+    assert method_dict["processValue"].attributes is not None
     assert "method" in method_dict["processValue"].attributes
 
     # Verify generator
     assert "valueGenerator" in method_dict
+    assert method_dict["valueGenerator"].attributes is not None
     assert "generator" in method_dict["valueGenerator"].attributes
 
     # Verify async generator
     assert "asyncValueGenerator" in method_dict
+    assert method_dict["asyncValueGenerator"].attributes is not None
     assert "async_generator" in method_dict["asyncValueGenerator"].attributes
 
     # Verify static method
@@ -1200,6 +1234,7 @@ def test_private_methods_with_hash():
     assert private_class.name == "PrivateMethods"
 
     # Check private field
+    assert private_class.fields is not None
     field_dict = {f.name: f for f in private_class.fields}
     assert "#privateField" in field_dict
     assert field_dict["#privateField"].access == "private"
@@ -1261,6 +1296,7 @@ def test_comprehensive_field_extraction():
     assert len(classes) == 1
     field_class = classes[0]
 
+    assert field_class.fields is not None
     field_dict = {f.name: f for f in field_class.fields}
 
     # Public instance field

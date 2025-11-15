@@ -6,7 +6,6 @@ which analyzes whether code elements have documentation and whether
 that documentation is complete with parameters, returns, and exceptions.
 """
 
-import pytest
 
 from code_analysis.metrics.extractors.documentation import DocumentationExtractor
 from code_analysis.models import (

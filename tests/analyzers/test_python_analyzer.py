@@ -2,9 +2,8 @@
 Tests for the Python analyzer implementation.
 """
 
-import pytest
 from code_analysis.analyzers.python import PythonAnalyzer
-from code_analysis.models import ClassInfo, FunctionInfo, Documentation, MethodParameter
+from code_analysis.models import ClassInfo, FunctionInfo
 
 
 def test_python_analyzer_initialization():
