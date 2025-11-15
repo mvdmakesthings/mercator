@@ -1025,6 +1025,90 @@
       },
       "higherIsBetter": false,
       "description": "Number of secrets with high entropy (>4.0), indicating likely cryptographic material"
+    },
+    "test_count": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Total number of test functions in test files"
+    },
+    "avg_assertions_per_test": {
+      "min": 2,
+      "max": 5,
+      "type": "average",
+      "severity": {
+        "warning": [1, 7],
+        "high": [0, 10],
+        "critical": [0, 15]
+      },
+      "higherIsBetter": true,
+      "description": "Average number of assertions per test (ideal: 2-5). Tests with too few assertions may not verify behavior; tests with too many should be split."
+    },
+    "tests_without_assertions": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests with no assertions (ineffective tests that don't verify anything)"
+    },
+    "tests_with_excessive_assertions": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests with more than 5 assertions (should be split into multiple focused tests)"
+    },
+    "test_empty_catch": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests with empty exception handlers (swallowing errors, hiding failures)"
+    },
+    "test_sleep_statements": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests using sleep/wait statements (slow, flaky tests - use mocks/stubs instead)"
+    },
+    "test_conditional_logic": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests with conditional logic (if/else statements reduce test determinism)"
     }
   },
   "weights": {
@@ -1097,6 +1181,12 @@
     "ruby_dependencies": 1,
     "total_secrets_found": 10,
     "critical_secrets": 10,
-    "high_confidence_secrets": 8
+    "high_confidence_secrets": 8,
+    "avg_assertions_per_test": 6,
+    "tests_without_assertions": 8,
+    "tests_with_excessive_assertions": 4,
+    "test_empty_catch": 5,
+    "test_sleep_statements": 6,
+    "test_conditional_logic": 5
   }
 }

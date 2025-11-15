@@ -53,6 +53,7 @@ from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
 from code_analysis.metrics.extractors.readability import ReadabilityExtractor
 from code_analysis.metrics.extractors.rfc import RFCExtractor
 from code_analysis.metrics.extractors.secret_detection import SecretDetectionExtractor
+from code_analysis.metrics.extractors.test_quality import TestQualityExtractor
 from code_analysis.metrics.extractors.type_safety import TypeSafetyExtractor
 
 __all__ = [
@@ -79,4 +80,5 @@ __all__ = [
     "ReadabilityExtractor",
     "ModernPatternsExtractor",
     "SecretDetectionExtractor",
+    "TestQualityExtractor",
 ]
