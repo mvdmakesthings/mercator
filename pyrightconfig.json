@@ -14,7 +14,9 @@
     "**/build",
     "**/dist"
   ],
-  "ignore": [],
+  "ignore": [
+    "tests/code_samples"
+  ],
   "defineConstant": {},
   "typeCheckingMode": "basic",
   "reportMissingImports": true,
