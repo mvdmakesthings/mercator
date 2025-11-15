@@ -107,6 +107,9 @@ def test_ast_walking():
             self.children = children or []
             self.start_byte = 0
             self.end_byte = 1
+            self.parent = None
+            self.text = b""
+            self.is_named = True
 
     # Create a simple AST structure
     child1 = MockNode("child1")

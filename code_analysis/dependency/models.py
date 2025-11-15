@@ -217,14 +217,14 @@ class DependencyHealth:
     @property
     def vulnerability_count(self) -> int:
         """Total number of vulnerabilities."""
-        return len(self.vulnerabilities)
+        return len(self.vulnerabilities or [])
 
     @property
     def critical_count(self) -> int:
         """Count of critical severity vulnerabilities."""
         return sum(
             1
-            for v in self.vulnerabilities
+            for v in (self.vulnerabilities or [])
             if v.severity == VulnerabilitySeverity.CRITICAL
         )
 
@@ -232,7 +232,7 @@ class DependencyHealth:
     def high_count(self) -> int:
         """Count of high severity vulnerabilities."""
         return sum(
-            1 for v in self.vulnerabilities if v.severity == VulnerabilitySeverity.HIGH
+            1 for v in (self.vulnerabilities or []) if v.severity == VulnerabilitySeverity.HIGH
         )
 
     @property
@@ -240,7 +240,7 @@ class DependencyHealth:
         """Count of medium severity vulnerabilities."""
         return sum(
             1
-            for v in self.vulnerabilities
+            for v in (self.vulnerabilities or [])
             if v.severity == VulnerabilitySeverity.MEDIUM
         )
 
@@ -248,7 +248,7 @@ class DependencyHealth:
     def low_count(self) -> int:
         """Count of low severity vulnerabilities."""
         return sum(
-            1 for v in self.vulnerabilities if v.severity == VulnerabilitySeverity.LOW
+            1 for v in (self.vulnerabilities or []) if v.severity == VulnerabilitySeverity.LOW
         )
 
     @property

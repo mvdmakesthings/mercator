@@ -53,7 +53,7 @@ True
 
 import math
 from collections import Counter
-from typing import Dict, Optional
+from typing import Any, Dict
 
 
 def calculate_shannon_entropy(string: str) -> float:
@@ -156,7 +156,7 @@ def has_high_entropy(string: str, threshold: float = 4.0) -> bool:
     return calculate_shannon_entropy(string) > threshold
 
 
-def calculate_entropy_for_secret_types(string: str) -> Dict[str, any]:
+def calculate_entropy_for_secret_types(string: str) -> Dict[str, Any]:
     """
     Calculate entropy and classify string for various secret detection thresholds.
 

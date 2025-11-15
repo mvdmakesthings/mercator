@@ -313,7 +313,7 @@ class MetricsAggregator:
         # Load config to check if higher is better
         config = self.config_loader.get_metric_config(metric_name)
 
-        if config and config.higher_is_better:
+        if config and config.higherIsBetter:
             return current > baseline
         else:
             # Default: lower is better

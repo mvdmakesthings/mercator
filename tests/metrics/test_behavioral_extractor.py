@@ -42,10 +42,10 @@ class TestBehavioralAnalysisExtractor:
     def test_empty_context(self):
         """Test extraction with no context returns empty metrics."""
         result = self.extractor.extract(
-            code="",
-            classes=[],
-            functions=[],
-            ast_root=None,
+            "",
+            [],
+            [],
+            None,
             context=None,
         )
 
@@ -63,10 +63,10 @@ class TestBehavioralAnalysisExtractor:
         context = {"project_root": "/repo"}
 
         result = self.extractor.extract(
-            code="",
-            classes=[],
-            functions=[],
-            ast_root=None,
+            _code="",
+            _classes=[],
+            _functions=[],
+            _ast_root=None,
             context=context,
         )
 
@@ -78,10 +78,10 @@ class TestBehavioralAnalysisExtractor:
         context = {"file_path": "/repo/file.py"}
 
         result = self.extractor.extract(
-            code="",
-            classes=[],
-            functions=[],
-            ast_root=None,
+            _code="",
+            _classes=[],
+            _functions=[],
+            _ast_root=None,
             context=context,
         )
 
@@ -93,10 +93,10 @@ class TestBehavioralAnalysisExtractor:
         mock_is_git_repo.return_value = False
 
         result = self.extractor.extract(
-            code="",
-            classes=[],
-            functions=[],
-            ast_root=None,
+            _code="",
+            _classes=[],
+            _functions=[],
+            _ast_root=None,
             context=self.context,
         )
 

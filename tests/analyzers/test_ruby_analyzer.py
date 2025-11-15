@@ -1153,8 +1153,8 @@ end'''
     assert len(flyable.methods) == 1
 
 
-def test_module_mixins():
-    """Test extraction of classes with module includes/extends."""
+def test_module_mixins_namespace_tracking():
+    """Test that module includes/extends are properly tracked in namespace."""
     code = '''module Walkable
   def walk
     puts "Walking"

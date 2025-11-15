@@ -148,15 +148,15 @@ def get_metric_threshold_display(metric_config: Dict[str, Any]) -> str:
     metric_type = metric_config.get('type', '')
     min_val = metric_config.get('min')
     max_val = metric_config.get('max')
-    higher_is_better = metric_config.get('higherIsBetter', False)
+    higherIsBetter = metric_config.get('higherIsBetter', False)
 
     # For percentage metrics
     if metric_type == 'percentage':
         if min_val is not None and max_val is not None:
             return f"{min_val}-{max_val}%"
-        elif higher_is_better and min_val is not None:
+        elif higherIsBetter and min_val is not None:
             return f"≥{min_val}%"
-        elif not higher_is_better and max_val is not None:
+        elif not higherIsBetter and max_val is not None:
             return f"≤{max_val}%"
         elif min_val is not None:
             return f"≥{min_val}%"
@@ -164,7 +164,7 @@ def get_metric_threshold_display(metric_config: Dict[str, Any]) -> str:
             return f"≤{max_val}%"
 
     # For higher-is-better metrics (show minimum ideal)
-    elif higher_is_better:
+    elif higherIsBetter:
         if min_val is not None:
             return f"≥{min_val}"
 
@@ -190,7 +190,7 @@ def get_generic_status_emoji(metric_name: str, value: float, metric_config: Dict
         Emoji string: ✅ (good), ⚠️ (warning), or ❌ (critical)
     """
     severity = metric_config.get('severity', {})
-    higher_is_better = metric_config.get('higherIsBetter', False)
+    higherIsBetter = metric_config.get('higherIsBetter', False)
     min_ideal = metric_config.get('min')
     max_ideal = metric_config.get('max')
 
@@ -232,7 +232,7 @@ def get_generic_status_emoji(metric_name: str, value: float, metric_config: Dict
 
     # Handle higher-is-better metrics (e.g., type_coverage, security_score, documentation_coverage)
     # Thresholds are minimums: below threshold = worse
-    if higher_is_better:
+    if higherIsBetter:
         # Ideal: value >= min_ideal
         if min_ideal is not None and value >= min_ideal:
             return "✅"

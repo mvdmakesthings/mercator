@@ -314,9 +314,9 @@ class TestMetricsAggregator:
 
     def test_is_improvement_lower_is_better(self):
         """Test _is_improvement for 'lower is better' metrics."""
-        # Mock config with lower_is_better (higher_is_better=False)
+        # Mock config with lower_is_better (higherIsBetter=False)
         with patch.object(self.aggregator.config_loader, "get_metric_config") as mock_get:
-            mock_config = Mock(higher_is_better=False)
+            mock_config = Mock(higherIsBetter=False)
             mock_get.return_value = mock_config
 
             # Lower is better: current < baseline = improvement
@@ -326,11 +326,11 @@ class TestMetricsAggregator:
             result = self.aggregator._is_improvement("complexity", 20, 15)
             assert result is False
 
-    def test_is_improvement_higher_is_better(self):
+    def test_is_improvement_higherIsBetter(self):
         """Test _is_improvement for 'higher is better' metrics."""
-        # Mock config with higher_is_better=True
+        # Mock config with higherIsBetter=True
         with patch.object(self.aggregator.config_loader, "get_metric_config") as mock_get:
-            mock_config = Mock(higher_is_better=True)
+            mock_config = Mock(higherIsBetter=True)
             mock_get.return_value = mock_config
 
             # Higher is better: current > baseline = improvement

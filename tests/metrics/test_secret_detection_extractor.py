@@ -90,7 +90,7 @@ class TestSecretDetectionExtractor:
 
     def test_clean_code(self):
         """Test clean code with no secrets using fixture."""
-        fixture_path = self.fixtures_base / "python" / "clean_code.py"
+        fixture_path = self.fixtures_base / "python" / "clean_code_secrets.py"
         code = fixture_path.read_text()
 
         result = self.extractor.extract(
@@ -1270,7 +1270,7 @@ class TestSecretDetectionExtractor:
     def test_clean_codebase(self):
         """Test that clean files report zero secrets."""
         clean_files = [
-            self.fixtures_base / "python" / "clean_code.py",
+            self.fixtures_base / "python" / "clean_code_secrets.py",
             self.fixtures_base / "javascript" / "clean_code.js",
             self.fixtures_base / "integration" / "placeholders.py",
         ]

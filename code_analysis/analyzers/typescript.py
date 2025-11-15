@@ -137,21 +137,21 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             decorator_node: AST node representing a decorator
 
         Returns:
-            String representation of the decorator with arguments (e.g., "@Entity" or "@Table('users')")
+            String representation of the decorator with arguments (e.g., "Entity" or "Table('users')")
         """
         # Get the decorator content (skip the @ symbol by getting children)
         for child in self.analyzer.get_node_children(decorator_node):
             child_type = self.analyzer.get_node_type(child)
             if child_type == "identifier":
-                # Simple decorator: @Entity
-                return f"@{self.analyzer.get_text(child)}"
+                # Simple decorator: Entity (without @)
+                return self.analyzer.get_text(child)
             elif child_type == "call_expression":
-                # Decorator with arguments: @decorator(args)
+                # Decorator with arguments: decorator(args) (without @)
                 # Get the full text to preserve complex argument structures
-                return f"@{self.analyzer.get_text(child)}"
+                return self.analyzer.get_text(child)
             elif child_type == "member_expression":
-                # Decorator like @module.decorator
-                return f"@{self.analyzer.get_text(child)}"
+                # Decorator like module.decorator (without @)
+                return self.analyzer.get_text(child)
         return None
 
     def _extract_generic_with_constraint(self, type_param_node):
@@ -278,7 +278,8 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
                     doc=doc,
                     attributes=attributes if attributes else None,
                     is_readonly=is_readonly,
-                    is_optional=is_optional
+                    is_optional=is_optional,
+                    type_ast=None  # Add explicit None for optional parameter
                 )
             except (NameError, TypeError):
                 # Fall back to base FieldInfo if TypeScriptFieldInfo not available
@@ -506,7 +507,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         is_override = False
         is_static = False
         is_readonly = False
-        attributes: List[str] = []
+        # Preserve existing attributes from parent class (e.g., getter, setter, method)
+        attributes: List[str] = list(func_info.attributes) if func_info.attributes else []
         access_modifier = None
 
         # Look at preceding siblings for decorators (they come before the method in TypeScript)
@@ -593,15 +595,14 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         # Set the override flag if using new TypeScript models
         if hasattr(func_info, 'is_override'):
-            func_info.is_override = is_override
+            func_info.is_override = is_override  # type: ignore[attr-defined]
 
         # Set the readonly flag if using new TypeScript models
         if hasattr(func_info, 'is_readonly'):
-            func_info.is_readonly = is_readonly
+            func_info.is_readonly = is_readonly  # type: ignore[attr-defined]
 
-        # Set attributes if any decorators were found
-        if attributes:
-            func_info.attributes = attributes
+        # Set attributes (includes getter/setter from parent + TypeScript decorators)
+        func_info.attributes = attributes if attributes else None
 
         return func_info
 
@@ -774,7 +775,9 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 method_signatures=method_signatures,
                 property_signatures=property_signatures,
                 index_signatures=index_signatures,
-                call_signatures=call_signatures
+                call_signatures=call_signatures,
+                namespace=None,  # Add explicit None for optional parameter
+                documentation=None  # Add explicit None for optional parameter
             )
 
         return None
@@ -872,7 +875,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 metrics=None,
                 parameters=parameters,
                 return_type=return_type,
-                is_abstract=True
+                is_abstract=True,
+                return_type_ast=None  # Add explicit None for optional parameter
             )
 
         return None
@@ -903,7 +907,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 name=property_name,
                 type=property_type,
                 is_readonly=is_readonly,
-                is_optional=is_optional
+                is_optional=is_optional,
+                type_ast=None  # Add explicit None for optional parameter
             )
 
         return None
@@ -1119,7 +1124,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 interfaces=interfaces,
                 functions=functions,
                 nested_namespaces=nested_namespaces,
-                parent_namespace=parent_namespace
+                parent_namespace=parent_namespace,
+                documentation=None  # Add explicit None for optional parameter
             )
 
         return None

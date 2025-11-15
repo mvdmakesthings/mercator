@@ -593,28 +593,24 @@ class RubyAnalyzer(BaseAnalyzer):
             elif child_type in {"self", "constant"}:
                 continue
 
-        # Get parameters from parameters list
-        for child in children:
-            if self.get_node_type(child) == "method_parameters":
-                param_children = self.get_node_children(child)
-                for param in param_children:
-                    if self.get_node_type(param) == "identifier":
-                        parameters.append(MethodParameter(
-                            name=self.get_text(param),
-                            type=None,  # Will be set from YARD if available
-                        ))
-
-        # Extract documentation and parse YARD type hints
+        # Extract documentation and parse YARD type hints first
         doc_text = self.get_doc_comment(node)
         doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
 
         # Parse YARD types from documentation
         param_types, return_type, yield_type = self._parse_yard_types(doc_text)
 
-        # Apply YARD types to parameters
-        for param in parameters:
-            if param.name in param_types:
-                param.type = param_types[param.name]
+        # Get parameters from parameters list and create with YARD types
+        for child in children:
+            if self.get_node_type(child) == "method_parameters":
+                param_children = self.get_node_children(child)
+                for param in param_children:
+                    if self.get_node_type(param) == "identifier":
+                        param_name = self.get_text(param)
+                        parameters.append(MethodParameter(
+                            name=param_name,
+                            type=param_types.get(param_name),  # Get type from YARD if available
+                        ))
 
         # Build signature - for endless methods, note this in attributes
         signature = self.get_text(node)

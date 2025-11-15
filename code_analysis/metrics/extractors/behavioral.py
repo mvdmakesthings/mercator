@@ -100,13 +100,9 @@ References:
 """
 
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 from code_analysis.models import ClassInfo, FunctionInfo
-from code_analysis.utils.extractor_helpers import (
-    safe_divide,
-    create_empty_metrics_result,
-)
 from code_analysis.utils.git_utils import (
     is_git_repo,
     get_file_churn,
@@ -150,10 +146,10 @@ class BehavioralAnalysisExtractor:
 
     def extract(
         self,
-        code: str,
-        classes: List[ClassInfo],
-        functions: List[FunctionInfo],
-        ast_root: Optional[Any] = None,
+        code: str,  # pylint: disable=unused-argument
+        classes: List[ClassInfo],  # pylint: disable=unused-argument
+        functions: List[FunctionInfo],  # pylint: disable=unused-argument
+        ast_root: Optional[Any] = None,  # pylint: disable=unused-argument
         context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
@@ -381,7 +377,7 @@ class BehavioralAnalysisExtractor:
             for i, file1 in enumerate(files):
                 for file2 in files[i + 1 :]:
                     # Sort pair alphabetically to ensure consistency
-                    pair = tuple(sorted([file1, file2]))
+                    pair = cast(Tuple[str, str], tuple(sorted([file1, file2])))
                     co_change_matrix[pair] = co_change_matrix.get(pair, 0) + 1
 
         return co_change_matrix

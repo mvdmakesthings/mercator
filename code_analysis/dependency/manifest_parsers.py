@@ -29,7 +29,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from code_analysis.dependency.models import Dependency, PackageEcosystem
 
@@ -45,12 +45,12 @@ class ManifestParser:
 
     ecosystem: PackageEcosystem = PackageEcosystem.UNKNOWN
 
-    def parse(self, manifest_path: str) -> List[Dependency]:
+    def parse(self, _manifest_path: str) -> List[Dependency]:
         """
         Parse a manifest file and extract dependencies.
 
         Args:
-            manifest_path: Path to the manifest file
+            _manifest_path: Path to the manifest file
 
         Returns:
             List of Dependency objects
@@ -281,12 +281,13 @@ class PyprojectTomlParser(ManifestParser):
                     is_dev=False,
                     extras=list(req.extras) if req.extras else None,
                 )
+            return None
         except (ValueError, ImportError) as e:
             logger.warning(f"Failed to parse PEP 508 string '{dep_str}': {e}")
             return None
 
     def _parse_poetry_dependency(
-        self, name: str, spec: any, manifest_path: str
+        self, name: str, spec: Any, manifest_path: str
     ) -> Optional[Dependency]:
         """Parse Poetry-format dependency specification."""
         try:
@@ -309,6 +310,7 @@ class PyprojectTomlParser(ManifestParser):
                     manifest_file=manifest_path,
                     is_dev=False,
                 )
+            return None
         except (ValueError, TypeError) as e:
             logger.warning(f"Failed to parse Poetry dependency {name}: {e}")
             return None
@@ -612,6 +614,7 @@ def parse_manifest_file(manifest_path: str) -> List[Dependency]:
     filename = manifest_file.name
 
     # Select appropriate parser based on filename
+    parser: ManifestParser
     if filename == "requirements.txt":
         parser = RequirementsTxtParser()
     elif filename == "pyproject.toml":

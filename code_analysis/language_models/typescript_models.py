@@ -173,7 +173,7 @@ class TypeScriptClassInfo(ClassInfo):
         description="Whether the class has the 'abstract' modifier"
     )
     namespace: Optional[str] = Field(
-        None,
+        default=None,
         description="Namespace context for the class (e.g., 'MyNamespace.SubNamespace')"
     )
 

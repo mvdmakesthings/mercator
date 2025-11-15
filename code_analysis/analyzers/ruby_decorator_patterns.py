@@ -469,7 +469,7 @@ class RubyFrameworkPatternDetector:
         Returns:
             Dictionary with pattern statistics
         """
-        stats = result.summary.copy()
+        stats: Dict[str, Any] = result.summary.copy()
 
         # Add pattern density metrics
         if result.total_count > 0:

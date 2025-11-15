@@ -7,13 +7,15 @@ It defines common functionality and interfaces that all analyzers should impleme
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Generator, List, Optional, Tuple, TypeVar
+from typing import Any, Generator, List, Optional, Tuple
+
+from tree_sitter import Node
 
 from code_analysis.ast_parser import ASTParser, get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
 
 # Import Metrics v2.0 system
-from code_analysis.metrics import MetricsPipeline, MetricsRegistry
+from code_analysis.metrics import MetricsPipeline
 
 # NOTE: Extractor registration has been moved to code_analysis.metrics.registration
 # to avoid module-level side effects. The CLI and tests explicitly call
@@ -28,8 +30,7 @@ from code_analysis.models import (
     MethodParameter,
 )
 
-# Type variable for AST nodes - specific type depends on the parser used
-Node = TypeVar('Node')
+# Node type is imported from tree_sitter
 NodeContext = Tuple[Node, List[Node], int, Optional[str]]
 
 
@@ -245,19 +246,19 @@ class BaseAnalyzer(ABC):
         """
         raise NotImplementedError
 
-    def extract_classes(self, root: Node) -> List[ClassInfo]:
+    def extract_classes(self, _root: Node) -> List[ClassInfo]:
         """
         Extract class information from the AST.
-        
+
         Args:
-            root: Root node of the AST
-            
+            _root: Root node of the AST
+
         Returns:
             List of ClassInfo objects
         """
         return []  # Default implementation - override in subclasses
 
-    def extract_functions(self, root: Node) -> List[FunctionInfo]:
+    def extract_functions(self, _root: Node) -> List[FunctionInfo]:
         """
         Extract function information from the AST.
         
@@ -290,15 +291,15 @@ class BaseAnalyzer(ABC):
         """
         return self.code[node.start_byte:node.end_byte]  # type: ignore[attr-defined]
 
-    def get_documentation(self, node: Node, siblings: List[Node], idx: int) -> Optional[Documentation]:
+    def get_documentation(self, _node: Node, siblings: List[Node], idx: int) -> Optional[Documentation]:
         """
         Extract documentation for a node.
-        
+
         Args:
-            node: AST node
+            _node: AST node (not used in default implementation)
             siblings: List of sibling nodes
             idx: Index of the node in its siblings list
-            
+
         Returns:
             Documentation object if found, None otherwise
         """

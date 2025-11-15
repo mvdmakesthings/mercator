@@ -476,7 +476,7 @@ class ReadOnly {
         assert len(result.errors) == 0
         cls = result.classes[0]
         # Should extract getter
-        getters = [m for m in cls.methods if "get" in m.attributes]
+        getters = [m for m in cls.methods if m.attributes and "getter" in m.attributes]
         assert len(getters) >= 1
 
     def test_setter_different_type_parameter(self):
