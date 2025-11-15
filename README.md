@@ -19,6 +19,56 @@ Mercator is a modular, extensible toolkit for analyzing source code repositories
 - **Structured Logging:** Uses Python logging best practices.
 - **Resumable:** Skips already-analyzed files for efficient re-runs.
 
+## Documentation
+
+Mercator provides comprehensive documentation for different user needs:
+
+### 📘 Getting Started
+- **[User Guide](docs/USER_GUIDE.md)** - Complete guide for end users
+  - Installation and setup
+  - Your first analysis
+  - Understanding results
+  - Configuration tutorial
+  - Performance tuning
+  - Common tasks and troubleshooting
+
+### 📊 Reference Documentation
+- **[Metrics Reference](docs/METRICS_REFERENCE.md)** - Complete guide to all 111 metrics
+  - Detailed explanations for every metric
+  - Thresholds and severity levels
+  - Action items and best practices
+  - Quick reference table
+
+- **[Configuration Guide](docs/CONFIGURATION_GUIDE.md)** - Deep-dive on all configuration options
+  - CLI flags reference
+  - Environment variables
+  - metricsConfig.json schema
+  - Performance tuning guide
+  - Scenario-based examples
+
+### 🏗️ Architecture & Design
+- **[Architecture Overview](docs/ARCHITECTURE.md)** - How Mercator works internally
+  - System architecture diagrams
+  - Analysis flow
+  - Key design patterns
+  - Component deep-dives
+  - Extensibility points
+
+### 💡 Examples & Tutorials
+- **[Examples & Tutorials](docs/EXAMPLES.md)** - Real-world usage examples
+  - Step-by-step tutorials
+  - CI/CD integration
+  - Security scanning
+  - Technical debt tracking
+  - Programmatic API usage
+
+### 🛠️ Developer Resources
+- **[CLAUDE.md](CLAUDE.md)** - Instructions for Claude Code (AI assistant)
+- **[Self-Analysis Reports](SELF_ANALYSIS_LLM.md)** - Mercator analyzing its own codebase
+- **[Modernization Plan](MODERNIZATION_IMPLEMENTATION_PLAN.md)** - Feature roadmap and implementation status
+
+---
+
 ## Supported Languages
 
 - **C#** (full support)
