@@ -11,6 +11,7 @@ from code_analysis.metrics import MetricsRegistry
 from code_analysis.metrics.protocols import MetricExtractor
 from code_analysis.metrics.extractors import (
     APISurfaceExtractor,
+    BehavioralAnalysisExtractor,
     CBOExtractor,
     CallGraphExtractor,
     CognitiveComplexityExtractor,
@@ -126,6 +127,9 @@ def register_default_extractors(force: bool = False) -> None:
 
         # Technical debt metrics
         SQALEExtractor(),
+
+        # Behavioral analysis metrics (depends on cognitive complexity)
+        BehavioralAnalysisExtractor(),
     ]
 
     # Register each extractor

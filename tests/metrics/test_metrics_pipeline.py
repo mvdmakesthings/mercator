@@ -354,3 +354,73 @@ class TestMetricsPipeline:
         # Dict values should remain dicts
         assert isinstance(result.metrics["per_class_dict"], dict)
         assert isinstance(result.metrics["per_method_dict"], dict)
+
+    def test_calculate_file_metrics_context_includes_file_path_and_project_root(self):
+        """Test that context includes file_path and project_root."""
+
+        class ContextCheckExtractor:
+            name = "context_check"
+            depends_on = []
+
+            def extract(self, code, classes, functions, ast_root=None, context=None):
+                # Verify context has the required keys
+                assert context is not None, "Context should not be None"
+                assert "file_path" in context, "Context should include file_path"
+                assert "project_root" in context, "Context should include project_root"
+
+                # Store values for later verification
+                return {
+                    "received_file_path": context.get("file_path"),
+                    "received_project_root": context.get("project_root"),
+                }
+
+        MetricsRegistry.register(ContextCheckExtractor())
+
+        # Use a real file path in the test directory that will actually exist
+        import os
+        test_file = os.path.abspath(__file__)  # This test file itself
+
+        result = self.pipeline.calculate_file_metrics(
+            code="",
+            classes=[],
+            functions=[],
+            filepath=test_file,
+        )
+
+        # Verify the metrics were extracted (which means the assertions passed)
+        assert "received_file_path" in result.metrics
+        assert "received_project_root" in result.metrics
+        assert result.metrics["received_file_path"] == test_file
+        # project_root should be found by walking up to find .git directory
+        # or fallback to parent directory
+        assert result.metrics["received_project_root"] is not None
+        assert isinstance(result.metrics["received_project_root"], str)
+
+    def test_calculate_file_metrics_context_handles_empty_filepath(self):
+        """Test that context handles empty filepath gracefully."""
+
+        class ContextCheckExtractor:
+            name = "context_check_empty"
+            depends_on = []
+
+            def extract(self, code, classes, functions, ast_root=None, context=None):
+                assert context is not None
+                assert "file_path" in context
+                assert "project_root" in context
+                return {
+                    "file_path_value": context.get("file_path"),
+                    "project_root_value": context.get("project_root"),
+                }
+
+        MetricsRegistry.register(ContextCheckExtractor())
+
+        result = self.pipeline.calculate_file_metrics(
+            code="",
+            classes=[],
+            functions=[],
+            filepath="",  # Empty filepath
+        )
+
+        # Verify empty filepath is handled
+        assert result.metrics["file_path_value"] == ""
+        assert result.metrics["project_root_value"] is None

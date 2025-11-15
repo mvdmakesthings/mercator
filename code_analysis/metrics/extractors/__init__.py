@@ -29,11 +29,13 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - SecretDetectionExtractor: Hardcoded secret detection metrics
 - TestQualityExtractor: Test quality and smell detection metrics
 - SQALEExtractor: Technical debt rating and remediation metrics
+- BehavioralAnalysisExtractor: Git history-based behavioral metrics (churn, hotspots)
 
-Total: 24 extractors providing 70+ metrics (100% complete)
+Total: 25 extractors providing 75+ metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
+from code_analysis.metrics.extractors.behavioral import BehavioralAnalysisExtractor
 from code_analysis.metrics.extractors.call_graph import CallGraphExtractor
 from code_analysis.metrics.extractors.cbo import CBOExtractor
 from code_analysis.metrics.extractors.comment_density import CommentDensityExtractor
@@ -85,4 +87,5 @@ __all__ = [
     "SecretDetectionExtractor",
     "SQALEExtractor",
     "TestQualityExtractor",
+    "BehavioralAnalysisExtractor",
 ]

@@ -1133,6 +1133,78 @@
       },
       "higherIsBetter": false,
       "description": "Technical debt as percentage of development cost (SQALE debt ratio). Rating: A<=5%, B<=10%, C<=20%, D<=50%, E>50%"
+    },
+    "file_churn_6months": {
+      "min": 0,
+      "max": 20,
+      "type": "total",
+      "severity": {
+        "warning": 30,
+        "high": 50,
+        "critical": 100
+      },
+      "higherIsBetter": false,
+      "description": "Number of commits to file in last 6 months. High churn may indicate unstable requirements, bug-prone code, or active development."
+    },
+    "contributor_count": {
+      "min": 2,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 0,
+        "critical": 15
+      },
+      "higherIsBetter": true,
+      "description": "Number of unique contributors who modified the file. Low count indicates knowledge silos, high count may indicate complex or critical code."
+    },
+    "file_age_days": {
+      "min": 0,
+      "max": 1825,
+      "type": "total",
+      "severity": {
+        "warning": 3650,
+        "high": 5475,
+        "critical": 7300
+      },
+      "higherIsBetter": false,
+      "description": "File age in days since first commit. Very old files may be stable legacy code or forgotten technical debt."
+    },
+    "commits_last_30days": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 15,
+        "critical": 25
+      },
+      "higherIsBetter": false,
+      "description": "Number of commits to file in last 30 days. High recent activity may indicate current development focus or bug fixing cycles."
+    },
+    "hotspot_score": {
+      "min": 0,
+      "max": 30,
+      "type": "average",
+      "severity": {
+        "warning": 50,
+        "high": 70,
+        "critical": 85
+      },
+      "higherIsBetter": false,
+      "description": "Hotspot score (0-100) combining complexity and churn. Formula: (normalized_complexity × normalized_churn) × 100. Score >70 indicates critical hotspot requiring immediate refactoring."
+    },
+    "temporal_coupling_pairs": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 50
+      },
+      "higherIsBetter": false,
+      "description": "Number of file pairs that change together frequently (>10 co-changes in 6 months). Indicates hidden dependencies, cross-cutting concerns, or architectural boundaries that should be formalized. High values suggest architectural issues."
     }
   },
   "weights": {
@@ -1213,6 +1285,12 @@
     "test_sleep_statements": 6,
     "test_conditional_logic": 5,
     "sqale_debt_minutes": 8,
-    "sqale_debt_ratio": 10
+    "sqale_debt_ratio": 10,
+    "file_churn_6months": 7,
+    "contributor_count": 5,
+    "file_age_days": 3,
+    "commits_last_30days": 6,
+    "hotspot_score": 10,
+    "temporal_coupling_pairs": 9
   }
 }
