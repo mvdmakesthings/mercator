@@ -1,22 +1,22 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-14 16:05:14
+Generated: 2025-11-14 20:44:28
 Analysis Version: v2.0-LLM
-Analyzed: code_analysis (69 files)
+Analyzed: code_analysis (81 files)
 Failed Files: 0
 </metadata>
 
 <executive_summary>
-## Health Score: 85/100 (Grade B: Good) ✅
+## Health Score: 73/100 (Grade C: Acceptable) ⚠️
 
 **Quick Stats:**
 | Metric | Value |
 |--------|-------|
-| Files Analyzed | 69 |
-| Total Classes | 114 |
-| Total Methods | 52 |
-| Total Lines | 21,790 |
-| Code Smells | 23 (0 critical, 5 warning, 5 info) |
+| Files Analyzed | 81 |
+| Total Classes | 131 |
+| Total Methods | 70 |
+| Total Lines | 27,677 |
+| Code Smells | 33 (0 critical, 5 warning, 5 info) |
 
 **Top 3 Priorities:**
 1. ⚠️ **Warning:** Too many classes in one file in `code_analysis/models.py`
@@ -30,18 +30,18 @@ Failed Files: 0
 ### Code Size
 | Metric | Value | Details |
 |--------|-------|---------|
-| Total Lines | 21,790 | Including code, comments, blank lines |
-| Code Lines | 21,790 | Actual executable code |
-| Comment Lines | 8,807 | Documentation and comments |
+| Total Lines | 27,677 | Including code, comments, blank lines |
+| Code Lines | 27,677 | Actual executable code |
+| Comment Lines | 11,482 | Documentation and comments |
 
 ### Quality Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Avg Cyclomatic Complexity | 0.86 | ✅ | <5 ideal | Simple, easy-to-test methods. Excellent maintainability. |
-| Avg Method Length | 28.2 lines | ⚠️ | ≤20 ideal | Reasonable length. Some methods could be simplified. |
-| Comment Density | 42.0% | ⚠️ | 20-40% ideal | Healthy documentation level. Good balance of code and comments. |
-| Maintainability Index | 25.8 | ⚠️ | ≥35 ideal | Acceptable for modern Python with type hints. This is normal. |
-| Avg Nesting Depth | 1.47 | ✅ | ≤3 ideal | Flat, readable code structure. Easy to follow logic. |
+| Avg Cyclomatic Complexity | 0.87 | ✅ | <5 ideal | Simple, easy-to-test methods. Excellent maintainability. |
+| Avg Method Length | 27.8 lines | ⚠️ | ≤20 ideal | Reasonable length. Some methods could be simplified. |
+| Comment Density | 42.8% | ⚠️ | 20-40% ideal | Healthy documentation level. Good balance of code and comments. |
+| Maintainability Index | 24.9 | ❌ | ≥35 ideal | Low maintainability. Significant refactoring needed. |
+| Avg Nesting Depth | 1.46 | ✅ | ≤3 ideal | Flat, readable code structure. Easy to follow logic. |
 
 **Note:** Maintainability Index values of 25-35 are normal for modern Python with type hints. The 1992 formula wasn't designed for typed Python.
 
@@ -81,14 +81,15 @@ Minor style and formatting issues. See full analysis for details.
 ## Actionable Recommendations
 
 ### Short-term Improvements (This Sprint)
-1. **Error Handling:** Improve 2 broad exception handler(s) with specific catches and logging
-2. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
+1. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
+2. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 3. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 4. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 5. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 
 ### Long-term Strategy (Next Quarter)
 1. **Technical Debt:** Create roadmap for incrementally improving maintainability index
+2. **Quality Gates:** Implement CI checks to prevent new code smells
 
 </recommendations>
 
