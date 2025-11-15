@@ -525,8 +525,8 @@ class TestSecretDetectionExtractor:
             context={"language": "python", "file_path": str(fixture_path)},
         )
 
-        # SendGrid keys match generic API key pattern
-        assert "generic_api_key" in result["secrets_by_type"]
+        # SendGrid keys have a specific pattern and should be detected as sendgrid_api_key
+        assert "sendgrid_api_key" in result["secrets_by_type"]
 
     def test_twilio_credentials(self):
         """Test detection of Twilio-like API credentials."""

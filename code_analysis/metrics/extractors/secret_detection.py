@@ -316,19 +316,35 @@ class SecretDetectionExtractor:
     ]
 
     # Common placeholder patterns that indicate test/example code
-    # Note: Check for these as whole words or at boundaries to avoid false positives
+    # Note: These patterns should be specific enough to avoid filtering real secrets
     PLACEHOLDER_PATTERNS = [
-        re.compile(r"(?i)\b(test|dummy|sample|fake|insert|enter|replace)[\b_-]"),  # Whole word or followed by separator
-        re.compile(r"(?i)^(your|my)[_-]"),  # Only at start of string
-        re.compile(r"(?i)[_-](here|placeholder)$"),  # Only at end of string
-        re.compile(r"(?i)^example[_-]"),  # "example" only at start (e.g., "example_key")
-        re.compile(r"(?i)^x{3,10}$"),  # xxx, XXXX, etc. (3-10 x's, case-insensitive)
-        re.compile(r"<[^>]+>"),  # <YOUR_API_KEY>
-        re.compile(r"^\{+[^}]+\}+$"),  # {API_KEY} or {{API_KEY}} (must be entire string)
-        re.compile(r"^\$\{[^}]+\}$"),  # ${API_KEY} (must be entire string)
-        re.compile(r"^\[.*\]$"),  # [API_KEY] (must be entire string)
-        re.compile(r"^(000000+|111111+|123456+|654321+)$"),  # Obviously fake patterns (must be whole string)
-        re.compile(r"^[a-z]+$"),  # All lowercase (likely a placeholder word)
+        # "your" or "my" at start with separator (e.g., YOUR_API_KEY, your-secret, my_token)
+        re.compile(r"(?i)^(your|my)[_-]"),
+        # Common placeholder keywords at start with separator
+        # e.g., test_password, dummy-key, sample_token, fake_secret, replace_this, insert_key
+        re.compile(r"(?i)^(test|dummy|sample|fake|example|replace|insert|enter)[_-]"),
+        # "here" or "placeholder" at end with separator (e.g., api_key_here, secret-placeholder)
+        re.compile(r"(?i)[_-](here|placeholder)$"),
+        # Placeholder keywords repeated or as majority of string
+        # Match if keyword appears 2+ times (e.g., DUMMYDUMMY, TESTTESTTEST)
+        re.compile(r"(?i)(test|dummy|sample|fake){2,}"),
+        # Placeholder keywords as standalone value (whole string, case-insensitive)
+        # e.g., "test", "dummy", "sample", "fake" by themselves
+        re.compile(r"(?i)^(test|dummy|sample|fake|insert|enter|replace)$"),
+        # xxx, XXXX, etc. (3-10 x's, case-insensitive, whole string)
+        re.compile(r"(?i)^x{3,10}$"),
+        # <YOUR_API_KEY> format
+        re.compile(r"<[^>]+>"),
+        # {API_KEY} or {{API_KEY}} (must be entire string)
+        re.compile(r"^\{+[^}]+\}+$"),
+        # ${API_KEY} (must be entire string)
+        re.compile(r"^\$\{[^}]+\}$"),
+        # [API_KEY] (must be entire string)
+        re.compile(r"^\[.*\]$"),
+        # Obviously fake patterns (must be whole string)
+        re.compile(r"^(000000+|111111+|123456+|654321+)$"),
+        # All lowercase single word (likely a placeholder word like "password", "secret")
+        re.compile(r"^[a-z]+$"),
     ]
 
     def extract(
@@ -451,6 +467,7 @@ class SecretDetectionExtractor:
             List of detected secrets with metadata including entropy
         """
         secrets = []
+        seen_secrets = set()  # Track (line, value) to avoid duplicates
         lines = code.splitlines()
 
         for line_num, line in enumerate(lines, start=1):
@@ -463,6 +480,13 @@ class SecretDetectionExtractor:
                 continue
             # Skip lines in array of bad examples
             if re.search(r"bad\s*:\s*\[", line, re.IGNORECASE):
+                continue
+
+            # Skip lines using environment variables (GOOD practice, not secrets)
+            # Python: os.getenv(), os.environ.get(), os.environ[]
+            # JavaScript: process.env.
+            # Ruby: ENV[]
+            if re.search(r"(os\.getenv|os\.environ|process\.env|ENV\[)", line):
                 continue
 
             # Check each pattern
@@ -493,6 +517,12 @@ class SecretDetectionExtractor:
                     # Filter placeholders
                     if self._is_placeholder(value):
                         continue
+
+                    # Check for duplicate detection (same value on same line)
+                    secret_key = (line_num, value)
+                    if secret_key in seen_secrets:
+                        continue
+                    seen_secrets.add(secret_key)
 
                     # Calculate entropy for the secret value
                     entropy = calculate_shannon_entropy(value)
