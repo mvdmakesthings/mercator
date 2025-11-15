@@ -28,6 +28,7 @@ from code_analysis.models import (
     FileAnalysisResult,
     FunctionInfo,
     MethodParameter,
+    StructuredDocumentation,
 )
 
 # Node type is imported from tree_sitter
@@ -289,9 +290,9 @@ class BaseAnalyzer(ABC):
         Returns:
             Source text corresponding to the node
         """
-        return self.code[node.start_byte:node.end_byte]  # type: ignore[attr-defined]
+        return self.code[node.start_byte:node.end_byte]
 
-    def get_documentation(self, _node: Node, siblings: List[Node], idx: int) -> Optional[Documentation]:
+    def get_documentation(self, _node: Node, siblings: List[Node], idx: int) -> Documentation | StructuredDocumentation | None:
         """
         Extract documentation for a node.
 
@@ -307,7 +308,7 @@ class BaseAnalyzer(ABC):
             return None
 
         # Look for preceding comment
-        if idx > 0 and siblings[idx - 1].type == "comment":  # type: ignore[attr-defined]
+        if idx > 0 and siblings[idx - 1].type == "comment":
             summary = self.get_text(siblings[idx - 1]).strip()
             return Documentation(summary=summary)
         return None
@@ -346,10 +347,10 @@ class BaseAnalyzer(ABC):
         yield (node, siblings, idx, namespace)
 
         # Recursively walk children
-        for child_idx, child in enumerate(node.children):  # type: ignore[attr-defined]
+        for child_idx, child in enumerate(node.children):
             yield from self.walk_ast(
                 node=child,
-                siblings=node.children,  # type: ignore[attr-defined]
+                siblings=node.children,
                 idx=child_idx,
                 namespace=namespace,
                 depth=depth + 1

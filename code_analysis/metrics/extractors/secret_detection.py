@@ -165,9 +165,10 @@ class SecretDetectionExtractor:
             "critical",
         ),
         # AWS Secret Key - variable assignment (e.g., AWS_SECRET_ACCESS_KEY = "...")
+        # Allow optional suffixes like _PRIMARY, _BACKUP, etc. after 'key'
         (
             "aws_secret_key",
-            re.compile(r"(?i)secret[_-]?(access[_-]?)?key\s*=\s*['\"]([0-9a-zA-Z/+=]{32,})['\"]"),
+            re.compile(r"(?i)secret[_-]?(access[_-]?)?key\w*\s*=\s*['\"]([0-9a-zA-Z/+=]{32,})['\"]"),
             "critical",
         ),
         # AWS Secret Key - dictionary value (e.g., "secret_key": "...")
@@ -226,10 +227,10 @@ class SecretDetectionExtractor:
             re.compile(r"AIza[0-9A-Za-z\-_]{35}"),
             "high",
         ),
-        # SendGrid API Keys
+        # SendGrid API Keys (flexible lengths - real keys vary)
         (
             "sendgrid_api_key",
-            re.compile(r"SG\.[a-zA-Z0-9_-]{22}\.[a-zA-Z0-9_-]{43}"),
+            re.compile(r"SG\.[a-zA-Z0-9_-]{20,}\.[a-zA-Z0-9_-]{40,}"),
             "high",
         ),
         # Twilio Account SID and Auth Token
@@ -269,11 +270,17 @@ class SecretDetectionExtractor:
             re.compile(r"-----BEGIN PGP PRIVATE KEY BLOCK-----"),
             "critical",
         ),
-        # Generic API Keys
+        # Generic API Keys and Secrets (catches api_key, secret_key, service_key, app_secret, webhook_secret, etc.)
         (
             "generic_api_key",
-            re.compile(r"(?i)[aA][pP][iI][_]?[kK][eE][yY][\'\"\s]*[:=]\s*[\'\"]([0-9a-zA-Z\-_]{20,})[\'\"]"),
+            re.compile(r"(?i)(api[_-]?key|secret[_-]?key|service[_-]?key|app[_-]?secret|webhook[_-]?secret|client[_-]?secret)[\'\"\s]*[:=]\s*[\'\"]([0-9a-zA-Z\-_]{20,})[\'\"]"),
             "medium",
+        ),
+        # Connection strings with passwords (postgres, mysql, mongodb, etc.)
+        (
+            "password_assignment",
+            re.compile(r"(?i)(postgresql|mysql|mongodb|mariadb|oracle|mssql|sqlite)://[^:]+:([^@]{8,})@"),
+            "low",
         ),
         # Generic Passwords
         (
@@ -287,21 +294,26 @@ class SecretDetectionExtractor:
             re.compile(r"Bearer\s+[0-9a-zA-Z\-._~+/]+=*"),
             "medium",
         ),
-        # JWT Tokens (Base64.Base64.Base64 pattern)
+        # JWT Tokens (Base64.Base64.Base64 pattern - with minimum lengths)
         (
             "jwt_token",
-            re.compile(r"eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*"),
+            re.compile(r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
             "medium",
         ),
     ]
 
     # Common placeholder patterns that indicate test/example code
+    # Note: Check for these as whole words or at boundaries to avoid false positives
     PLACEHOLDER_PATTERNS = [
-        re.compile(r"(?i)(test|example|dummy|sample|fake|your[_-]|my[_-]|insert|enter|replace)"),
+        re.compile(r"(?i)\b(test|dummy|sample|fake|insert|enter|replace)[\b_-]"),  # Whole word or followed by separator
+        re.compile(r"(?i)^(your|my)[_-]"),  # Only at start of string
+        re.compile(r"(?i)[_-](here|placeholder)$"),  # Only at end of string
+        re.compile(r"(?i)^example[_-]"),  # "example" only at start (e.g., "example_key")
         re.compile(r"(?i)^x{3,10}$"),  # xxx, XXXX, etc. (3-10 x's, case-insensitive)
         re.compile(r"<[^>]+>"),  # <YOUR_API_KEY>
-        re.compile(r"\{[^}]+\}"),  # {API_KEY}
-        re.compile(r"\[.*\]"),  # [API_KEY]
+        re.compile(r"^\{+[^}]+\}+$"),  # {API_KEY} or {{API_KEY}} (must be entire string)
+        re.compile(r"^\$\{[^}]+\}$"),  # ${API_KEY} (must be entire string)
+        re.compile(r"^\[.*\]$"),  # [API_KEY] (must be entire string)
         re.compile(r"^(000000+|111111+|123456+|654321+)$"),  # Obviously fake patterns (must be whole string)
         re.compile(r"^[a-z]+$"),  # All lowercase (likely a placeholder word)
     ]
@@ -429,6 +441,17 @@ class SecretDetectionExtractor:
         lines = code.splitlines()
 
         for line_num, line in enumerate(lines, start=1):
+            # Skip lines that are clearly documentation showing bad examples
+            # Look for patterns like: // NEVER DO THIS, // BAD, etc.
+            # But NOT "Don't use this key" which is just a warning comment
+            if re.search(r"//\s*NEVER\s+(DO\s+THIS|USE|STORE)", line, re.IGNORECASE):
+                continue
+            if re.search(r"#\s*NEVER\s+(DO\s+THIS|USE|STORE)", line, re.IGNORECASE):
+                continue
+            # Skip lines in array of bad examples
+            if re.search(r"bad\s*:\s*\[", line, re.IGNORECASE):
+                continue
+
             # Check each pattern
             for secret_type, pattern, severity in self.SECRET_PATTERNS:
                 matches = pattern.finditer(line)
@@ -438,10 +461,15 @@ class SecretDetectionExtractor:
                     if match.groups():
                         # Pattern has capture group (e.g., api_key = "VALUE")
                         # Use the last non-None captured group (handles multiple groups)
+                        # Skip group 1 if it's a non-capturing prefix (like api_key, secret_key pattern prefix)
                         value = None
                         for i in range(len(match.groups()), 0, -1):
-                            if match.group(i) is not None:
-                                value = match.group(i)
+                            group_val = match.group(i)
+                            if group_val is not None:
+                                # Skip if this looks like a variable name prefix (contains underscore/dash)
+                                if i > 1 and ('_' in group_val or '-' in group_val) and len(group_val) < 30:
+                                    continue
+                                value = group_val
                                 break
                         if value is None:
                             value = match.group(0)

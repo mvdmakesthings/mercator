@@ -434,25 +434,71 @@ class SASTExtractor:
                 tmp_file.write(code)
                 tmp_file_path = tmp_file.name
 
-            # Create minimal ESLint config
-            eslint_config = {
-                "env": {"node": True, "es2021": True},
-                "extends": ["plugin:security/recommended"],
-                "plugins": ["security"],
-                "parserOptions": {"ecmaVersion": 12, "sourceType": "module"}
+            # Create minimal ESLint config (ESLint 9+ flat config format)
+            # Use CommonJS format for compatibility with global node_modules
+            eslint_config_js = """
+const security = require('eslint-plugin-security');
+
+module.exports = [
+    {
+        plugins: {
+            security
+        },
+        rules: {
+            ...security.configs.recommended.rules
+        },
+        languageOptions: {
+            ecmaVersion: 2021,
+            sourceType: 'module',
+            globals: {
+                // Node.js globals
+                console: 'readonly',
+                process: 'readonly',
+                require: 'readonly',
+                module: 'readonly',
+                __dirname: 'readonly',
+                __filename: 'readonly',
+                Buffer: 'readonly',
+                // Common browser globals
+                window: 'readonly',
+                document: 'readonly'
             }
+        }
+    }
+];
+"""
 
             config_file = None
 
             try:
-                # Write ESLint config to temp file
+                # Write ESLint config to temp file (use .cjs for CommonJS)
                 with tempfile.NamedTemporaryFile(
                     mode='w',
-                    suffix='.json',
+                    suffix='.cjs',
                     delete=False
                 ) as cfg_file:
-                    json.dump(eslint_config, cfg_file)
+                    cfg_file.write(eslint_config_js)
                     config_file = cfg_file.name
+
+                # Get global node_modules path for plugin resolution
+                # ESLint config needs to find globally installed plugins
+                env = os.environ.copy()
+                try:
+                    # Get npm global prefix
+                    npm_prefix_result = subprocess.run(
+                        ['npm', 'root', '-g'],
+                        capture_output=True,
+                        text=True,
+                        timeout=5
+                    )
+                    if npm_prefix_result.returncode == 0:
+                        global_node_modules = npm_prefix_result.stdout.strip()
+                        # Set NODE_PATH to include global node_modules
+                        existing_node_path = env.get('NODE_PATH', '')
+                        env['NODE_PATH'] = f"{global_node_modules}{os.pathsep}{existing_node_path}" if existing_node_path else global_node_modules
+                except Exception:
+                    # If we can't get npm prefix, continue with default environment
+                    pass
 
                 # Run ESLint with security plugin
                 result = subprocess.run(
@@ -460,12 +506,12 @@ class SASTExtractor:
                         'eslint',
                         '--config', config_file,
                         '--format', 'json',
-                        '--no-eslintrc',  # Don't use project's .eslintrc
                         tmp_file_path
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=60
+                    timeout=60,
+                    env=env
                 )
 
                 # Parse JSON output (ESLint outputs to stdout even on errors)

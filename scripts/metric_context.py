@@ -5,7 +5,7 @@ Provides human and LLM-readable explanations for code quality metrics,
 including what they measure, why they matter, and how to interpret them.
 """
 
-from typing import Any, Dict
+from typing import Any, Dict, cast
 
 METRIC_EXPLANATIONS = {
     "avg_cyclomatic_complexity": {
@@ -215,7 +215,7 @@ def get_metric_interpretation(metric_name: str, value: float) -> str:
         Human-readable interpretation string
     """
     explanation = METRIC_EXPLANATIONS.get(metric_name, {})
-    interpretations = explanation.get("interpretation", {})
+    interpretations: dict[str, str] = cast(dict[str, str], explanation.get("interpretation", {}))
 
     # Metric-specific logic
     if metric_name == "avg_cyclomatic_complexity":
@@ -270,7 +270,7 @@ def get_metric_action(metric_name: str, value: float) -> str:
         Recommended action string
     """
     explanation = METRIC_EXPLANATIONS.get(metric_name, {})
-    actions = explanation.get("actions", {})
+    actions: dict[str, str] = cast(dict[str, str], explanation.get("actions", {}))
 
     # Metric-specific logic
     if metric_name == "avg_cyclomatic_complexity":

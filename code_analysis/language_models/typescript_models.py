@@ -178,13 +178,13 @@ class TypeScriptClassInfo(ClassInfo):
     )
 
     # Override methods field to use TypeScript-specific method info
-    methods: List[TypeScriptMethodInfo] = Field(
+    methods: list[TypeScriptMethodInfo] = Field(  # type: ignore[assignment]
         default_factory=list,
         description="Methods defined in the class"
     )
 
     # Override fields to use TypeScript-specific field info
-    fields: Optional[List[TypeScriptFieldInfo]] = Field(
+    fields: Optional[list[TypeScriptFieldInfo]] = Field(  # type: ignore[assignment]
         default_factory=list,
         description="Fields and properties defined in the class"
     )

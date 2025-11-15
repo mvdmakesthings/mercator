@@ -488,10 +488,83 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         Extract class information from a class declaration node.
         Uses builder pattern with TypeScript-specific features (generics, type parameters).
         """
-        # Use TypeScript-specific builder to extract class info
+        # Use TypeScript-specific builder to extract class info with parameter property extraction
         builder = TypeScriptClassInfoBuilder(self).with_config(TYPESCRIPT_CLASS_CONFIG)
-        result: Optional[ClassInfo] = builder.extract(node, siblings, idx)
+        result: Optional[ClassInfo] = builder.extract(
+            node, siblings, idx,
+            post_process_method=self._extract_constructor_parameter_properties
+        )
         return result
+
+    def _extract_constructor_parameter_properties(self, method, fields, method_node):
+        """
+        Extract parameter properties from a constructor.
+
+        In TypeScript, constructor parameters with access modifiers (public, private, protected)
+        or readonly automatically create and initialize class fields.
+
+        Args:
+            method: The extracted method info (FunctionInfo)
+            fields: List of fields to append to
+            method_node: The AST node for the method
+        """
+        from code_analysis.language_models.typescript_models import TypeScriptFieldInfo
+
+        # Only process constructors
+        if method.name != "constructor":
+            return
+
+        # Find the formal_parameters node
+        params_node = None
+        for child in self.get_node_children(method_node):
+            if self.get_node_type(child) == "formal_parameters":
+                params_node = child
+                break
+
+        if not params_node:
+            return
+
+        # Extract parameter properties
+        for param in self.get_node_children(params_node):
+            param_type = self.get_node_type(param)
+
+            # Handle required_parameter and optional_parameter nodes
+            if param_type in ("required_parameter", "optional_parameter"):
+                param_name = None
+                param_type_annotation = None
+                has_access_modifier = False
+                is_readonly = False
+                access_modifier = None
+
+                # Check for access modifiers (public, private, protected) and readonly
+                for child in self.get_node_children(param):
+                    child_type = self.get_node_type(child)
+
+                    if child_type == "accessibility_modifier":
+                        # Extract the actual modifier text (public, private, protected)
+                        access_modifier = self.get_text(child)
+                        has_access_modifier = True
+                    elif child_type == "readonly":
+                        is_readonly = True
+                        has_access_modifier = True  # readonly also creates a field
+                    elif child_type == "identifier":
+                        param_name = self.get_text(child)
+                    elif child_type == "type_annotation":
+                        # Extract type from type_annotation
+                        type_children = self.get_node_children(child)
+                        if type_children and len(type_children) > 1:
+                            param_type_annotation = self.get_text(type_children[1])
+
+                # If this parameter has an access modifier or readonly, add it as a field
+                if has_access_modifier and param_name:
+                    field = TypeScriptFieldInfo(
+                        name=param_name,
+                        type=param_type_annotation,
+                        is_readonly=is_readonly,
+                        access=access_modifier,
+                        type_ast=None
+                    )
+                    fields.append(field)
 
     def extract_function_info(self, node, siblings, idx):
         """
@@ -595,11 +668,11 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         # Set the override flag if using new TypeScript models
         if hasattr(func_info, 'is_override'):
-            func_info.is_override = is_override  # type: ignore[attr-defined]
+            func_info.is_override = is_override
 
         # Set the readonly flag if using new TypeScript models
         if hasattr(func_info, 'is_readonly'):
-            func_info.is_readonly = is_readonly  # type: ignore[attr-defined]
+            func_info.is_readonly = is_readonly
 
         # Set attributes (includes getter/setter from parent + TypeScript decorators)
         func_info.attributes = attributes if attributes else None
