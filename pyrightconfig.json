@@ -15,7 +15,8 @@
     "**/dist"
   ],
   "ignore": [
-    "tests/code_samples"
+    "**/code_samples/**",
+    "**/*sample*/**"
   ],
   "defineConstant": {},
   "typeCheckingMode": "basic",
