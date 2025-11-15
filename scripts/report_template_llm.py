@@ -18,6 +18,307 @@ from metric_context import (
     get_metric_action
 )
 
+# Metric categories for organized display
+METRIC_CATEGORIES = {
+    "Complexity Metrics": [
+        "avg_cyclomatic_complexity", "max_cyclomatic_complexity",
+        "avg_cognitive_complexity", "max_cognitive_complexity", "high_cognitive_functions_count",
+        "avg_nesting_depth", "max_nesting_depth",
+        "cyclomatic_complexity_per_class"
+    ],
+    "Size Metrics": [
+        "total_lines", "sloc", "code_lines", "blank_lines", "comment_lines",
+        "avg_method_length", "max_method_length", "min_method_length",
+        "method_length_per_class"
+    ],
+    "Documentation Metrics": [
+        "documentation_coverage", "documentation_completeness",
+        "undocumented_public_items"
+    ],
+    "Type Safety Metrics": [
+        "type_coverage_overall", "type_coverage_params", "type_coverage_returns",
+        "any_type_usage"
+    ],
+    "Maintainability Metrics": [
+        "maintainability_index", "comment_density"
+    ],
+    "Design Metrics": [
+        "avg_cbo", "max_cbo", "avg_fan_in", "max_fan_in", "avg_fan_out", "max_fan_out",
+        "avg_lcom", "max_lcom",
+        "max_inheritance_depth", "avg_children", "max_children",
+        "api_surface_area_per_class", "total_api_surface_area",
+        "avg_rfc", "max_rfc", "loc"
+    ],
+    "Halstead Complexity": [
+        "halstead_vocabulary", "halstead_length", "halstead_volume",
+        "halstead_difficulty", "halstead_effort"
+    ],
+    "Quality Metrics": [
+        "dead_methods", "percent_dead_methods",
+        "duplication_ratio", "duplicated_lines",
+        "identifier_quality_score", "todo_comment_ratio", "commented_code_lines"
+    ],
+    "Modern Language Patterns": [
+        "async_functions", "dataclass_usage", "pattern_matching", "walrus_operator",
+        "context_managers", "total_comprehensions",
+        "arrow_function_usage", "const_let_ratio", "async_await_usage",
+        "destructuring_usage", "optional_chaining", "spread_operator", "fstring_usage_percent",
+        "safe_navigation", "symbol_to_proc", "keyword_args", "endless_methods",
+        "modernization_score"
+    ],
+    "Dependency Health": [
+        "total_dependencies", "outdated_dependencies", "vulnerable_dependencies",
+        "critical_vulnerabilities", "high_vulnerabilities", "medium_vulnerabilities", "low_vulnerabilities",
+        "dependency_health_score",
+        "python_dependencies", "javascript_dependencies", "ruby_dependencies"
+    ],
+    "Security & Secrets": [
+        "total_secrets_found", "critical_secrets", "high_confidence_secrets",
+        "avg_secret_entropy", "high_entropy_secrets",
+        "total_security_findings", "critical_findings", "high_severity_findings",
+        "medium_severity_findings", "low_severity_findings", "high_confidence_findings",
+        "security_score"
+    ],
+    "Test Quality": [
+        "test_count", "avg_assertions_per_test",
+        "tests_without_assertions", "tests_with_excessive_assertions",
+        "test_empty_catch", "test_sleep_statements", "test_conditional_logic"
+    ],
+    "Technical Debt (SQALE)": [
+        "sqale_debt_minutes", "sqale_debt_ratio"
+    ],
+    "Behavioral/Git Metrics": [
+        "code_churn", "lines_added",
+        "file_churn_6months", "contributor_count", "file_age_days", "commits_last_30days",
+        "hotspot_score", "temporal_coupling_pairs"
+    ]
+}
+
+
+def load_metrics_config(config_path: str = "metricsConfig.json") -> Dict[str, Any]:
+    """
+    Load metrics configuration from metricsConfig.json.
+
+    Args:
+        config_path: Path to metrics config file
+
+    Returns:
+        Dictionary containing metrics configuration
+    """
+    try:
+        if not os.path.exists(config_path):
+            return {}
+        with open(config_path, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def format_metric_value(metric_name: str, value: float, metric_config: Dict[str, Any]) -> str:
+    """
+    Format metric value for display based on metric type.
+
+    Args:
+        metric_name: Name of the metric
+        value: Metric value
+        metric_config: Metric configuration from metricsConfig.json
+
+    Returns:
+        Formatted string
+    """
+    metric_type = metric_config.get('type', 'total')
+
+    if metric_type == 'percentage':
+        return f"{value:.1f}%"
+    elif metric_type == 'average':
+        return f"{value:.2f}"
+    else:  # total
+        if value >= 1000:
+            return f"{value:,.0f}"
+        elif value == int(value):
+            return f"{int(value)}"
+        else:
+            return f"{value:.1f}"
+
+
+def get_metric_threshold_display(metric_config: Dict[str, Any]) -> str:
+    """
+    Get human-readable threshold display string showing ideal target.
+
+    Args:
+        metric_config: Metric configuration from metricsConfig.json
+
+    Returns:
+        Threshold display string (ideal target only, not all severity levels)
+    """
+    metric_type = metric_config.get('type', '')
+    min_val = metric_config.get('min')
+    max_val = metric_config.get('max')
+    higher_is_better = metric_config.get('higherIsBetter', False)
+
+    # For percentage metrics
+    if metric_type == 'percentage':
+        if min_val is not None and max_val is not None:
+            return f"{min_val}-{max_val}%"
+        elif higher_is_better and min_val is not None:
+            return f"≥{min_val}%"
+        elif not higher_is_better and max_val is not None:
+            return f"≤{max_val}%"
+        elif min_val is not None:
+            return f"≥{min_val}%"
+        elif max_val is not None:
+            return f"≤{max_val}%"
+
+    # For higher-is-better metrics (show minimum ideal)
+    elif higher_is_better:
+        if min_val is not None:
+            return f"≥{min_val}"
+
+    # For lower-is-better metrics (show maximum ideal)
+    else:
+        if max_val is not None:
+            return f"≤{max_val}"
+
+    # Fallback
+    return "N/A"
+
+
+def get_generic_status_emoji(metric_name: str, value: float, metric_config: Dict[str, Any]) -> str:
+    """
+    Get status emoji based on metric value and thresholds from config.
+
+    Args:
+        metric_name: Name of the metric
+        value: Current value
+        metric_config: Metric configuration from metricsConfig.json
+
+    Returns:
+        Emoji string: ✅ (good), ⚠️ (warning), or ❌ (critical)
+    """
+    severity = metric_config.get('severity', {})
+    higher_is_better = metric_config.get('higherIsBetter', False)
+    min_ideal = metric_config.get('min')
+    max_ideal = metric_config.get('max')
+
+    # Get thresholds (these represent severity LEVELS, not ideal ranges)
+    critical_threshold = severity.get('critical')
+    high_threshold = severity.get('high')
+    warning_threshold = severity.get('warning')
+
+    # Handle range-based thresholds (e.g., comment_density with [min, max] format)
+    if isinstance(warning_threshold, list):
+        # Range format [min, max] - value should be WITHIN range for good status
+        # Thresholds represent acceptable ranges, not severity levels
+
+        # Check ideal range (min_ideal to max_ideal)
+        if min_ideal is not None and max_ideal is not None:
+            if min_ideal <= value <= max_ideal:
+                return "✅"
+
+        # Check warning range
+        if len(warning_threshold) == 2:
+            warning_min, warning_max = warning_threshold
+            if warning_min <= value <= warning_max:
+                return "⚠️" if not (min_ideal <= value <= max_ideal if min_ideal and max_ideal else False) else "✅"
+
+        # Check high range
+        if isinstance(high_threshold, list) and len(high_threshold) == 2:
+            high_min, high_max = high_threshold
+            if high_min <= value <= high_max:
+                return "❌"
+
+        # Check critical range
+        if isinstance(critical_threshold, list) and len(critical_threshold) == 2:
+            critical_min, critical_max = critical_threshold
+            if critical_min <= value <= critical_max:
+                return "❌"
+
+        # Outside all ranges
+        return "❌"
+
+    # Handle higher-is-better metrics (e.g., type_coverage, security_score, documentation_coverage)
+    # Thresholds are minimums: below threshold = worse
+    if higher_is_better:
+        # Ideal: value >= min_ideal
+        if min_ideal is not None and value >= min_ideal:
+            return "✅"
+
+        # Critical: value < critical_threshold (worst)
+        if critical_threshold is not None and value < critical_threshold:
+            return "❌"
+
+        # High severity: value < high_threshold
+        if high_threshold is not None and value < high_threshold:
+            return "❌"
+
+        # Warning: value < warning_threshold
+        if warning_threshold is not None and value < warning_threshold:
+            return "⚠️"
+
+        # Between warning and ideal
+        if min_ideal is not None and warning_threshold is not None:
+            if warning_threshold <= value < min_ideal:
+                return "⚠️"
+
+        # Default: if above warning threshold or no thresholds defined
+        return "✅"
+
+    else:
+        # Lower-is-better metrics (e.g., complexity, duplication, dead_methods)
+        # Thresholds are maximums: above threshold = worse
+
+        # Ideal: value <= max_ideal
+        if max_ideal is not None and value <= max_ideal:
+            return "✅"
+
+        # Critical: value >= critical_threshold (worst)
+        if critical_threshold is not None and value >= critical_threshold:
+            return "❌"
+
+        # High severity: value >= high_threshold
+        if high_threshold is not None and value >= high_threshold:
+            return "❌"
+
+        # Warning: value >= warning_threshold
+        if warning_threshold is not None and value >= warning_threshold:
+            return "⚠️"
+
+        # Between ideal and warning
+        if max_ideal is not None and warning_threshold is not None:
+            if max_ideal < value < warning_threshold:
+                return "⚠️"
+
+        # Default: if below warning threshold or no thresholds defined
+        return "✅"
+
+
+def get_metric_interpretation_generic(metric_name: str, value: float, metric_config: Dict[str, Any]) -> str:
+    """
+    Get interpretation for metric based on value and config.
+
+    Args:
+        metric_name: Name of the metric
+        value: Current value
+        metric_config: Metric configuration
+
+    Returns:
+        Interpretation string
+    """
+    # Try to get custom interpretation first
+    custom_interpretation = get_metric_interpretation(metric_name, value)
+    if custom_interpretation:
+        return custom_interpretation
+
+    # Fallback to generic interpretation based on description
+    description = metric_config.get('description', '')
+    if description:
+        # Truncate if too long
+        if len(description) > 80:
+            return description[:77] + "..."
+        return description
+
+    return ""
+
 
 def calculate_health_score(summary: Dict[str, Any]) -> int:
     """
@@ -437,52 +738,68 @@ def generate_llm_report(
     report_lines.append("</executive_summary>")
     report_lines.append("")
 
-    # Metrics
+    # Metrics - Comprehensive categorized view
     report_lines.append("<metrics>")
     report_lines.append("## Codebase Metrics")
     report_lines.append("")
-    report_lines.append("### Code Size")
-    report_lines.append("| Metric | Value | Details |")
-    report_lines.append("|--------|-------|---------|")
-    report_lines.append(f"| Total Lines | {total_lines:,} | Including code, comments, blank lines |")
-    report_lines.append(f"| Code Lines | {code_lines:,} | Actual executable code |")
-    report_lines.append(f"| Comment Lines | {comment_lines:,} | Documentation and comments |")
+
+    # Load metrics config for threshold information
+    metrics_config = load_metrics_config()
+    metrics_definitions = metrics_config.get('metrics', {})
+
+    # Generate tables for each category
+    for category_name, metric_names in METRIC_CATEGORIES.items():
+        # Check if any metrics in this category exist in summary
+        has_metrics = any(summary.get(metric_name) is not None for metric_name in metric_names)
+
+        if not has_metrics:
+            continue  # Skip categories with no data
+
+        report_lines.append(f"### {category_name}")
+        report_lines.append("| Metric | Value | Status | Threshold | Meaning |")
+        report_lines.append("|--------|-------|--------|-----------|---------|")
+
+        for metric_name in metric_names:
+            value = summary.get(metric_name)
+
+            # Skip metrics not present in summary
+            if value is None:
+                continue
+
+            # Get metric configuration
+            metric_config = metrics_definitions.get(metric_name, {})
+
+            # Format value
+            formatted_value = format_metric_value(metric_name, value, metric_config)
+
+            # Get status emoji using our corrected generic function
+            # This has the correct threshold logic for all metric types
+            status_emoji = get_generic_status_emoji(metric_name, value, metric_config)
+
+            # Get threshold display
+            threshold_display = get_metric_threshold_display(metric_config)
+
+            # Get interpretation/meaning
+            meaning = get_metric_interpretation_generic(metric_name, value, metric_config)
+
+            # Truncate meaning if too long for table
+            if len(meaning) > 70:
+                meaning = meaning[:67] + "..."
+
+            # Format metric name for display (convert snake_case to Title Case)
+            display_name = metric_name.replace('_', ' ').title()
+
+            report_lines.append(f"| {display_name} | {formatted_value} | {status_emoji} | {threshold_display} | {meaning} |")
+
+        report_lines.append("")
+
+    # Add notes section
+    report_lines.append("**Notes:**")
+    report_lines.append("- Maintainability Index values of 25-35 are normal for modern Python with type hints (1992 formula not designed for typed Python)")
+    report_lines.append("- Dead code warnings may include registry pattern methods (see documentation for details)")
+    report_lines.append("- Modern patterns metrics track adoption of language-specific features (Python 3.8+, ES2022+, Ruby 2.7+)")
     report_lines.append("")
-
-    # Quality metrics with context
-    report_lines.append("### Quality Metrics")
-    report_lines.append("| Metric | Value | Status | Threshold | Meaning |")
-    report_lines.append("|--------|-------|--------|-----------|---------|")
-
-    # Complexity
-    complexity_emoji = get_metric_status_emoji('avg_cyclomatic_complexity', avg_complexity, {'min': 5, 'max': 10})
-    complexity_meaning = get_metric_interpretation('avg_cyclomatic_complexity', avg_complexity)
-    report_lines.append(f"| Avg Cyclomatic Complexity | {avg_complexity:.2f} | {complexity_emoji} | <5 ideal | {complexity_meaning} |")
-
-    # Method length
-    length_emoji = get_metric_status_emoji('avg_method_length', avg_method_length, {'min': 20, 'max': 50})
-    length_meaning = get_metric_interpretation('avg_method_length', avg_method_length)
-    report_lines.append(f"| Avg Method Length | {avg_method_length:.1f} lines | {length_emoji} | ≤20 ideal | {length_meaning} |")
-
-    # Comment density
-    comment_emoji = get_metric_status_emoji('comment_density', comment_density, {})
-    comment_meaning = get_metric_interpretation('comment_density', comment_density)
-    report_lines.append(f"| Comment Density | {comment_density:.1f}% | {comment_emoji} | 20-40% ideal | {comment_meaning} |")
-
-    # Maintainability
-    maint_emoji = get_metric_status_emoji('maintainability_index', maintainability_index, {})
-    maint_meaning = get_metric_interpretation('maintainability_index', maintainability_index)
-    report_lines.append(f"| Maintainability Index | {maintainability_index:.1f} | {maint_emoji} | ≥35 ideal | {maint_meaning} |")
-
-    # Nesting
-    nesting_emoji = get_metric_status_emoji('avg_nesting_depth', avg_nesting, {'min': 3, 'max': 4})
-    nesting_meaning = get_metric_interpretation('avg_nesting_depth', avg_nesting)
-    report_lines.append(f"| Avg Nesting Depth | {avg_nesting:.2f} | {nesting_emoji} | ≤3 ideal | {nesting_meaning} |")
-
-    report_lines.append("")
-    report_lines.append("**Note:** Maintainability Index values of 25-35 are normal for modern Python with type hints. The 1992 formula wasn't designed for typed Python.")
-    report_lines.append("")
-    report_lines.append("**Full Metrics:** See `code_analysis/analysis_output/summary.json` for complete breakdown.")
+    report_lines.append("**Full Data:** See `code_analysis/analysis_output/summary.json` for all raw metric values and per-file breakdowns.")
     report_lines.append("</metrics>")
     report_lines.append("")
 

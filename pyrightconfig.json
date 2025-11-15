@@ -1,0 +1,36 @@
+{
+  "include": [
+    "code_analysis",
+    "scripts",
+    "tests"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/__pycache__",
+    ".venv",
+    "**/.venv",
+    "analysis_results",
+    "**/.pytest_cache",
+    "**/build",
+    "**/dist"
+  ],
+  "ignore": [],
+  "defineConstant": {},
+  "typeCheckingMode": "basic",
+  "reportMissingImports": true,
+  "reportMissingTypeStubs": false,
+  "reportUnusedImport": "information",
+  "reportUnusedClass": "information",
+  "reportUnusedFunction": "information",
+  "reportUnusedVariable": "warning",
+  "reportDuplicateImport": "warning",
+  "reportUndefinedVariable": "error",
+  "reportGeneralTypeIssues": "error",
+  "reportOptionalMemberAccess": "warning",
+  "reportOptionalSubscript": "warning",
+  "reportOptionalCall": "warning",
+  "pythonVersion": "3.11",
+  "pythonPlatform": "Darwin",
+  "venvPath": ".",
+  "venv": ".venv"
+}

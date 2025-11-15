@@ -567,6 +567,7 @@ def main():
         smells = extract_code_smells_for_llm(data.get('results', []))
 
         # Prepare summary dict for LLM report
+        # Include ALL metrics from codebase_metrics
         metrics = data.get('codebase_metrics', {})
         summary = {
             'total_files': data.get('analyzed_files', 0),
@@ -577,11 +578,8 @@ def main():
             'code_lines': stats['total_code_lines'],
             'comment_lines': stats['total_comment_lines'],
             'files_with_code_smells': len(stats['files_with_issues']),
-            'avg_cyclomatic_complexity': metrics.get('avg_cyclomatic_complexity', 0),
-            'avg_method_length': metrics.get('avg_method_length', 0),
-            'comment_density': metrics.get('comment_density', 0),
-            'maintainability_index': metrics.get('maintainability_index', 0),
-            'avg_nesting_depth': metrics.get('avg_nesting_depth', 0),
+            # Include ALL metrics from codebase_metrics
+            **metrics  # Spread all metrics into summary
         }
 
         # Generate LLM report
