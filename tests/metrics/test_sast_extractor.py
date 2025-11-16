@@ -808,3 +808,354 @@ def bad_function(user_id, filename):
 
         # Security score should be impacted
         assert result["security_score"] < 70.0
+
+
+    # =========================================================================
+    # Section 9: Edge Cases and Error Handling
+    # =========================================================================
+
+    @patch('subprocess.run')
+    def test_bandit_no_stdout_output(self, mock_run):
+        """Test Bandit with no stdout output returns empty results."""
+        mock_result = MagicMock()
+        mock_result.stdout = ""  # Empty output
+        mock_result.returncode = 0
+        mock_run.return_value = mock_result
+
+        result = self.extractor.extract(
+            code="print('clean code')",
+            classes=[],
+            functions=[],
+            context={"language": "python", "file_path": "test.py"}
+        )
+
+        assert result["total_security_findings"] == 0
+        assert result["findings"] == []
+
+    def test_bandit_report_no_results_key(self):
+        """Test Bandit report parsing with missing 'results' key."""
+        bandit_report = {"errors": [], "metrics": {}}  # No "results" key
+
+        findings = self.extractor._parse_bandit_results(
+            bandit_report,
+            file_path="test.py"
+        )
+
+        assert findings == []
+
+    def test_bandit_malformed_cwe_info(self):
+        """Test Bandit report with non-dict CWE info."""
+        bandit_report = {
+            "results": [{
+                "test_id": "B101",
+                "test_name": "assert_used",
+                "issue_severity": "LOW",
+                "issue_confidence": "HIGH",
+                "issue_text": "Use of assert detected",
+                "line_number": 5,
+                "more_info": "https://example.com",
+                "issue_cwe": "invalid_string"  # Not a dict
+            }]
+        }
+
+        findings = self.extractor._parse_bandit_results(bandit_report, "test.py")
+
+        assert len(findings) == 1
+        assert findings[0]["cwe_id"] is None
+
+    def test_bandit_missing_fields_defaults(self):
+        """Test Bandit report with minimal/missing fields uses defaults."""
+        bandit_report = {
+            "results": [{
+                # Minimal data, most fields missing
+            }]
+        }
+
+        findings = self.extractor._parse_bandit_results(bandit_report, "test.py")
+
+        assert len(findings) == 1
+        assert findings[0]["rule_id"] == "UNKNOWN"
+        assert findings[0]["severity"] == "medium"
+        assert findings[0]["line"] == 0
+
+    @patch('subprocess.run')
+    def test_eslint_timeout(self, mock_run):
+        """Test ESLint timeout is handled gracefully."""
+        # Skip npm prefix call, directly raise timeout for ESLint
+        def run_side_effect(*args, **kwargs):
+            cmd = args[0]
+            if 'npm' in cmd[0]:
+                # Return error for npm
+                result = MagicMock()
+                result.returncode = 1
+                return result
+            else:
+                # Timeout for ESLint
+                raise subprocess.TimeoutExpired(cmd="eslint", timeout=60)
+
+        mock_run.side_effect = run_side_effect
+
+        result = self.extractor.extract(
+            code="const x = 1;",
+            classes=[],
+            functions=[],
+            context={"language": "javascript", "file_path": "test.js"}
+        )
+
+        assert result["total_security_findings"] == 0
+        assert result["findings"] == []
+
+    @patch('subprocess.run')
+    def test_eslint_unexpected_exception(self, mock_run):
+        """Test ESLint handles unexpected exceptions gracefully."""
+        # Skip npm prefix call, raise RuntimeError for ESLint
+        def run_side_effect(*args, **kwargs):
+            cmd = args[0]
+            if 'npm' in cmd[0]:
+                result = MagicMock()
+                result.returncode = 1
+                return result
+            else:
+                raise RuntimeError("Unexpected error")
+
+        mock_run.side_effect = run_side_effect
+
+        result = self.extractor.extract(
+            code="const x = 1;",
+            classes=[],
+            functions=[],
+            context={"language": "javascript", "file_path": "test.js"}
+        )
+
+        assert result["total_security_findings"] == 0
+
+    @patch('subprocess.run')
+    def test_eslint_json_parse_error(self, mock_run):
+        """Test ESLint with invalid JSON output."""
+        # npm prefix fails
+        npm_result = MagicMock()
+        npm_result.returncode = 1
+
+        # ESLint returns invalid JSON
+        eslint_result = MagicMock()
+        eslint_result.stdout = "INVALID JSON {{"
+        eslint_result.returncode = 0
+
+        mock_run.side_effect = [npm_result, eslint_result]
+
+        result = self.extractor._run_eslint_security(
+            code="const x = 1;",
+            file_path="test.js",
+            language="javascript"
+        )
+
+        assert result == []
+
+    @patch('subprocess.run')
+    def test_eslint_typescript_parser_unavailable(self, mock_run):
+        """Test ESLint works without TypeScript parser installed."""
+        # npm fails
+        npm_result = MagicMock()
+        npm_result.returncode = 1
+
+        # ESLint succeeds (parser handled in config)
+        eslint_result = MagicMock()
+        eslint_result.stdout = '[{"filePath":"test.ts","messages":[],"errorCount":0}]'
+        eslint_result.returncode = 0
+
+        mock_run.side_effect = [npm_result, eslint_result]
+
+        result = self.extractor.extract(
+            code="const x: number = 1;",
+            classes=[],
+            functions=[],
+            context={"language": "typescript", "file_path": "test.ts"}
+        )
+
+        # Should still work, just without TypeScript-specific parsing
+        assert result["total_security_findings"] == 0
+
+    @patch('subprocess.run')
+    def test_eslint_npm_prefix_success(self, mock_run):
+        """Test ESLint with successful npm root -g detection."""
+        # npm root -g succeeds
+        npm_result = MagicMock()
+        npm_result.returncode = 0
+        npm_result.stdout = "/usr/local/lib/node_modules\n"
+
+        # ESLint succeeds
+        eslint_result = MagicMock()
+        eslint_result.stdout = '[{"filePath":"test.js","messages":[],"errorCount":0}]'
+        eslint_result.returncode = 0
+
+        mock_run.side_effect = [npm_result, eslint_result]
+
+        result = self.extractor.extract(
+            code="const x = 1;",
+            classes=[],
+            functions=[],
+            context={"language": "javascript", "file_path": "test.js"}
+        )
+
+        # Verify npm root was called
+        assert mock_run.call_count == 2
+        assert 'npm' in mock_run.call_args_list[0][0][0][0]
+
+    @patch('subprocess.run')
+    def test_eslint_npm_prefix_failure(self, mock_run):
+        """Test ESLint continues when npm root -g times out."""
+        # npm times out
+        # ESLint succeeds
+        eslint_result = MagicMock()
+        eslint_result.stdout = '[{"filePath":"test.js","messages":[],"errorCount":0}]'
+        eslint_result.returncode = 0
+
+        mock_run.side_effect = [
+            subprocess.TimeoutExpired(cmd="npm", timeout=5),
+            eslint_result
+        ]
+
+        result = self.extractor.extract(
+            code="const x = 1;",
+            classes=[],
+            functions=[],
+            context={"language": "javascript", "file_path": "test.js"}
+        )
+
+        # Should continue despite npm failure
+        assert result is not None
+        assert result["total_security_findings"] == 0
+
+    @patch('subprocess.run')
+    def test_eslint_npm_prefix_nonzero_return(self, mock_run):
+        """Test ESLint when npm root -g returns non-zero."""
+        # npm fails with non-zero return
+        npm_result = MagicMock()
+        npm_result.returncode = 1
+        npm_result.stdout = ""
+
+        # ESLint succeeds
+        eslint_result = MagicMock()
+        eslint_result.stdout = '[{"filePath":"test.js","messages":[],"errorCount":0}]'
+        eslint_result.returncode = 0
+
+        mock_run.side_effect = [npm_result, eslint_result]
+
+        result = self.extractor.extract(
+            code="const x = 1;",
+            classes=[],
+            functions=[],
+            context={"language": "javascript", "file_path": "test.js"}
+        )
+
+        assert result is not None
+
+    def test_eslint_filter_non_security_rules(self):
+        """Test ESLint parsing filters out non-security rules."""
+        eslint_report = [{
+            "filePath": "test.js",
+            "messages": [
+                {
+                    "ruleId": "no-unused-vars",  # Not a security rule
+                    "severity": 2,
+                    "message": "Unused variable",
+                    "line": 1
+                },
+                {
+                    "ruleId": "security/detect-eval-with-expression",
+                    "severity": 2,
+                    "message": "eval detected",
+                    "line": 2
+                }
+            ]
+        }]
+
+        findings = self.extractor._parse_eslint_results(eslint_report, "test.js")
+
+        # Should only include security rules
+        assert len(findings) == 1
+        assert findings[0]["rule_id"] == "security/detect-eval-with-expression"
+
+    def test_eslint_empty_rule_id(self):
+        """Test ESLint parsing handles empty/None ruleId."""
+        eslint_report = [{
+            "filePath": "test.js",
+            "messages": [{
+                "ruleId": None,
+                "severity": 2,
+                "message": "Issue",
+                "line": 1
+            }]
+        }]
+
+        findings = self.extractor._parse_eslint_results(eslint_report, "test.js")
+
+        assert findings == []
+
+    def test_eslint_no_messages_key(self):
+        """Test ESLint parsing with missing messages array."""
+        eslint_report = [{"filePath": "test.js"}]  # No "messages" key
+
+        findings = self.extractor._parse_eslint_results(eslint_report, "test.js")
+
+        assert findings == []
+
+    @patch('subprocess.run')
+    def test_eslint_nodejs_globals_allowed(self, mock_run):
+        """Test ESLint config allows Node.js globals without errors."""
+        # npm fails
+        npm_result = MagicMock()
+        npm_result.returncode = 1
+
+        # ESLint succeeds with no errors for globals
+        eslint_result = MagicMock()
+        eslint_result.stdout = '[{"filePath":"test.js","messages":[],"errorCount":0}]'
+        eslint_result.returncode = 0
+
+        mock_run.side_effect = [npm_result, eslint_result]
+
+        code = """
+        console.log('test');
+        process.env.NODE_ENV;
+        require('module');
+        """
+
+        result = self.extractor.extract(
+            code=code,
+            classes=[],
+            functions=[],
+            context={"language": "javascript", "file_path": "test.js"}
+        )
+
+        # Should not report undefined-variable errors
+        assert result is not None
+
+
+    # =========================================================================
+    # Section 10: Mapping Functions
+    # =========================================================================
+
+    def test_map_to_owasp_known_mappings(self):
+        """Test Bandit OWASP mapping for known test names."""
+        # Test known Bandit test -> OWASP mappings
+        assert self.extractor._map_to_owasp("B608", "sql_injection") == "A03:2021-Injection"
+        assert self.extractor._map_to_owasp("B105", "hardcoded_password") == "A02:2021-Cryptographic-Failures"
+        assert self.extractor._map_to_owasp("B101", "assert_used") == "A01:2021-Broken-Access-Control"
+
+    def test_map_to_owasp_unknown_test(self):
+        """Test Bandit OWASP mapping returns None for unknown test names."""
+        result = self.extractor._map_to_owasp("B999", "unknown_test_name")
+
+        assert result is None
+
+    def test_map_eslint_to_owasp_known_mappings(self):
+        """Test ESLint OWASP mapping for known rules."""
+        assert self.extractor._map_eslint_to_owasp("detect-eval-with-expression") == "A03:2021-Injection"
+        assert self.extractor._map_eslint_to_owasp("detect-buffer-noassert") == "A05:2021-Security-Misconfiguration"
+        assert self.extractor._map_eslint_to_owasp("detect-possible-timing-attacks") == "A02:2021-Cryptographic-Failures"
+
+    def test_map_eslint_to_owasp_unknown_rule(self):
+        """Test ESLint OWASP mapping returns None for unknown rules."""
+        result = self.extractor._map_eslint_to_owasp("unknown-rule")
+
+        assert result is None
