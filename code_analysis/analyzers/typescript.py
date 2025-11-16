@@ -137,21 +137,21 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             decorator_node: AST node representing a decorator
 
         Returns:
-            String representation of the decorator with arguments (e.g., "@Entity" or "@Table('users')")
+            String representation of the decorator with arguments (e.g., "Entity" or "Table('users')")
         """
         # Get the decorator content (skip the @ symbol by getting children)
         for child in self.analyzer.get_node_children(decorator_node):
             child_type = self.analyzer.get_node_type(child)
             if child_type == "identifier":
-                # Simple decorator: @Entity
-                return f"@{self.analyzer.get_text(child)}"
+                # Simple decorator: Entity (without @)
+                return self.analyzer.get_text(child)
             elif child_type == "call_expression":
-                # Decorator with arguments: @decorator(args)
+                # Decorator with arguments: decorator(args) (without @)
                 # Get the full text to preserve complex argument structures
-                return f"@{self.analyzer.get_text(child)}"
+                return self.analyzer.get_text(child)
             elif child_type == "member_expression":
-                # Decorator like @module.decorator
-                return f"@{self.analyzer.get_text(child)}"
+                # Decorator like module.decorator (without @)
+                return self.analyzer.get_text(child)
         return None
 
     def _extract_generic_with_constraint(self, type_param_node):
@@ -278,7 +278,8 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
                     doc=doc,
                     attributes=attributes if attributes else None,
                     is_readonly=is_readonly,
-                    is_optional=is_optional
+                    is_optional=is_optional,
+                    type_ast=None  # Add explicit None for optional parameter
                 )
             except (NameError, TypeError):
                 # Fall back to base FieldInfo if TypeScriptFieldInfo not available
@@ -348,15 +349,15 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
 
         # Reference types: MyType, IUser
         if type_kind == "reference":
-            return type_dict.get("name", "unknown")
+            return str(type_dict.get("name", "unknown"))
 
         # Nested reference: Module.Type
         elif type_kind == "nested_reference":
-            return type_dict.get("name", "unknown")
+            return str(type_dict.get("name", "unknown"))
 
         # Predefined types: string, number, boolean
         elif type_kind == "predefined":
-            return type_dict.get("name", "unknown")
+            return str(type_dict.get("name", "unknown"))
 
         # Generic types: Array<T>, Promise<string>
         elif type_kind == "generic":
@@ -365,7 +366,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             if type_args:
                 args_str = ", ".join(self._type_dict_to_string(arg) for arg in type_args)
                 return f"{name}<{args_str}>"
-            return name
+            return str(name)
 
         # Union types: Type1 | Type2
         elif type_kind == "union":
@@ -439,14 +440,14 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
 
         # Literal types: "string", 42, true
         elif type_kind == "literal":
-            return type_dict.get("value", "unknown")
+            return str(type_dict.get("value", "unknown"))
 
         # Typeof: typeof value
         elif type_kind == "typeof":
-            return f"typeof {type_dict.get('value', 'unknown')}"
+            return f"typeof {str(type_dict.get('value', 'unknown'))}"
 
         # Fallback: return name or unknown
-        return type_dict.get("name", "unknown")
+        return str(type_dict.get("name", "unknown"))
 
     def _extract_access_modifier(self, accessibility_node):
         """Extract access modifier (public, private, protected) from accessibility_modifier node."""
@@ -487,10 +488,83 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         Extract class information from a class declaration node.
         Uses builder pattern with TypeScript-specific features (generics, type parameters).
         """
-        # Use TypeScript-specific builder to extract class info
+        # Use TypeScript-specific builder to extract class info with parameter property extraction
         builder = TypeScriptClassInfoBuilder(self).with_config(TYPESCRIPT_CLASS_CONFIG)
-        result: Optional[ClassInfo] = builder.extract(node, siblings, idx)
+        result: Optional[ClassInfo] = builder.extract(
+            node, siblings, idx,
+            post_process_method=self._extract_constructor_parameter_properties
+        )
         return result
+
+    def _extract_constructor_parameter_properties(self, method, fields, method_node):
+        """
+        Extract parameter properties from a constructor.
+
+        In TypeScript, constructor parameters with access modifiers (public, private, protected)
+        or readonly automatically create and initialize class fields.
+
+        Args:
+            method: The extracted method info (FunctionInfo)
+            fields: List of fields to append to
+            method_node: The AST node for the method
+        """
+        from code_analysis.language_models.typescript_models import TypeScriptFieldInfo
+
+        # Only process constructors
+        if method.name != "constructor":
+            return
+
+        # Find the formal_parameters node
+        params_node = None
+        for child in self.get_node_children(method_node):
+            if self.get_node_type(child) == "formal_parameters":
+                params_node = child
+                break
+
+        if not params_node:
+            return
+
+        # Extract parameter properties
+        for param in self.get_node_children(params_node):
+            param_type = self.get_node_type(param)
+
+            # Handle required_parameter and optional_parameter nodes
+            if param_type in ("required_parameter", "optional_parameter"):
+                param_name = None
+                param_type_annotation = None
+                has_access_modifier = False
+                is_readonly = False
+                access_modifier = None
+
+                # Check for access modifiers (public, private, protected) and readonly
+                for child in self.get_node_children(param):
+                    child_type = self.get_node_type(child)
+
+                    if child_type == "accessibility_modifier":
+                        # Extract the actual modifier text (public, private, protected)
+                        access_modifier = self.get_text(child)
+                        has_access_modifier = True
+                    elif child_type == "readonly":
+                        is_readonly = True
+                        has_access_modifier = True  # readonly also creates a field
+                    elif child_type == "identifier":
+                        param_name = self.get_text(child)
+                    elif child_type == "type_annotation":
+                        # Extract type from type_annotation
+                        type_children = self.get_node_children(child)
+                        if type_children and len(type_children) > 1:
+                            param_type_annotation = self.get_text(type_children[1])
+
+                # If this parameter has an access modifier or readonly, add it as a field
+                if has_access_modifier and param_name:
+                    field = TypeScriptFieldInfo(
+                        name=param_name,
+                        type=param_type_annotation,
+                        is_readonly=is_readonly,
+                        access=access_modifier,
+                        type_ast=None
+                    )
+                    fields.append(field)
 
     def extract_function_info(self, node, siblings, idx):
         """
@@ -506,7 +580,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         is_override = False
         is_static = False
         is_readonly = False
-        attributes: List[str] = []
+        # Preserve existing attributes from parent class (e.g., getter, setter, method)
+        attributes: List[str] = list(func_info.attributes) if func_info.attributes else []
         access_modifier = None
 
         # Look at preceding siblings for decorators (they come before the method in TypeScript)
@@ -592,16 +667,12 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         func_info.is_abstract = is_abstract
 
         # Set the override flag if using new TypeScript models
-        if hasattr(func_info, 'is_override'):
+        if isinstance(func_info, TypeScriptMethodInfo):
             func_info.is_override = is_override
-
-        # Set the readonly flag if using new TypeScript models
-        if hasattr(func_info, 'is_readonly'):
             func_info.is_readonly = is_readonly
 
-        # Set attributes if any decorators were found
-        if attributes:
-            func_info.attributes = attributes
+        # Set attributes (includes getter/setter from parent + TypeScript decorators)
+        func_info.attributes = attributes if attributes else None
 
         return func_info
 
@@ -774,7 +845,9 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 method_signatures=method_signatures,
                 property_signatures=property_signatures,
                 index_signatures=index_signatures,
-                call_signatures=call_signatures
+                call_signatures=call_signatures,
+                namespace=None,  # Add explicit None for optional parameter
+                documentation=None  # Add explicit None for optional parameter
             )
 
         return None
@@ -839,7 +912,6 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         """Extract method signature from interface (without implementation)."""
         method_name = None
         return_type = None
-        is_optional = False
         parameters = []
 
         for child in self.get_node_children(method_node):
@@ -847,8 +919,6 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
             if child_type in {"property_identifier", "identifier"}:
                 method_name = self.get_text(child)
-            elif child_type == "?":
-                is_optional = True
             elif child_type == "formal_parameters":
                 parameters = self._extract_parameters_from_node(child)
             elif child_type == "type_annotation":
@@ -872,7 +942,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 metrics=None,
                 parameters=parameters,
                 return_type=return_type,
-                is_abstract=True
+                is_abstract=True,
+                return_type_ast=None  # Add explicit None for optional parameter
             )
 
         return None
@@ -903,7 +974,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 name=property_name,
                 type=property_type,
                 is_readonly=is_readonly,
-                is_optional=is_optional
+                is_optional=is_optional,
+                type_ast=None  # Add explicit None for optional parameter
             )
 
         return None
@@ -917,7 +989,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         children = list(self.get_node_children(index_node))
 
-        for i, child in enumerate(children):
+        for _, child in enumerate(children):
             child_type = self.get_node_type(child)
 
             # Start of bracket
@@ -1119,7 +1191,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 interfaces=interfaces,
                 functions=functions,
                 nested_namespaces=nested_namespaces,
-                parent_namespace=parent_namespace
+                parent_namespace=parent_namespace,
+                documentation=None  # Add explicit None for optional parameter
             )
 
         return None

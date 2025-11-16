@@ -5,7 +5,6 @@ This module tests threshold evaluation logic, severity determination,
 and edge cases in metric evaluation against configured thresholds.
 """
 
-import pytest
 
 from code_analysis.metrics.evaluator import MetricEvaluator
 from code_analysis.metrics.models import MetricConfig
@@ -25,7 +24,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 10, "high": 20, "critical": 30},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 
@@ -44,7 +43,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 10, "high": 20, "critical": 30},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 
@@ -61,7 +60,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 10, "high": 20, "critical": 30},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 
@@ -77,7 +76,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 10, "high": 20, "critical": 30},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 
@@ -86,14 +85,14 @@ class TestMetricEvaluator:
         assert result.severity == "critical"
         assert result.threshold_exceeded == "critical"
 
-    def test_evaluate_higher_is_better_normal(self):
+    def test_evaluate_higherIsBetter_normal(self):
         """Test evaluation of 'higher is better' metric in normal range."""
         config = MetricConfig(
             min=0,
             max=100,
             type="average",
             severity={"warning": 70, "high": 50, "critical": 30},
-            higher_is_better=True,
+            higherIsBetter=True,
             description="Test metric",
         )
 
@@ -102,14 +101,14 @@ class TestMetricEvaluator:
         assert result.severity == "normal"
         assert result.within_bounds is True
 
-    def test_evaluate_higher_is_better_warning(self):
+    def test_evaluate_higherIsBetter_warning(self):
         """Test evaluation of 'higher is better' metric at warning level."""
         config = MetricConfig(
             min=0,
             max=100,
             type="average",
             severity={"warning": 70, "high": 50, "critical": 30},
-            higher_is_better=True,
+            higherIsBetter=True,
             description="Test metric",
         )
 
@@ -118,14 +117,14 @@ class TestMetricEvaluator:
         assert result.severity == "warning"
         assert result.threshold_exceeded == "warning"
 
-    def test_evaluate_higher_is_better_high(self):
+    def test_evaluate_higherIsBetter_high(self):
         """Test evaluation of 'higher is better' metric at high severity."""
         config = MetricConfig(
             min=0,
             max=100,
             type="average",
             severity={"warning": 70, "high": 50, "critical": 30},
-            higher_is_better=True,
+            higherIsBetter=True,
             description="Test metric",
         )
 
@@ -133,14 +132,14 @@ class TestMetricEvaluator:
 
         assert result.severity == "high"
 
-    def test_evaluate_higher_is_better_critical(self):
+    def test_evaluate_higherIsBetter_critical(self):
         """Test evaluation of 'higher is better' metric at critical severity."""
         config = MetricConfig(
             min=0,
             max=100,
             type="average",
             severity={"warning": 70, "high": 50, "critical": 30},
-            higher_is_better=True,
+            higherIsBetter=True,
             description="Test metric",
         )
 
@@ -155,7 +154,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 50, "high": 70, "critical": 90},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 
@@ -171,7 +170,7 @@ class TestMetricEvaluator:
             max=50,
             type="average",
             severity={"warning": 30, "high": 40, "critical": 45},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 
@@ -187,7 +186,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 10, "high": 20, "critical": 30},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 
@@ -206,7 +205,7 @@ class TestMetricEvaluator:
                 "high": [2, 60],
                 "critical": [0, 70],
             },
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Comment density",
         )
 
@@ -225,7 +224,7 @@ class TestMetricEvaluator:
                 "high": [2, 60],
                 "critical": [0, 70],
             },
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Comment density",
         )
 
@@ -243,7 +242,7 @@ class TestMetricEvaluator:
                 "high": [2, 60],
                 "critical": [0, 70],
             },
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Comment density",
         )
 
@@ -261,7 +260,7 @@ class TestMetricEvaluator:
                 "high": [2, 60],
                 "critical": [1, 70],
             },
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Comment density",
         )
 
@@ -275,7 +274,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 10, "high": 20, "critical": 30},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Metric 1",
         )
         config2 = MetricConfig(
@@ -283,7 +282,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 70, "high": 50, "critical": 30},
-            higher_is_better=True,
+            higherIsBetter=True,
             description="Metric 2",
         )
 
@@ -313,7 +312,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 10, "high": 20, "critical": 30},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test",
         )
 
@@ -362,7 +361,7 @@ class TestMetricEvaluator:
             max=100,
             type="average",
             severity={"warning": 10, "high": 20, "critical": 30},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 
@@ -374,14 +373,14 @@ class TestMetricEvaluator:
         assert "warning" in message
         assert "refactoring" in message
 
-    def test_generate_severity_message_higher_is_better(self):
+    def test_generate_severity_message_higherIsBetter(self):
         """Test message generation for 'higher is better' metric."""
         config = MetricConfig(
             min=0,
             max=100,
             type="average",
             severity={"warning": 70, "high": 50, "critical": 30},
-            higher_is_better=True,
+            higherIsBetter=True,
             description="Test metric",
         )
 
@@ -400,7 +399,7 @@ class TestMetricEvaluator:
             max=90,
             type="average",
             severity={"warning": 50, "high": 70, "critical": 85},
-            higher_is_better=False,
+            higherIsBetter=False,
             description="Test metric",
         )
 

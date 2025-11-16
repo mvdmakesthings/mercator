@@ -7,7 +7,6 @@ accurate line counting from AST nodes and proper aggregation.
 
 from unittest.mock import Mock
 
-import pytest
 
 from code_analysis.metrics.extractors.method_length import MethodLengthExtractor
 from code_analysis.models import ClassInfo, FunctionInfo

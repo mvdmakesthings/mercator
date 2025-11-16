@@ -5,7 +5,7 @@ Integration tests for TypeScript and JavaScript analysis - Fixed version.
 import pytest
 from pathlib import Path
 
-from code_analysis.core import analyze_file
+from code_analysis.core import analyze_file, AnalysisContext
 from code_analysis.analyzers.typescript import TypeScriptAnalyzer
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
 from code_analysis.analyzers.tsx import TSXAnalyzer
@@ -496,13 +496,14 @@ class TestBatchAnalysis:
         """Test batch analysis of all TypeScript advanced samples."""
         ts_dir = code_samples_dir / "typescript" / "advanced"
         ts_files = list(ts_dir.glob("*.ts"))
-        
+
         assert len(ts_files) > 0, "No TypeScript files found"
 
         # Analyze each file individually
+        context = AnalysisContext.create()
         results = []
         for ts_file in ts_files:
-            result = analyze_file(str(ts_file))
+            result = analyze_file(str(ts_file), context)
             results.append(result)
 
         # Should analyze all files successfully
@@ -522,9 +523,10 @@ class TestBatchAnalysis:
         assert len(all_files) > 0, "No files found"
 
         # Analyze each file
+        context = AnalysisContext.create()
         results = []
         for file in all_files:
-            result = analyze_file(str(file))
+            result = analyze_file(str(file), context)
             results.append(result)
 
         # Should analyze all files

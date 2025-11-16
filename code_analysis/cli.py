@@ -200,7 +200,10 @@ def main():
         ]
         # Override the root logger level
         logging.getLogger().setLevel(verbosity_level)
-        logger.info("Verbosity level set to %s", logging.getLevelName(verbosity_level))
+        # Get level name from the reverse mapping (int -> str)
+        level_to_name = {v: k for k, v in logging.getLevelNamesMapping().items()}
+        level_name = level_to_name.get(verbosity_level, f"Level {verbosity_level}")
+        logger.info("Verbosity level set to %s", level_name)
 
     # Set up file logging if requested
     if args.log_file:

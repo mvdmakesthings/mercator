@@ -10,6 +10,40 @@ Mercator is a modular, extensible toolkit for analyzing source code repositories
 **Build Tool:** UV
 **Supported Analysis Languages:** C# (full), Python, JavaScript, TypeScript, Ruby (extensible)
 
+## Modernization Implementation Plan Tracking
+
+Mercator is undergoing a comprehensive modernization to add 50+ new metrics across 4 priority levels. Progress is tracked in `MODERNIZATION_IMPLEMENTATION_PLAN.md`.
+
+**IMPORTANT:** When completing any section from the modernization plan:
+
+1. **Update the Progress Tracker** at the top of `MODERNIZATION_IMPLEMENTATION_PLAN.md`
+   - Change the checkbox from `[ ]` to `[x]`
+   - Update status from 🔲 NOT STARTED to ✅ COMPLETE with date
+   - Add implementation details as sub-bullets (extractor name, test count, etc.)
+   - Update section counts and overall progress percentage
+
+2. **Implementation Status Indicators:**
+   - 🔲 NOT STARTED - No work begun
+   - 🔄 IN PROGRESS - Currently being implemented
+   - ✅ COMPLETE - Fully implemented, tested, and integrated
+
+3. **Example Update:**
+   ```markdown
+   - [x] **1.1 Cognitive Complexity** ✅ COMPLETE (2025-01-14)
+     - ✅ CognitiveComplexityExtractor implemented
+     - ✅ 27 comprehensive tests (100% passing)
+     - ✅ Registered in metrics pipeline
+     - ✅ Metrics added to metricsConfig.json
+     - ✅ Self-analysis validated (codebase avg: 6.07)
+   ```
+
+4. **When to Update:**
+   - After completing implementation AND tests AND integration
+   - After verifying with self-analysis (if applicable)
+   - Before moving to the next section
+
+**Current Status:** ✅ Modernization complete - All Priority 1-3 sections (10/10) implemented. Priority 4 deferred.
+
 ## Essential Commands
 
 ### Environment Setup
@@ -68,17 +102,20 @@ uv run pylint code_analysis/core.py
 
 ### Self-Analysis
 
-Mercator can analyze its own codebase to validate its analysis capabilities and track code quality metrics.
+Mercator can analyze its own codebase to validate its analysis capabilities and track code quality metrics. Two report formats are available: **standard** (human-friendly) and **LLM** (optimized for Claude Code and LLM consumption).
 
 ```bash
-# Run full self-analysis (analyzes code_analysis/ directory)
+# Run full self-analysis - standard format (analyzes code_analysis/ directory)
 python scripts/self_analysis.py
 
+# Generate LLM-optimized report with XML tags and token efficiency
+python scripts/self_analysis.py --format llm
+
 # Generate report from existing analysis results
-python scripts/self_analysis.py --skip-analysis
+python scripts/self_analysis.py --skip-analysis --format llm
 
 # Custom output path
-python scripts/self_analysis.py --output docs/SELF_ANALYSIS.md
+python scripts/self_analysis.py --output custom_report.md --format llm
 ```
 
 **What it does:**
@@ -86,6 +123,7 @@ python scripts/self_analysis.py --output docs/SELF_ANALYSIS.md
 - Generates comprehensive metrics report in markdown format
 - Identifies code smells, complexity hotspots, and long methods
 - Provides actionable recommendations for code improvements
+- Calculates health score (0-100) and quality grade (A-F)
 
 **When to use it:**
 - Before major releases to validate code quality
@@ -93,10 +131,39 @@ python scripts/self_analysis.py --output docs/SELF_ANALYSIS.md
 - To demonstrate Mercator's capabilities on a real codebase
 - As a baseline for tracking technical debt over time
 
-**Generated Output:**
-- `SELF_ANALYSIS.md` - Comprehensive markdown report with executive summary, codebase metrics, code smells, and recommendations
+**Report Formats:**
 
-See the generated [SELF_ANALYSIS.md](../SELF_ANALYSIS.md) for a sample report.
+**Standard Format** (`SELF_ANALYSIS.md`):
+- Traditional markdown report with tables and lists
+- Comprehensive details on all files and issues
+- Human-friendly presentation
+- ~4000+ tokens
+
+**LLM Format** (`SELF_ANALYSIS_LLM.md`) - **NEW**:
+- Optimized for Claude Code and LLM consumption
+- XML semantic tags (`<analysis_report>`, `<metrics>`, `<issues>`, etc.)
+- Health score (0-100) and quality grade (A-F)
+- Token-efficient (~600-1000 tokens for executive summary)
+- Context-rich metric explanations (what they mean, why they matter)
+- Issues grouped by severity (critical, warning, info)
+- Actionable recommendations with specific file references
+- Progressive disclosure (summary in report, details in JSON)
+
+**LLM Format Benefits:**
+- ✅ **Token Efficient:** ~85% reduction in token usage
+- ✅ **Structured:** XML tags enable precise parsing by LLMs
+- ✅ **Actionable:** Every issue includes specific fix recommendations
+- ✅ **Contextual:** Metrics explained, not just listed
+- ✅ **Prioritized:** Severity-based organization focuses attention
+- ✅ **Scannable:** Visual hierarchy with emojis and status indicators
+
+**Generated Outputs:**
+- `SELF_ANALYSIS.md` - Standard format (comprehensive, human-friendly)
+- `SELF_ANALYSIS_LLM.md` - LLM format (structured, token-efficient)
+
+See the generated reports for examples:
+- [SELF_ANALYSIS.md](../SELF_ANALYSIS.md) - Standard format
+- [SELF_ANALYSIS_LLM.md](../SELF_ANALYSIS_LLM.md) - LLM-optimized format
 
 ## Architecture
 
@@ -143,14 +210,144 @@ Mercator follows a **plugin/registry pattern** with clear separation of concerns
 - **Extractors** (`code_analysis/metrics/extractors/`):
   - `loc.py` - Lines of code metrics (completed)
   - `cyclomatic.py` - Cyclomatic complexity (completed)
-  - Additional extractors to be migrated from old system
+  - All 26 extractors fully migrated to v2.0 architecture
 - **Key Benefits**:
   - Type-safe with comprehensive type hints
   - Automatic dependency resolution (e.g., maintainability_index depends on cyclomatic_complexity)
-  - Graceful fallback to old system if new system unavailable
   - Clean separation: no test-specific code in production
-- **Migration Status**: Core infrastructure complete, 2 extractors refactored, integration layer active
+- **Migration Status**: ✅ Complete - All 26 extractors migrated, v2.0 architecture fully deployed
 - See `docs/metrics_architecture.md` for detailed design documentation
+
+### Documentation Extraction Architecture
+
+#### Overview
+
+Mercator extracts and structures documentation from all supported languages, enabling quantitative analysis of code documentation quality. The system supports multiple documentation formats and creates a unified `StructuredDocumentation` model.
+
+#### Supported Formats by Language
+
+| Language | Format | Tags/Sections Supported |
+|----------|--------|------------------------|
+| **C#** | XML Comments (`///`) | `<summary>`, `<remarks>`, `<param>`, `<returns>`, `<exception>`, `<example>`, `<seealso>`, `<typeparam>` |
+| **JavaScript** | JSDoc (`/** */`) | `@param`, `@returns`, `@throws`, `@deprecated`, `@example`, `@see` |
+| **TypeScript** | TSDoc (inherits JSDoc) | Same as JavaScript |
+| **Python** | Multiple formats | Google: `Args:`, `Returns:`, `Raises:`<br>NumPy: `Parameters`, `Returns`, `Raises`<br>reST: `:param:`, `:returns:`, `:raises:` |
+| **Ruby** | YARD | `@param`, `@return`, `@raise`, `@yield`, `@option` with type hints |
+
+#### Data Models
+
+**Simple Documentation** (`Documentation`):
+- `summary`: Short description
+- `details`: Optional long description
+
+**Structured Documentation** (`StructuredDocumentation`):
+- `summary`: Short description
+- `details`: Detailed description
+- `parameters`: Dict[str, ParameterDoc] - Parameter name → docs
+- `returns`: Optional[ReturnDoc] - Return value documentation
+- `exceptions`: List[ExceptionDoc] - Exceptions that can be thrown
+- `examples`: List[str] - Code examples
+- `deprecated`: Optional[str] - Deprecation message
+- `see_also`: List[str] - Related references
+- `notes`: Optional[str] - Additional notes
+- `since`: Optional[str] - Version introduced
+- `authors`: List[str] - Contributors
+
+**Supporting Models**:
+- `ParameterDoc`: name, type, description, optional, default
+- `ReturnDoc`: type, description
+- `ExceptionDoc`: type, description
+
+#### Parser Implementations
+
+**C# XML Parser** (`code_analysis/analyzers/csharp.py`):
+- Collects `///` comment blocks
+- Parses XML structure with ElementTree
+- Extracts nested tags and attributes
+- Handles `<typeparam>` for generic types
+
+**JavaScript/TypeScript JSDoc Parser** (`code_analysis/analyzers/javascript.py`):
+- Regex-based tag extraction
+- Inline type parsing from `{Type}` syntax
+- Multi-line tag content handling
+- Optional parameter detection (`[name]` or `{Type=}`)
+
+**Python Docstring Parser** (`code_analysis/analyzers/python_docstring_parser.py`):
+- Auto-detects format (Google, NumPy, reST, Plain)
+- Section-based parsing for Google/NumPy
+- Field list parsing for reStructuredText
+- Merges with AST type hints (prefers AST types)
+
+**Ruby YARD Parser** (pre-existing in `code_analysis/analyzers/ruby.py`):
+- YARD tag parsing with type extraction
+- Supports complex types (generics, duck typing)
+- `@option` hash parameter documentation
+
+#### Documentation Metrics
+
+The `DocumentationExtractor` (`code_analysis/metrics/extractors/documentation.py`) provides:
+
+1. **documentation_coverage**: `(documented_items / total_items) * 100`
+   - Percentage of classes and functions with documentation
+2. **documentation_completeness**: `(complete_docs / documented_items) * 100`
+   - Percentage with full StructuredDocumentation (params + returns)
+3. **undocumented_items**: Total count without documentation
+4. **documented_items**: Total count with documentation
+5. **total_items**: Total classes + functions
+6. **undocumented_public_items**: Public APIs without docs
+
+**Integration**: Runs in metrics pipeline after LOC extractor, aggregates to codebase-level metrics.
+
+#### Usage Example
+
+```python
+from code_analysis.analyzers.csharp import CSharpAnalyzer
+from code_analysis.models import StructuredDocumentation
+
+# Parse C# file
+analyzer = CSharpAnalyzer('file.cs', code)
+classes = analyzer.extract_classes(analyzer.ast)
+
+# Access documentation
+for cls in classes:
+    if isinstance(cls.doc, StructuredDocumentation):
+        print(f"Class: {cls.name}")
+        print(f"Summary: {cls.doc.summary}")
+        print(f"Parameters: {cls.doc.parameters.keys()}")
+        for method in cls.methods:
+            if method.doc and isinstance(method.doc, StructuredDocumentation):
+                print(f"  Method: {method.name}")
+                print(f"    Params: {list(method.doc.parameters.keys())}")
+                if method.doc.returns:
+                    print(f"    Returns: {method.doc.returns.description}")
+```
+
+#### Configuration
+
+Documentation metrics thresholds in `metricsConfig.json`:
+
+```json
+{
+  "documentation_coverage": {
+    "min": 80,
+    "severity": { "warning": 70, "high": 50, "critical": 30 }
+  },
+  "documentation_completeness": {
+    "min": 70,
+    "severity": { "warning": 60, "high": 40, "critical": 20 }
+  }
+}
+```
+
+#### Testing
+
+- **C# XML**: 3 tests in `test_csharp_analyzer.py`
+- **JavaScript JSDoc**: 26 tests in `test_javascript_analyzer.py`
+- **TypeScript TSDoc**: 61 tests in `test_typescript_analyzer.py`
+- **Python Docstrings**: 43 tests (30 unit + 7 integration + 6 existing)
+- **Documentation Metrics**: 24 tests in `test_documentation_extractor.py`
+
+**Total**: 157+ tests covering documentation extraction.
 
 **Data Models** (`code_analysis/models.py`)
 - Pydantic models ensure structured, validated output:

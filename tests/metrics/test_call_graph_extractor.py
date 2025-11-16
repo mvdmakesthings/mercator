@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock
 
 from code_analysis.metrics.extractors.call_graph import CallGraphExtractor
-from code_analysis.models import ClassInfo, FieldInfo, FunctionInfo, MethodParameter
+from code_analysis.models import ClassInfo, FunctionInfo
 
 
 class TestCallGraphExtractor(unittest.TestCase):

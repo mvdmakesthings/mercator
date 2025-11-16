@@ -3,9 +3,7 @@ Tests for the Ruby analyzer implementation.
 Tests focus on Ruby-specific features like dynamic typing, instance variables, and modules.
 """
 
-import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
-from code_analysis.models import ClassInfo, FunctionInfo
 
 
 def test_ruby_analyzer_initialization():
@@ -1155,8 +1153,8 @@ end'''
     assert len(flyable.methods) == 1
 
 
-def test_module_mixins():
-    """Test extraction of classes with module includes/extends."""
+def test_module_mixins_namespace_tracking():
+    """Test that module includes/extends are properly tracked in namespace."""
     code = '''module Walkable
   def walk
     puts "Walking"

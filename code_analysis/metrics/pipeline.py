@@ -14,6 +14,7 @@ from analyzers and other components.
 """
 
 import logging
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from code_analysis.exceptions import ExtractorError
@@ -28,6 +29,35 @@ from code_analysis.metrics.registry import MetricsRegistry
 from code_analysis.models import ClassInfo, FunctionInfo
 
 logger = logging.getLogger(__name__)
+
+# Try to import find_project_root from git_utils (Track 1 dependency)
+# If not available, use fallback implementation
+try:
+    from code_analysis.utils.git_utils import find_project_root
+except ImportError:
+    logger.debug("git_utils not available, using fallback for project_root")
+
+    def find_project_root(filepath: str) -> str:
+        """
+        Fallback implementation for finding project root.
+
+        This is a temporary implementation until Track 1 git_utils is available.
+        Simply returns the parent directory of the file.
+
+        Args:
+            filepath: Path to the file
+
+        Returns:
+            Parent directory path
+        """
+        try:
+            path = Path(filepath).resolve()
+            if path.is_file():
+                return str(path.parent)
+            return str(path)
+        except Exception:
+            # If any error occurs, just return filepath as-is
+            return filepath if filepath else "."
 
 
 class MetricsPipeline:
@@ -91,7 +121,20 @@ class MetricsPipeline:
         """
         metrics: Dict[str, Any] = {}
         errors: List[str] = []
-        context: Dict[str, Any] = {}
+
+        # Initialize context with file_path and project_root
+        project_root = None
+        if filepath:
+            try:
+                project_root = find_project_root(filepath)
+            except Exception as e:
+                logger.debug(f"Failed to find project root for {filepath}: {e}")
+                project_root = None
+
+        context: Dict[str, Any] = {
+            "file_path": filepath,
+            "project_root": project_root,
+        }
 
         # Get all registered extractors
         extractors = MetricsRegistry.get_all()

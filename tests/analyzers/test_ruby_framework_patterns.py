@@ -17,7 +17,6 @@ from code_analysis.analyzers.ruby import RubyAnalyzer
 from code_analysis.analyzers.ruby_decorator_patterns import (
     RubyFrameworkPatternDetector,
     FrameworkPatternInfo,
-    FrameworkPatternsResult,
 )
 
 

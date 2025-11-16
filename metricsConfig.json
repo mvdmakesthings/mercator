@@ -22,6 +22,39 @@
       },
       "description": "The total cyclomatic complexity summed across all classes in the codebase."
     },
+    "avg_cognitive_complexity": {
+      "min": 1,
+      "max": 10,
+      "type": "average",
+      "severity": {
+        "warning": 15,
+        "high": 25,
+        "critical": 50
+      },
+      "description": "The average cognitive complexity of all methods based on the SonarSource standard, measuring code understandability by accounting for nesting depth and control flow."
+    },
+    "max_cognitive_complexity": {
+      "min": 1,
+      "max": 15,
+      "type": "total",
+      "severity": {
+        "warning": 25,
+        "high": 40,
+        "critical": 60
+      },
+      "description": "The maximum cognitive complexity found in any single method, identifying the most complex function in the codebase."
+    },
+    "high_cognitive_functions_count": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "description": "The count of functions with cognitive complexity exceeding 15 (SonarQube threshold), indicating functions that need refactoring."
+    },
     "avg_method_length": {
       "min": 5,
       "max": 20,
@@ -464,10 +497,805 @@
         "critical": 100
       },
       "description": "The highest response for a class (RFC) value found in any class."
+    },
+    "documentation_coverage": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 70,
+        "high": 50,
+        "critical": 30
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of classes and functions that have documentation"
+    },
+    "documentation_completeness": {
+      "min": 70,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of documented items that have complete structured documentation (parameters, returns, exceptions)"
+    },
+    "undocumented_public_items": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 20,
+        "high": 50,
+        "critical": 100
+      },
+      "higherIsBetter": false,
+      "description": "Number of public classes and methods without documentation"
+    },
+    "type_coverage_overall": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Overall type coverage percentage (parameters + return types)"
+    },
+    "type_coverage_params": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of function parameters with type hints"
+    },
+    "type_coverage_returns": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of functions with return type annotations"
+    },
+    "any_type_usage": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 50
+      },
+      "higherIsBetter": false,
+      "description": "Count of Any/any/unknown type usage (escape hatches)"
+    },
+    "identifier_quality_score": {
+      "min": 70,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 60,
+        "high": 50,
+        "critical": 40
+      },
+      "higherIsBetter": true,
+      "description": "Composite score (0-100) measuring identifier naming quality based on meaningfulness, length appropriateness, and convention consistency"
+    },
+    "todo_comment_ratio": {
+      "min": 0,
+      "max": 10,
+      "type": "percentage",
+      "severity": {
+        "warning": 15,
+        "high": 25,
+        "critical": 40
+      },
+      "higherIsBetter": false,
+      "description": "Percentage of comments that are TODO/FIXME/HACK markers, indicating technical debt and unfinished work"
+    },
+    "commented_code_lines": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 20
+      },
+      "higherIsBetter": false,
+      "description": "Total number of lines containing commented-out code (dead code that should be removed)"
+    },
+    "fstring_usage_percent": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 60,
+        "high": 40,
+        "critical": 20
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of string formatting using f-strings (Python) or template literals (JavaScript/TypeScript), indicating use of modern, readable string formatting"
+    },
+    "async_functions": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of async/await functions in Python, indicating adoption of asynchronous programming patterns"
+    },
+    "dataclass_usage": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of @dataclass decorators in Python, indicating use of modern data container patterns"
+    },
+    "pattern_matching": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of match/case statements (Python 3.10+), indicating use of structural pattern matching"
+    },
+    "walrus_operator": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of walrus operator (:=) usage (Python 3.8+), indicating use of assignment expressions"
+    },
+    "context_managers": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of with statements, indicating proper resource management patterns"
+    },
+    "total_comprehensions": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Total count of list/dict/set comprehensions and generator expressions, indicating use of Pythonic iteration patterns"
+    },
+    "arrow_function_usage": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of arrow function expressions (=>), indicating use of modern JavaScript syntax"
+    },
+    "const_let_ratio": {
+      "min": 80,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 75,
+        "high": 60,
+        "critical": 40
+      },
+      "higherIsBetter": true,
+      "description": "Percentage of variable declarations using const/let vs var, indicating modern JavaScript practices"
+    },
+    "async_await_usage": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of async functions and await expressions, indicating use of modern asynchronous patterns"
+    },
+    "destructuring_usage": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of object and array destructuring patterns, indicating use of modern JavaScript syntax"
+    },
+    "optional_chaining": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of optional chaining (?.) operator usage, indicating safe property access patterns"
+    },
+    "spread_operator": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of spread operator (...) usage in arrays, objects, and function parameters"
+    },
+    "safe_navigation": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of safe navigation (&.) operator usage (Ruby 2.3+), indicating null-safe method chaining"
+    },
+    "symbol_to_proc": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of symbol-to-proc (&:) usage, indicating concise Ruby block syntax"
+    },
+    "keyword_args": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of keyword argument parameters, indicating use of named parameters for readability"
+    },
+    "endless_methods": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of endless method definitions (Ruby 3.0+), indicating use of concise method syntax"
+    },
+    "modernization_score": {
+      "min": 70,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 60,
+        "high": 50,
+        "critical": 40
+      },
+      "higherIsBetter": true,
+      "description": "Weighted score (0-100) measuring adoption of modern language features across Python, JavaScript/TypeScript, and Ruby"
+    },
+    "total_dependencies": {
+      "min": 0,
+      "max": 100,
+      "type": "total",
+      "severity": {
+        "warning": 200,
+        "high": 300,
+        "critical": 500
+      },
+      "higherIsBetter": false,
+      "description": "Total number of package dependencies across all ecosystems"
+    },
+    "outdated_dependencies": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 20
+      },
+      "higherIsBetter": false,
+      "description": "Number of dependencies behind their latest available version"
+    },
+    "vulnerable_dependencies": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Number of dependencies with known security vulnerabilities (CVEs)"
+    },
+    "critical_vulnerabilities": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 2,
+        "critical": 3
+      },
+      "higherIsBetter": false,
+      "description": "Number of critical severity vulnerabilities (CVSS 9.0-10.0)"
+    },
+    "high_vulnerabilities": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of high severity vulnerabilities (CVSS 7.0-8.9)"
+    },
+    "medium_vulnerabilities": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 40
+      },
+      "higherIsBetter": false,
+      "description": "Number of medium severity vulnerabilities (CVSS 4.0-6.9)"
+    },
+    "low_vulnerabilities": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 20,
+        "high": 40,
+        "critical": 80
+      },
+      "higherIsBetter": false,
+      "description": "Number of low severity vulnerabilities (CVSS 0.1-3.9)"
+    },
+    "dependency_health_score": {
+      "min": 80,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 70,
+        "high": 50,
+        "critical": 30
+      },
+      "higherIsBetter": true,
+      "description": "Composite dependency health score (0-100) based on vulnerabilities and outdated packages"
+    },
+    "python_dependencies": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": false,
+      "description": "Number of Python (PyPI) package dependencies"
+    },
+    "javascript_dependencies": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": false,
+      "description": "Number of JavaScript/TypeScript (npm) package dependencies"
+    },
+    "ruby_dependencies": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": false,
+      "description": "Number of Ruby (RubyGems) package dependencies"
+    },
+    "total_secrets_found": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Total number of hardcoded secrets detected in code (API keys, passwords, tokens, private keys)"
+    },
+    "critical_secrets": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 2,
+        "critical": 3
+      },
+      "higherIsBetter": false,
+      "description": "Number of critical severity secrets (AWS keys, private keys, production credentials)"
+    },
+    "high_confidence_secrets": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Secrets detected with high confidence (>70% certainty, likely true positives)"
+    },
+    "avg_secret_entropy": {
+      "min": 0,
+      "max": 4.0,
+      "type": "average",
+      "severity": {
+        "warning": 4.5,
+        "high": 5.0,
+        "critical": 5.5
+      },
+      "higherIsBetter": false,
+      "description": "Average Shannon entropy of detected secrets (higher entropy indicates truly random/secure values)"
+    },
+    "high_entropy_secrets": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Number of secrets with high entropy (>4.0), indicating likely cryptographic material"
+    },
+    "test_count": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Total number of test functions in test files"
+    },
+    "avg_assertions_per_test": {
+      "min": 2,
+      "max": 5,
+      "type": "average",
+      "severity": {
+        "warning": [1, 7],
+        "high": [0, 10],
+        "critical": [0, 15]
+      },
+      "higherIsBetter": true,
+      "description": "Average number of assertions per test (ideal: 2-5). Tests with too few assertions may not verify behavior; tests with too many should be split."
+    },
+    "tests_without_assertions": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests with no assertions (ineffective tests that don't verify anything)"
+    },
+    "tests_with_excessive_assertions": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests with more than 5 assertions (should be split into multiple focused tests)"
+    },
+    "test_empty_catch": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 3,
+        "critical": 5
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests with empty exception handlers (swallowing errors, hiding failures)"
+    },
+    "test_sleep_statements": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests using sleep/wait statements (slow, flaky tests - use mocks/stubs instead)"
+    },
+    "test_conditional_logic": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of tests with conditional logic (if/else statements reduce test determinism)"
+    },
+    "sqale_debt_minutes": {
+      "min": 0,
+      "max": 60,
+      "type": "total",
+      "severity": {
+        "warning": 120,
+        "high": 300,
+        "critical": 600
+      },
+      "higherIsBetter": false,
+      "description": "Total technical debt in minutes (SQALE remediation time to fix all quality issues)"
+    },
+    "sqale_debt_ratio": {
+      "min": 0,
+      "max": 5,
+      "type": "percentage",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 50
+      },
+      "higherIsBetter": false,
+      "description": "Technical debt as percentage of development cost (SQALE debt ratio). Rating: A<=5%, B<=10%, C<=20%, D<=50%, E>50%"
+    },
+    "file_churn_6months": {
+      "min": 0,
+      "max": 20,
+      "type": "total",
+      "severity": {
+        "warning": 30,
+        "high": 50,
+        "critical": 100
+      },
+      "higherIsBetter": false,
+      "description": "Number of commits to file in last 6 months. High churn may indicate unstable requirements, bug-prone code, or active development."
+    },
+    "contributor_count": {
+      "min": 2,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 0,
+        "critical": 15
+      },
+      "higherIsBetter": true,
+      "description": "Number of unique contributors who modified the file. Low count indicates knowledge silos, high count may indicate complex or critical code."
+    },
+    "file_age_days": {
+      "min": 0,
+      "max": 1825,
+      "type": "total",
+      "severity": {
+        "warning": 3650,
+        "high": 5475,
+        "critical": 7300
+      },
+      "higherIsBetter": false,
+      "description": "File age in days since first commit. Very old files may be stable legacy code or forgotten technical debt."
+    },
+    "commits_last_30days": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 15,
+        "critical": 25
+      },
+      "higherIsBetter": false,
+      "description": "Number of commits to file in last 30 days. High recent activity may indicate current development focus or bug fixing cycles."
+    },
+    "hotspot_score": {
+      "min": 0,
+      "max": 30,
+      "type": "average",
+      "severity": {
+        "warning": 50,
+        "high": 70,
+        "critical": 85
+      },
+      "higherIsBetter": false,
+      "description": "Hotspot score (0-100) combining complexity and churn. Formula: (normalized_complexity × normalized_churn) × 100. Score >70 indicates critical hotspot requiring immediate refactoring."
+    },
+    "temporal_coupling_pairs": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 50
+      },
+      "higherIsBetter": false,
+      "description": "Number of file pairs that change together frequently (>10 co-changes in 6 months). Indicates hidden dependencies, cross-cutting concerns, or architectural boundaries that should be formalized. High values suggest architectural issues."
+    },
+    "total_security_findings": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 10,
+        "critical": 20
+      },
+      "higherIsBetter": false,
+      "description": "Total number of security vulnerabilities detected by SAST tools (Bandit for Python, ESLint Security for JavaScript/TypeScript). Includes SQL injection, command injection, code injection, hardcoded credentials, weak cryptography, and other OWASP Top 10 vulnerabilities."
+    },
+    "critical_findings": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 1,
+        "high": 2,
+        "critical": 3
+      },
+      "higherIsBetter": false,
+      "description": "Number of critical severity security findings (AWS keys, private keys, production credentials, SQL injection). Require immediate remediation before deployment."
+    },
+    "high_severity_findings": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 3,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of high severity security findings (command injection, code injection, weak cryptography). Should be fixed before next release."
+    },
+    "medium_severity_findings": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 40
+      },
+      "higherIsBetter": false,
+      "description": "Number of medium severity security findings. Should be addressed in upcoming sprints."
+    },
+    "low_severity_findings": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 20,
+        "high": 40,
+        "critical": 80
+      },
+      "higherIsBetter": false,
+      "description": "Number of low severity security findings. Can be addressed as part of regular maintenance."
+    },
+    "high_confidence_findings": {
+      "min": 0,
+      "max": 0,
+      "type": "total",
+      "severity": {
+        "warning": 3,
+        "high": 5,
+        "critical": 10
+      },
+      "higherIsBetter": false,
+      "description": "Number of high confidence security findings (low false positive rate). These should be prioritized for remediation."
+    },
+    "security_score": {
+      "min": 80,
+      "max": 100,
+      "type": "average",
+      "severity": {
+        "warning": 70,
+        "high": 50,
+        "critical": 30
+      },
+      "higherIsBetter": true,
+      "description": "Composite security score (0-100) based on SAST findings. Score decreases based on severity: -20 per critical, -10 per high, -5 per medium, -2 per low. Higher is better."
     }
   },
   "weights": {
-    "avg_cyclomatic_complexity": 10,
+    "avg_cyclomatic_complexity": 3,
+    "avg_cognitive_complexity": 10,
+    "max_cognitive_complexity": 5,
+    "high_cognitive_functions_count": 7,
     "loc": 8,
     "avg_cbo": 9,
     "avg_lcom": 8,
@@ -492,6 +1320,68 @@
     "max_fan_out": 6,
     "avg_fan_out": 5,
     "max_method_length": 7,
-    "sloc": 8
+    "sloc": 8,
+    "documentation_coverage": 8,
+    "documentation_completeness": 5,
+    "type_coverage_overall": 9,
+    "type_coverage_params": 7,
+    "type_coverage_returns": 7,
+    "any_type_usage": 6,
+    "identifier_quality_score": 6,
+    "todo_comment_ratio": 3,
+    "commented_code_lines": 2,
+    "fstring_usage_percent": 2,
+    "async_functions": 3,
+    "dataclass_usage": 3,
+    "pattern_matching": 2,
+    "walrus_operator": 1,
+    "context_managers": 2,
+    "total_comprehensions": 2,
+    "arrow_function_usage": 3,
+    "const_let_ratio": 7,
+    "async_await_usage": 3,
+    "destructuring_usage": 2,
+    "optional_chaining": 2,
+    "spread_operator": 2,
+    "safe_navigation": 2,
+    "symbol_to_proc": 2,
+    "keyword_args": 2,
+    "endless_methods": 2,
+    "modernization_score": 10,
+    "total_dependencies": 3,
+    "outdated_dependencies": 6,
+    "vulnerable_dependencies": 10,
+    "critical_vulnerabilities": 10,
+    "high_vulnerabilities": 9,
+    "medium_vulnerabilities": 7,
+    "low_vulnerabilities": 4,
+    "dependency_health_score": 10,
+    "python_dependencies": 1,
+    "javascript_dependencies": 1,
+    "ruby_dependencies": 1,
+    "total_secrets_found": 10,
+    "critical_secrets": 10,
+    "high_confidence_secrets": 8,
+    "avg_assertions_per_test": 6,
+    "tests_without_assertions": 8,
+    "tests_with_excessive_assertions": 4,
+    "test_empty_catch": 5,
+    "test_sleep_statements": 6,
+    "test_conditional_logic": 5,
+    "sqale_debt_minutes": 8,
+    "sqale_debt_ratio": 10,
+    "file_churn_6months": 7,
+    "contributor_count": 5,
+    "file_age_days": 3,
+    "commits_last_30days": 6,
+    "hotspot_score": 10,
+    "temporal_coupling_pairs": 9,
+    "total_security_findings": 10,
+    "critical_findings": 10,
+    "high_severity_findings": 9,
+    "medium_severity_findings": 7,
+    "low_severity_findings": 4,
+    "high_confidence_findings": 8,
+    "security_score": 10
   }
 }

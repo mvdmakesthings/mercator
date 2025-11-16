@@ -8,10 +8,8 @@ including vocabulary, length, volume, difficulty, and effort.
 import math
 from unittest.mock import Mock
 
-import pytest
 
 from code_analysis.metrics.extractors.halstead import HalsteadExtractor
-from code_analysis.models import ClassInfo, FunctionInfo
 
 
 class TestHalsteadExtractor:

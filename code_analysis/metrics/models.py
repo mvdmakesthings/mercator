@@ -22,7 +22,7 @@ class MetricConfig(BaseModel):
         max: Maximum acceptable value
         type: Metric type (average, total, or percentage)
         severity: Dict mapping severity levels to threshold values
-        higher_is_better: Whether higher values indicate better quality
+        higherIsBetter: Whether higher values indicate better quality
         description: Human-readable description of the metric
     """
 
@@ -34,7 +34,7 @@ class MetricConfig(BaseModel):
     severity: Dict[str, Union[float, List[float]]] = Field(
         ..., description="Severity thresholds (warning, high, critical)"
     )
-    higher_is_better: bool = Field(
+    higherIsBetter: bool = Field(
         default=False,
         alias="higherIsBetter",
         description="Whether higher values are better",

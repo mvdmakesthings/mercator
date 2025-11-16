@@ -5,7 +5,6 @@ This module tests the cyclomatic complexity calculation,
 focusing on edge cases and aggregation logic.
 """
 
-import pytest
 
 from code_analysis.metrics.extractors.cyclomatic import CyclomaticComplexityExtractor
 from code_analysis.models import ClassInfo, FunctionInfo

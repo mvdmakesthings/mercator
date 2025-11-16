@@ -5,22 +5,26 @@ Analyzer for Python source files.
 from typing import Any, List, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer
+from code_analysis.analyzers.python_docstring_parser import PythonDocstringParser
 from code_analysis.analyzers.utils import (
     ClassExtractionConfig,
     ClassInfoBuilder,
     FieldExtractor,
 )
 from code_analysis.models import (
+    AnyDocumentation,
     ClassInfo,
     Documentation,
     FieldInfo,
     FunctionInfo,
+    ParameterDoc,
+    StructuredDocumentation,
 )
 
 # Python parameter extraction configuration
 PYTHON_PARAM_CONFIG = {
     "param_list_types": ["parameters"],
-    "param_node_types": ["identifier", "default_parameter", "typed_parameter"],
+    "param_node_types": ["identifier", "default_parameter", "typed_parameter", "typed_default_parameter"],
     "name_node_types": ["identifier"],
     "type_node_types": ["type"],
     "default_node_types": ["default_parameter"],
@@ -214,10 +218,13 @@ class PythonAnalyzer(BaseAnalyzer):
                             deps.append(module)
                         break
 
-    def get_documentation(self, node, siblings, idx) -> Optional[Documentation]:
+    def get_documentation(self, node, siblings, idx) -> Optional[AnyDocumentation]:
         """
-        Extract documentation for a Python node. In Python, docstrings come after
-        the definition, not before like in many other languages.
+        Extract documentation for a Python node, supporting structured docstrings.
+
+        Parses Google, NumPy, and reStructuredText docstring formats and extracts
+        structured documentation including parameters, returns, and exceptions.
+        Merges type information from AST type hints with docstring types.
 
         Args:
             node: AST node
@@ -225,7 +232,8 @@ class PythonAnalyzer(BaseAnalyzer):
             idx: Index of the node in its siblings list
 
         Returns:
-            Documentation object if found, None otherwise
+            StructuredDocumentation for formatted docstrings, Documentation for
+            simple text, or None if no documentation found
         """
         if not self.config.extract_documentation:
             return None
@@ -242,8 +250,19 @@ class PythonAnalyzer(BaseAnalyzer):
                             if string_child and self.get_node_type(string_child) == "string":
                                 docstring = self.get_text(string_child)
                                 # Clean up quotes and indentation
-                                docstring = docstring.strip('"""').strip("'''").strip()
-                                return Documentation(summary=docstring)
+                                docstring = self._clean_docstring(docstring)
+
+                                # Try to parse as structured docstring
+                                parser = PythonDocstringParser()
+                                structured_doc = parser.parse(docstring)
+
+                                if structured_doc:
+                                    # Merge with AST type hints if available
+                                    self._merge_type_hints(node, structured_doc)
+                                    return structured_doc
+                                else:
+                                    # Return simple documentation
+                                    return Documentation(summary=docstring)
 
         # Fallback to looking at comments
         if idx > 0 and self.get_node_type(siblings[idx - 1]) == "comment":
@@ -251,6 +270,137 @@ class PythonAnalyzer(BaseAnalyzer):
             return Documentation(summary=summary)
 
         return None
+
+    def _clean_docstring(self, docstring: str) -> str:
+        """
+        Clean a raw docstring by removing quotes and normalizing indentation.
+
+        Args:
+            docstring: Raw docstring text with quotes
+
+        Returns:
+            Cleaned docstring text
+        """
+        # Remove triple quotes
+        docstring = docstring.strip()
+        if docstring.startswith('"""') or docstring.startswith("'''"):
+            docstring = docstring[3:]
+        if docstring.endswith('"""') or docstring.endswith("'''"):
+            docstring = docstring[:-3]
+
+        # Split into lines and find minimum indentation
+        lines = docstring.split("\n")
+        if not lines:
+            return ""
+
+        # Remove leading/trailing blank lines
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        while lines and not lines[-1].strip():
+            lines.pop()
+
+        if not lines:
+            return ""
+
+        # Find minimum indentation (excluding first line which may not be indented)
+        min_indent_val = float("inf")
+        for _, line in enumerate(lines[1:], start=1):
+            if line.strip():  # Only consider non-empty lines
+                indent = len(line) - len(line.lstrip())
+                min_indent_val = min(min_indent_val, indent)
+
+        # If no indented lines found, use 0
+        min_indent: int = 0 if min_indent_val == float("inf") else int(min_indent_val)
+
+        # Remove common indentation
+        cleaned_lines = [lines[0]]  # First line keeps its formatting
+        for line in lines[1:]:
+            if line.strip():
+                cleaned_lines.append(line[min_indent:])
+            else:
+                cleaned_lines.append("")
+
+        return "\n".join(cleaned_lines).strip()
+
+    def _merge_type_hints(self, node, structured_doc: StructuredDocumentation) -> None:
+        """
+        Merge AST type hints into structured documentation parameters.
+
+        If a function has type annotations in its signature, prefer those over
+        types extracted from docstrings.
+
+        Args:
+            node: Function/method AST node
+            structured_doc: StructuredDocumentation to update with type hints
+        """
+        # Extract parameters from AST
+        ast_params = {}
+        for child in self.get_node_children(node):
+            if self.get_node_type(child) == "parameters":
+                for param_child in self.get_node_children(child):
+                    param_type = self.get_node_type(param_child)
+
+                    if param_type == "typed_parameter":
+                        # Extract parameter name and type
+                        param_name = None
+                        param_type_str = None
+
+                        for typed_child in self.get_node_children(param_child):
+                            child_type = self.get_node_type(typed_child)
+                            if child_type == "identifier":
+                                param_name = self.get_text(typed_child)
+                            elif child_type == "type":
+                                param_type_str = self.get_text(typed_child)
+
+                        if param_name:
+                            ast_params[param_name] = param_type_str
+
+                    elif param_type == "default_parameter":
+                        # May have a typed_parameter inside
+                        for default_child in self.get_node_children(param_child):
+                            if self.get_node_type(default_child) == "typed_parameter":
+                                param_name = None
+                                param_type_str = None
+
+                                for typed_child in self.get_node_children(default_child):
+                                    child_type = self.get_node_type(typed_child)
+                                    if child_type == "identifier":
+                                        param_name = self.get_text(typed_child)
+                                    elif child_type == "type":
+                                        param_type_str = self.get_text(typed_child)
+
+                                if param_name:
+                                    ast_params[param_name] = param_type_str
+
+                    elif param_type == "identifier":
+                        # Simple parameter without type hint
+                        param_name = self.get_text(param_child)
+                        ast_params[param_name] = None
+
+        # Merge AST type hints into documentation parameters
+        for param_name, ast_type in ast_params.items():
+            if param_name in structured_doc.parameters:
+                # Prefer AST type over docstring type if available
+                if ast_type:
+                    structured_doc.parameters[param_name].type = ast_type
+            elif param_name not in ("self", "cls"):
+                # Parameter has type hint but no documentation
+                # Add minimal parameter doc with type
+                structured_doc.parameters[param_name] = ParameterDoc(
+                    name=param_name,
+                    type=ast_type,
+                    description="",
+                )
+
+        # Extract return type from AST
+        for child in self.get_node_children(node):
+            if self.get_node_type(child) == "type":
+                # This is the return type annotation
+                return_type_str = self.get_text(child)
+                if structured_doc.returns:
+                    # Prefer AST type over docstring type
+                    structured_doc.returns.type = return_type_str
+                # Note: We don't create a return doc if it doesn't exist in docstring
 
 
     def extract_fields_from_init(self, init_node) -> List[FieldInfo]:

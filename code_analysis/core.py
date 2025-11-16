@@ -5,7 +5,6 @@ This module provides a programmatic API for running code analysis from other Pyt
 """
 import json
 import logging
-import os
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -14,7 +13,6 @@ from typing import Callable, Dict, List, Optional, Protocol, Tuple, Union
 
 from code_analysis.config import AnalysisConfig
 from code_analysis.exceptions import (
-    AnalysisError,
     AnalyzerError,
     ConfigurationError,
     FileAnalysisError,
@@ -356,7 +354,12 @@ def create_analysis_summary(
             # Metrics calculation can fail in many ways (missing data, calculation errors, etc.)
             # Analysis should continue with empty metrics rather than failing entirely.
             error_msg = f"Failed to calculate codebase metrics: {str(e)}"
-            logging.error("Error in metric calculation: %s\nMetrics list was: %s", str(e), file_metrics_list, exc_info=True)
+            logging.error(
+                "Error in metric calculation: %s\nMetrics list was: %s",
+                str(e),
+                file_metrics_list,
+                exc_info=True,
+            )
             # Append the error to the passed in errors list
             errors.append(error_msg)
             # Create empty metrics result to avoid None

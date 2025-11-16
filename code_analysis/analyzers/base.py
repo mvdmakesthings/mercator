@@ -7,13 +7,15 @@ It defines common functionality and interfaces that all analyzers should impleme
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Generator, List, Optional, Tuple, TypeVar
+from typing import Any, Generator, List, Optional, Tuple
+
+from tree_sitter import Node
 
 from code_analysis.ast_parser import ASTParser, get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
 
 # Import Metrics v2.0 system
-from code_analysis.metrics import MetricsPipeline, MetricsRegistry
+from code_analysis.metrics import MetricsPipeline
 
 # NOTE: Extractor registration has been moved to code_analysis.metrics.registration
 # to avoid module-level side effects. The CLI and tests explicitly call
@@ -26,10 +28,10 @@ from code_analysis.models import (
     FileAnalysisResult,
     FunctionInfo,
     MethodParameter,
+    StructuredDocumentation,
 )
 
-# Type variable for AST nodes - specific type depends on the parser used
-Node = TypeVar('Node')
+# Node type is imported from tree_sitter
 NodeContext = Tuple[Node, List[Node], int, Optional[str]]
 
 
@@ -245,19 +247,19 @@ class BaseAnalyzer(ABC):
         """
         raise NotImplementedError
 
-    def extract_classes(self, root: Node) -> List[ClassInfo]:
+    def extract_classes(self, _root: Node) -> List[ClassInfo]:
         """
         Extract class information from the AST.
-        
+
         Args:
-            root: Root node of the AST
-            
+            _root: Root node of the AST
+
         Returns:
             List of ClassInfo objects
         """
         return []  # Default implementation - override in subclasses
 
-    def extract_functions(self, root: Node) -> List[FunctionInfo]:
+    def extract_functions(self, _root: Node) -> List[FunctionInfo]:
         """
         Extract function information from the AST.
         
@@ -288,17 +290,17 @@ class BaseAnalyzer(ABC):
         Returns:
             Source text corresponding to the node
         """
-        return self.code[node.start_byte:node.end_byte]  # type: ignore[attr-defined]
+        return self.code[node.start_byte:node.end_byte]
 
-    def get_documentation(self, node: Node, siblings: List[Node], idx: int) -> Optional[Documentation]:
+    def get_documentation(self, _node: Node, siblings: List[Node], idx: int) -> Documentation | StructuredDocumentation | None:
         """
         Extract documentation for a node.
-        
+
         Args:
-            node: AST node
+            _node: AST node (not used in default implementation)
             siblings: List of sibling nodes
             idx: Index of the node in its siblings list
-            
+
         Returns:
             Documentation object if found, None otherwise
         """
@@ -306,7 +308,7 @@ class BaseAnalyzer(ABC):
             return None
 
         # Look for preceding comment
-        if idx > 0 and siblings[idx - 1].type == "comment":  # type: ignore[attr-defined]
+        if idx > 0 and siblings[idx - 1].type == "comment":
             summary = self.get_text(siblings[idx - 1]).strip()
             return Documentation(summary=summary)
         return None
@@ -345,10 +347,10 @@ class BaseAnalyzer(ABC):
         yield (node, siblings, idx, namespace)
 
         # Recursively walk children
-        for child_idx, child in enumerate(node.children):  # type: ignore[attr-defined]
+        for child_idx, child in enumerate(node.children):
             yield from self.walk_ast(
                 node=child,
-                siblings=node.children,  # type: ignore[attr-defined]
+                siblings=node.children,
                 idx=child_idx,
                 namespace=namespace,
                 depth=depth + 1
@@ -613,7 +615,6 @@ class BaseAnalyzer(ABC):
             This is a basic implementation. Subclasses should override for
             language-specific field patterns (e.g., C# properties, Python class variables).
         """
-        from code_analysis.ast_node_types import IDENTIFIER_NODE_TYPES
 
         if field_node_types is None:
             field_node_types = ["field_declaration", "property_declaration", "variable_declaration"]

@@ -5,7 +5,6 @@ This module tests the maintainability index calculation,
 focusing on error handling and edge cases.
 """
 
-import pytest
 
 from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
 

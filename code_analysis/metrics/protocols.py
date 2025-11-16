@@ -72,7 +72,7 @@ class MetricExtractor(Protocol):
             >>> print(result)
             {'cyclomatic_complexity': 5, 'max_cyclomatic_complexity': 8}
         """
-        pass
+        ...
 
 
 class MetricAggregator(Protocol):
@@ -104,4 +104,4 @@ class MetricAggregator(Protocol):
             >>> print(result)
             {'total_loc': 1000, 'avg_loc': 100, 'max_loc': 250}
         """
-        pass
+        ...

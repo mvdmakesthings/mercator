@@ -92,34 +92,82 @@ class FanInOutExtractor:
             - avg_fan_out: Average fan-out value
         """
         # Validate inputs
+        if not self._validate_inputs(code, classes, functions, context):
+            return self._empty_metrics()
+
+        # Extract call graphs from context
+        call_graph, reverse_call_graph = self._extract_call_graphs(context)
+
+        # Handle empty graphs
+        if not call_graph:
+            return self._empty_metrics()
+
+        # Calculate fan-in and fan-out metrics
+        return self._calculate_fan_metrics(call_graph, reverse_call_graph)
+
+    def _validate_inputs(
+        self,
+        code: str,
+        classes: List[ClassInfo],
+        functions: List[FunctionInfo],
+        context: Optional[Dict[str, Any]],
+    ) -> bool:
+        """
+        Validate input parameters.
+
+        Args:
+            code: Source code string
+            classes: Extracted class information
+            functions: Extracted function information
+            context: Context dictionary
+
+        Returns:
+            True if inputs are valid, False otherwise
+        """
         validate_code_string(code)
         validate_class_list(classes)
         validate_function_list(functions)
 
-        # Validate context and return empty result if invalid
-        if not validate_context(context, ["call_graph"]):
-            return create_empty_metrics_result(
-                ["max_fan_in", "avg_fan_in", "max_fan_out", "avg_fan_out"]
-            )
+        return validate_context(context, ["call_graph"])
 
-        # After validation, context is guaranteed to be non-None
+    def _extract_call_graphs(
+        self, context: Optional[Dict[str, Any]]
+    ) -> tuple[Dict[str, List[str]], Dict[str, List[str]]]:
+        """
+        Extract call graph and reverse call graph from context.
+
+        Args:
+            context: Context dictionary from CallGraphExtractor
+
+        Returns:
+            Tuple of (call_graph, reverse_call_graph) dictionaries
+        """
         assert context is not None, "Context should not be None after validation"
 
-        # Extract call graphs from context (provided by CallGraphExtractor)
         call_graph = context.get("call_graph", {})
         reverse_call_graph = context.get("reverse_call_graph", {})
 
-        # Handle empty graphs
-        if not call_graph:
-            return create_empty_metrics_result(
-                ["max_fan_in", "avg_fan_in", "max_fan_out", "avg_fan_out"]
-            )
+        return call_graph, reverse_call_graph
 
-        # Calculate fan-out for each method in call_graph
-        # Only count methods that are actually defined/analyzed (keys in call_graph)
+    def _calculate_fan_metrics(
+        self,
+        call_graph: Dict[str, List[str]],
+        reverse_call_graph: Dict[str, List[str]],
+    ) -> Dict[str, Any]:
+        """
+        Calculate fan-in and fan-out metrics from call graphs.
+
+        Args:
+            call_graph: Dictionary mapping methods to their callees
+            reverse_call_graph: Dictionary mapping methods to their callers
+
+        Returns:
+            Dictionary with fan-in and fan-out metrics
+        """
         fan_out_values = []
         fan_in_values = []
 
+        # Calculate for each method in call graph
         for method in call_graph.keys():
             # Fan-out: number of methods this method calls
             callees = call_graph[method]
@@ -129,7 +177,7 @@ class FanInOutExtractor:
             callers = reverse_call_graph.get(method, [])
             fan_in_values.append(len(callers))
 
-        # Calculate max and avg using safe_divide
+        # Calculate max and averages
         max_fan_out = max(fan_out_values) if fan_out_values else 0
         avg_fan_out = safe_divide(sum(fan_out_values), len(fan_out_values))
 
@@ -142,3 +190,14 @@ class FanInOutExtractor:
             "max_fan_out": max_fan_out,
             "avg_fan_out": round(avg_fan_out, 2),
         }
+
+    def _empty_metrics(self) -> Dict[str, Any]:
+        """
+        Return empty metrics result when inputs are invalid or graphs are empty.
+
+        Returns:
+            Dictionary with all metrics set to 0
+        """
+        return create_empty_metrics_result(
+            ["max_fan_in", "avg_fan_in", "max_fan_out", "avg_fan_out"]
+        )

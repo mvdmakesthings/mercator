@@ -1,7 +1,8 @@
 """
 metrics_summary.py
 
-This module provides functions for formatting and displaying codebase metrics summaries for Mercator code analysis toolkit.
+This module provides functions for formatting and displaying codebase metrics summaries
+for Mercator code analysis toolkit.
 """
 import logging
 from typing import Any, Dict, List

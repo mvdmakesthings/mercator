@@ -5,9 +5,7 @@ Tests cover various constant types including strings, integers, floats,
 booleans, arrays, hashes, symbols, and nested constants.
 """
 
-import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
-from code_analysis.models import ClassInfo, ConstantInfo
 
 
 def test_simple_string_constant():

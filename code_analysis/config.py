@@ -3,7 +3,6 @@ import json
 import logging
 import os
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
 
@@ -164,11 +163,16 @@ class AnalysisConfig:
                     logging.debug("Metrics configuration validated against schema")
             except ImportError:
                 logging.debug("jsonschema not available, skipping validation")
-            except jsonschema.ValidationError as e:
-                from code_analysis.exceptions import ConfigurationError
-                raise ConfigurationError(f"Invalid metrics configuration: {e.message}") from e
-            except FileNotFoundError:
-                logging.debug("Schema file not found, skipping validation")
+            except Exception as e:
+                # Check if it's a ValidationError by checking the module name
+                if e.__class__.__module__ == 'jsonschema.exceptions' and e.__class__.__name__ == 'ValidationError':
+                    from code_analysis.exceptions import ConfigurationError
+                    raise ConfigurationError(f"Invalid metrics configuration: {str(e)}") from e
+                elif isinstance(e, FileNotFoundError):
+                    logging.debug("Schema file not found, skipping validation")
+                else:
+                    # Re-raise other unexpected exceptions
+                    raise
 
             return config_data  # type: ignore[no-any-return]
         except (json.JSONDecodeError, OSError) as e:

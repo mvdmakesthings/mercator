@@ -26,7 +26,7 @@ class MetricEvaluator:
         >>> config = MetricConfig(
         ...     min=0, max=10, type="average",
         ...     severity={"warning": 10, "high": 20, "critical": 30},
-        ...     higher_is_better=False,
+        ...     higherIsBetter=False,
         ...     description="Test metric"
         ... )
         >>> evaluator = MetricEvaluator()
@@ -109,7 +109,7 @@ class MetricEvaluator:
 
         # Handle standard threshold-based severity
         return self._evaluate_threshold_based_severity(
-            value, severity_config, config.higher_is_better
+            value, severity_config, config.higherIsBetter
         )
 
     def _is_range_based_severity(
@@ -165,7 +165,7 @@ class MetricEvaluator:
         self,
         value: float,
         severity_config: dict,
-        higher_is_better: bool,
+        higherIsBetter: bool,
     ) -> SeverityLevel:
         """
         Evaluate severity for standard threshold-based metrics.
@@ -173,7 +173,7 @@ class MetricEvaluator:
         Args:
             value: Metric value
             severity_config: Severity thresholds
-            higher_is_better: Whether higher values indicate better quality
+            higherIsBetter: Whether higher values indicate better quality
 
         Returns:
             Severity level
@@ -183,7 +183,7 @@ class MetricEvaluator:
         high = self._get_threshold_value(severity_config.get("high"))
         critical = self._get_threshold_value(severity_config.get("critical"))
 
-        if higher_is_better:
+        if higherIsBetter:
             # For "higher is better" metrics, reverse the logic
             # (lower values are worse)
             if critical is not None and value <= critical:
@@ -244,7 +244,7 @@ class MetricEvaluator:
         Returns:
             Human-readable message
         """
-        if config.higher_is_better:
+        if config.higherIsBetter:
             direction = "below"
             suggestion = "Consider improving this metric"
         else:

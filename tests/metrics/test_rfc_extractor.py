@@ -7,7 +7,6 @@ the number of methods that can execute in response to a message.
 
 from unittest.mock import Mock
 
-import pytest
 
 from code_analysis.metrics.extractors.rfc import RFCExtractor
 from code_analysis.models import ClassInfo, FunctionInfo

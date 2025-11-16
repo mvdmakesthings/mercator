@@ -5,17 +5,21 @@ This module provides explicit registration of all built-in metric extractors.
 It should be called once at application startup (via CLI) or in test setup.
 """
 import logging
-from typing import List, Optional
+from typing import List
 
 from code_analysis.metrics import MetricsRegistry
 from code_analysis.metrics.protocols import MetricExtractor
 from code_analysis.metrics.extractors import (
     APISurfaceExtractor,
+    BehavioralAnalysisExtractor,
     CBOExtractor,
     CallGraphExtractor,
+    CognitiveComplexityExtractor,
     CommentDensityExtractor,
     CyclomaticComplexityExtractor,
     DeadCodeExtractor,
+    DependencyHealthExtractor,
+    DocumentationExtractor,
     DuplicationExtractor,
     FanInOutExtractor,
     HalsteadExtractor,
@@ -23,8 +27,15 @@ from code_analysis.metrics.extractors import (
     LCOMExtractor,
     LocExtractor,
     MethodLengthExtractor,
+    ModernPatternsExtractor,
     NestingDepthExtractor,
+    ReadabilityExtractor,
     RFCExtractor,
+    SASTExtractor,
+    SecretDetectionExtractor,
+    SQALEExtractor,
+    TestQualityExtractor,
+    TypeSafetyExtractor,
 )
 from code_analysis.metrics.extractors.maintainability_index import (
     MaintainabilityIndexExtractor,
@@ -56,6 +67,9 @@ def register_default_extractors(force: bool = False) -> None:
         This function is idempotent - calling it multiple times without `force=True`
         will not register extractors twice.
     """
+    # JUSTIFICATION: Global state required for singleton registry pattern.
+    # This flag prevents duplicate registrations across module imports.
+    # See CLAUDE.md section "Understanding Dead Code Warnings" for details.
     global _EXTRACTORS_REGISTERED
 
     if _EXTRACTORS_REGISTERED and not force:
@@ -71,9 +85,11 @@ def register_default_extractors(force: bool = False) -> None:
         # Foundational metrics
         LocExtractor(),
         CommentDensityExtractor(),
+        DocumentationExtractor(),
 
         # Complexity metrics
         CyclomaticComplexityExtractor(),
+        CognitiveComplexityExtractor(),
         NestingDepthExtractor(),
         HalsteadExtractor(),
 
@@ -97,6 +113,25 @@ def register_default_extractors(force: bool = False) -> None:
         # Code quality metrics
         DuplicationExtractor(),
         DeadCodeExtractor(),
+        TypeSafetyExtractor(),
+        ReadabilityExtractor(),
+        ModernPatternsExtractor(),
+
+        # Dependency health metrics
+        DependencyHealthExtractor(),
+
+        # Security metrics
+        SecretDetectionExtractor(),
+        SASTExtractor(),
+
+        # Test quality metrics
+        TestQualityExtractor(),
+
+        # Technical debt metrics
+        SQALEExtractor(),
+
+        # Behavioral analysis metrics (depends on cognitive complexity)
+        BehavioralAnalysisExtractor(),
     ]
 
     # Register each extractor
@@ -109,8 +144,15 @@ def register_default_extractors(force: bool = False) -> None:
                 logger.debug(f"Registered extractor: {extractor.name}")
             else:
                 logger.debug(f"Extractor already registered: {extractor.name}")
-        except Exception as e:
-            logger.error(f"Failed to register extractor {extractor.name}: {e}")
+        except (TypeError, ValueError, AttributeError) as e:
+            # Catch specific errors from invalid extractor registration:
+            # - TypeError: Invalid extractor type or missing required attributes
+            # - ValueError: Invalid extractor name or dependencies
+            # - AttributeError: Missing name or depends_on attribute
+            logger.error(
+                f"Failed to register extractor {extractor.name}: {e}",
+                exc_info=True,
+            )
             raise
 
     _EXTRACTORS_REGISTERED = True
@@ -134,5 +176,7 @@ def reset_registration_state() -> None:
     This is primarily for testing purposes to allow re-registration
     after clearing the registry.
     """
+    # JUSTIFICATION: Global state modification needed for test isolation.
+    # Allows tests to re-register extractors without affecting other tests.
     global _EXTRACTORS_REGISTERED
     _EXTRACTORS_REGISTERED = False

@@ -6,7 +6,6 @@ and other security validation functions.
 """
 
 import os
-import tempfile
 from pathlib import Path
 
 import pytest

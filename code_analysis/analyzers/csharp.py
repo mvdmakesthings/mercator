@@ -5,15 +5,24 @@ This module provides functionality to analyze C# source code files.
 It extracts information about classes, methods, namespaces, and dependencies.
 """
 
-from typing import List, Optional
+import re
+import xml.etree.ElementTree as ET
+from typing import Dict, List, Optional
+from xml.etree.ElementTree import ParseError
 
 from code_analysis.analyzers.base import BaseAnalyzer, AnalyzerConfig
 from code_analysis.extractors.dependency_csharp import CSharpDependencyExtractor
 from code_analysis.models import (
+    AnyDocumentation,
     ClassInfo,
+    Documentation,
+    ExceptionDoc,
     FieldInfo,
     FunctionInfo,
     MethodParameter,
+    ParameterDoc,
+    ReturnDoc,
+    StructuredDocumentation,
 )
 
 # C# parameter extraction configuration
@@ -378,3 +387,215 @@ class CSharpAnalyzer(BaseAnalyzer):
             List of MethodParameter objects
         """
         return self._extract_parameters_generic(node, CSHARP_PARAM_CONFIG)
+
+    def get_documentation(self, node, siblings: List, idx: int) -> Optional[AnyDocumentation]:
+        """
+        Extract XML documentation comments for C# code elements.
+
+        C# uses XML documentation comments starting with /// for documenting
+        code elements. This method collects all preceding /// comments,
+        parses the XML structure, and extracts structured documentation.
+
+        Args:
+            node: AST node for the code element
+            siblings: List of sibling nodes
+            idx: Index of the node in siblings list
+
+        Returns:
+            StructuredDocumentation if XML doc comments found, Documentation for
+            simple comments, or None if no documentation
+        """
+        if not self.config.extract_documentation:
+            return None
+
+        # Collect all preceding comment lines that start with ///
+        doc_comments: List[str] = []
+        i = idx - 1
+        while i >= 0:
+            sibling = siblings[i]
+            if self.get_node_type(sibling) == "comment":
+                comment_text = self.get_text(sibling).strip()
+                if comment_text.startswith("///"):
+                    doc_comments.insert(0, comment_text)
+                    i -= 1
+                elif comment_text.startswith("//"):
+                    # Regular comment, not XML doc, stop here
+                    break
+                else:
+                    i -= 1
+            else:
+                # Non-comment node, stop looking
+                break
+
+        if not doc_comments:
+            return None
+
+        # Join all XML doc comments and parse
+        xml_text = "\n".join(doc_comments)
+        return self._parse_xml_doc_comment(xml_text)
+
+    def _parse_xml_doc_comment(self, comment_text: str) -> Optional[AnyDocumentation]:
+        """
+        Parse C# XML documentation comment and extract structured information.
+
+        Supports XML tags including:
+        - <summary>: Short description
+        - <remarks>: Detailed description
+        - <param name="x">: Parameter documentation
+        - <returns>: Return value documentation
+        - <exception cref="Type">: Exception documentation
+        - <example>: Code examples
+        - <seealso cref="..."/>: Related references
+
+        Args:
+            comment_text: Raw comment text with /// prefixes
+
+        Returns:
+            StructuredDocumentation if XML tags found, Documentation for simple
+            text, or None if parsing fails
+        """
+        try:
+            # Remove /// prefixes and clean up
+            lines = []
+            for line in comment_text.split("\n"):
+                line = line.strip()
+                if line.startswith("///"):
+                    line = line[3:].strip()
+                lines.append(line)
+
+            xml_content = "\n".join(lines)
+
+            # Try to wrap in a root element for parsing
+            wrapped_xml = f"<doc>{xml_content}</doc>"
+
+            try:
+                root = ET.fromstring(wrapped_xml)
+            except ParseError:
+                # If XML parsing fails, treat as simple documentation
+                # Extract just the text content
+                text = re.sub(r"<[^>]+>", "", xml_content).strip()
+                if text:
+                    return Documentation(summary=text)
+                return None
+
+            # Extract structured documentation
+            summary = None
+            details = None
+            parameters: Dict[str, ParameterDoc] = {}
+            returns = None
+            exceptions = []
+            examples = []
+            see_also = []
+
+            # Extract <summary> tag
+            summary_elem = root.find("summary")
+            if summary_elem is not None:
+                summary = self._extract_xml_text(summary_elem)
+
+            # Extract <remarks> tag for details
+            remarks_elem = root.find("remarks")
+            if remarks_elem is not None:
+                details = self._extract_xml_text(remarks_elem)
+
+            # Extract <param> tags
+            for param_elem in root.findall("param"):
+                param_name = param_elem.get("name")
+                if param_name:
+                    param_desc = self._extract_xml_text(param_elem)
+                    parameters[param_name] = ParameterDoc(
+                        name=param_name,
+                        description=param_desc
+                    )
+
+            # Extract <returns> tag
+            returns_elem = root.find("returns")
+            if returns_elem is not None:
+                return_desc = self._extract_xml_text(returns_elem)
+                returns = ReturnDoc(description=return_desc)
+
+            # Extract <exception> tags
+            for exception_elem in root.findall("exception"):
+                exception_type = exception_elem.get("cref", "Exception")
+                exception_desc = self._extract_xml_text(exception_elem)
+                exceptions.append(ExceptionDoc(
+                    type=exception_type,
+                    description=exception_desc
+                ))
+
+            # Extract <example> tags
+            for example_elem in root.findall("example"):
+                example_text = self._extract_xml_text(example_elem)
+                examples.append(example_text)
+
+            # Extract <seealso> tags
+            for seealso_elem in root.findall("seealso"):
+                cref = seealso_elem.get("cref")
+                if cref:
+                    see_also.append(cref)
+
+            # Extract <typeparam> as additional notes (for generic types)
+            typeparam_notes = []
+            for typeparam_elem in root.findall("typeparam"):
+                param_name = typeparam_elem.get("name")
+                param_desc = self._extract_xml_text(typeparam_elem)
+                if param_name and param_desc:
+                    typeparam_notes.append(f"Type parameter {param_name}: {param_desc}")
+
+            notes = "\n".join(typeparam_notes) if typeparam_notes else None
+
+            # If we have any structured content, return StructuredDocumentation
+            if parameters or returns or exceptions or examples or see_also or notes:
+                return StructuredDocumentation(
+                    summary=summary or "",
+                    details=details,
+                    parameters=parameters,
+                    returns=returns,
+                    exceptions=exceptions,
+                    examples=examples,
+                    see_also=see_also,
+                    notes=notes
+                )
+            # Otherwise, return simple Documentation
+            elif summary:
+                return Documentation(summary=summary, details=details)
+
+            return None
+
+        except Exception:  # pylint: disable=broad-except
+            # If anything goes wrong, fail gracefully
+            return None
+
+    def _extract_xml_text(self, element: ET.Element) -> str:
+        """
+        Extract text content from an XML element, including nested elements.
+
+        Handles both direct text and text within nested tags like <para>,
+        <c>, <code>, etc.
+
+        Args:
+            element: XML element to extract text from
+
+        Returns:
+            Cleaned text content with normalized whitespace
+        """
+        # Get all text content, including from nested elements
+        text_parts = []
+
+        # Get text directly in this element
+        if element.text:
+            text_parts.append(element.text.strip())
+
+        # Get text from child elements
+        for child in element:
+            child_text = self._extract_xml_text(child)
+            if child_text:
+                text_parts.append(child_text)
+            if child.tail:
+                text_parts.append(child.tail.strip())
+
+        # Join and clean up whitespace
+        full_text = " ".join(text_parts)
+        # Normalize multiple spaces/newlines to single spaces
+        full_text = re.sub(r"\s+", " ", full_text).strip()
+
+        return full_text

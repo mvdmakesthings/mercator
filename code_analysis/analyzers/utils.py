@@ -471,7 +471,7 @@ class ClassInfoBuilder:
             ValueError: If configuration not set via with_config()
         """
         # Import here to avoid circular dependency
-        from code_analysis.models import ClassInfo, FieldInfo
+        from code_analysis.models import ClassInfo
 
         if not self.config:
             raise ValueError("Configuration must be set via with_config() before extraction")

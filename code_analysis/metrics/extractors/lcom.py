@@ -52,7 +52,7 @@ Classes with 0-1 methods always have LCOM = 0.
 
 from typing import Any, Dict, List, Optional, Set
 
-from code_analysis.models import ClassInfo, FieldInfo, FunctionInfo
+from code_analysis.models import ClassInfo, FunctionInfo
 from code_analysis.utils.extractor_helpers import safe_divide
 from code_analysis.utils.validation import (
     validate_class_list,

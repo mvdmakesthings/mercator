@@ -111,8 +111,16 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
                     )
 
             # Direct child methods/fields/constants/singleton_class
-            elif child_type in {"method", "singleton_method", "instance_variable", "singleton_class", "assignment"}:
-                current_access = self._process_member(child, children, m_idx, methods, fields, constants, current_access)
+            elif child_type in {
+                "method",
+                "singleton_method",
+                "instance_variable",
+                "singleton_class",
+                "assignment",
+            }:
+                current_access = self._process_member(
+                    child, children, m_idx, methods, fields, constants, current_access
+                )
 
         return methods, fields, constants
 
@@ -377,7 +385,8 @@ class RubyAnalyzer(BaseAnalyzer):
                     classes.append(class_info)
 
                     # Extract nested classes within this class
-                    nested_classes = self._extract_nested_classes(node, self._build_namespace_path(parent_namespace, class_info.name))
+                    namespace = self._build_namespace_path(parent_namespace, class_info.name)
+                    nested_classes = self._extract_nested_classes(node, namespace)
                     classes.extend(nested_classes)
 
             elif node_type == "module":
@@ -386,7 +395,8 @@ class RubyAnalyzer(BaseAnalyzer):
                     classes.append(module_info)
 
                     # Extract nested classes/modules within this module
-                    nested_classes = self._extract_nested_classes(node, self._build_namespace_path(parent_namespace, module_info.name))
+                    namespace = self._build_namespace_path(parent_namespace, module_info.name)
+                    nested_classes = self._extract_nested_classes(node, namespace)
                     classes.extend(nested_classes)
 
         return classes
@@ -465,7 +475,7 @@ class RubyAnalyzer(BaseAnalyzer):
         This includes both instance methods and class methods (singleton_method).
         """
         functions = []
-        for node, siblings, idx, parent in self.walk_ast(root):
+        for node, siblings, idx, _ in self.walk_ast(root):
             node_type = self.get_node_type(node)
             if node_type in {"method", "singleton_method"} and not self.is_class_child(node):
                 functions.append(self.extract_function_info(node, siblings, idx))
@@ -583,28 +593,24 @@ class RubyAnalyzer(BaseAnalyzer):
             elif child_type in {"self", "constant"}:
                 continue
 
-        # Get parameters from parameters list
+        # Extract documentation and parse YARD type hints first
+        doc_text = self.get_doc_comment(node)
+        doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
+
+        # Parse YARD types from documentation
+        param_types, return_type, _ = self._parse_yard_types(doc_text)
+
+        # Get parameters from parameters list and create with YARD types
         for child in children:
             if self.get_node_type(child) == "method_parameters":
                 param_children = self.get_node_children(child)
                 for param in param_children:
                     if self.get_node_type(param) == "identifier":
+                        param_name = self.get_text(param)
                         parameters.append(MethodParameter(
-                            name=self.get_text(param),
-                            type=None,  # Will be set from YARD if available
+                            name=param_name,
+                            type=param_types.get(param_name),  # Get type from YARD if available
                         ))
-
-        # Extract documentation and parse YARD type hints
-        doc_text = self.get_doc_comment(node)
-        doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
-
-        # Parse YARD types from documentation
-        param_types, return_type, yield_type = self._parse_yard_types(doc_text)
-
-        # Apply YARD types to parameters
-        for param in parameters:
-            if param.name in param_types:
-                param.type = param_types[param.name]
 
         # Build signature - for endless methods, note this in attributes
         signature = self.get_text(node)
@@ -869,7 +875,7 @@ class RubyAnalyzer(BaseAnalyzer):
                 result.code_smells.append(smell_msg)
         except (AttributeError, ValueError, TypeError, KeyError, IndexError, ImportError) as e:
             # Don't fail analysis if metaprogramming detection fails
-            result.errors.append(f"Metaprogramming detection failed: {str(e)}")
+            result.errors.append(f"Metaprogramming detection failed: {str(e)}")  # pylint: disable=no-member
 
         return result
 

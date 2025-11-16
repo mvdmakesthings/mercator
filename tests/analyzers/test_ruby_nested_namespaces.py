@@ -5,9 +5,7 @@ These tests verify that the Ruby analyzer correctly tracks full namespace paths
 for nested modules and classes using Ruby's :: separator.
 """
 
-import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
-from code_analysis.models import ClassInfo
 
 
 def test_simple_nested_module():

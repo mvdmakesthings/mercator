@@ -5,7 +5,6 @@ This module tests comment density calculation, which relies on
 LocExtractor's comment and line counts passed via context.
 """
 
-import pytest
 
 from code_analysis.metrics.extractors.comment_density import CommentDensityExtractor
 from code_analysis.models import ClassInfo, FunctionInfo

@@ -14,8 +14,6 @@ import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
 from code_analysis.analyzers.ruby_metaprogramming_detector import (
     RubyMetaprogrammingDetector,
-    MetaprogrammingInfo,
-    MetaprogrammingLocation,
 )
 
 

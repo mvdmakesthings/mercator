@@ -49,7 +49,7 @@ class RubyRefinementExtractor:
         using_statements = []
 
         # First, collect all 'using' statements
-        for node, siblings, idx, parent in self.analyzer.walk_ast(root):
+        for node, _, _, _ in self.analyzer.walk_ast(root):
             if self.analyzer.get_node_type(node) == "call":
                 children = self.analyzer.get_node_children(node)
                 method_name = None
@@ -80,7 +80,7 @@ class RubyRefinementExtractor:
                         })
 
         # Now extract refinements - look for modules containing 'refine' calls
-        for node, siblings, idx, parent in self.analyzer.walk_ast(root):
+        for node, _, _, _ in self.analyzer.walk_ast(root):
             if self.analyzer.get_node_type(node) == "module":
                 # Extract module name
                 module_name = None

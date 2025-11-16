@@ -9,7 +9,6 @@ import pytest
 from pathlib import Path
 
 from code_analysis.analyzers.tsx import TSXAnalyzer
-from code_analysis.analyzers.base import AnalyzerConfig
 
 
 @pytest.fixture

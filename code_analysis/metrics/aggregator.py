@@ -119,7 +119,13 @@ class MetricsAggregator:
                 # Average metrics: take mean
                 aggregated_metrics[metric_name] = statistics.mean(values)
 
-            elif metric_type == "total" or metric_name in ("loc", "sloc", "blank_lines", "comment_lines", "total_lines"):
+            elif metric_type == "total" or metric_name in (
+                "loc",
+                "sloc",
+                "blank_lines",
+                "comment_lines",
+                "total_lines",
+            ):
                 # Total metrics: sum
                 aggregated_metrics[f"total_{metric_name}"] = sum(values)
                 # Also include average for totals
@@ -307,7 +313,7 @@ class MetricsAggregator:
         # Load config to check if higher is better
         config = self.config_loader.get_metric_config(metric_name)
 
-        if config and config.higher_is_better:
+        if config and config.higherIsBetter:
             return current > baseline
         else:
             # Default: lower is better

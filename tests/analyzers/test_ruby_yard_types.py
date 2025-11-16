@@ -35,6 +35,7 @@ class TestYARDTypeExtraction:
         assert len(functions) == 1
         add_func = functions[0]
         assert add_func.name == "add"
+        assert add_func.parameters is not None
         assert len(add_func.parameters) == 2
 
         # Check parameter types
@@ -71,6 +72,7 @@ class TestYARDTypeExtraction:
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].name == "value"
         assert func.parameters[0].type == "String, Integer"
         assert func.return_type == "String, Integer"
@@ -90,6 +92,7 @@ class TestYARDTypeExtraction:
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].name == "reader"
         assert func.parameters[0].type == "#read"
         assert func.parameters[1].name == "writer"
@@ -116,6 +119,7 @@ class TestYARDTypeExtraction:
 
         func = functions[0]
         # Regular parameters
+        assert func.parameters is not None
         assert func.parameters[0].name == "name"
         assert func.parameters[0].type == "String"
         # Options parameter should be extracted
@@ -137,6 +141,7 @@ class TestYARDTypeExtraction:
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].name == "items"
         assert func.parameters[0].type == "Array"
         assert func.return_type == "Array"
@@ -158,6 +163,7 @@ class TestComplexYARDTypes:
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].type == "Integer"
         assert func.return_type == "Array<String>"
 
@@ -174,6 +180,7 @@ class TestComplexYARDTypes:
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].type == "Hash<Symbol, Object>"
         assert func.return_type == "Hash<String, Object>"
 
@@ -190,6 +197,7 @@ class TestComplexYARDTypes:
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].type == "Hash<String, Array<Hash<Symbol, Integer>>>"
         assert func.return_type == "Boolean"
 
@@ -236,6 +244,7 @@ class TestComplexYARDTypes:
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].type == "String, Pathname"
 
 
@@ -281,6 +290,7 @@ end'''
         method = user_class.methods[0]
         assert method.name == "find"
         assert method.is_static is True
+        assert method.parameters is not None
         assert method.parameters[0].type == "Integer"
         assert method.return_type == "User, nil"
 
@@ -302,6 +312,7 @@ end'''
         user_class = classes[0]
         init_method = next((m for m in user_class.methods if m.name == "initialize"), None)
         assert init_method is not None
+        assert init_method.parameters is not None
         assert len(init_method.parameters) == 2
         assert init_method.parameters[0].type == "String"
         assert init_method.parameters[1].type == "Integer"
@@ -325,6 +336,7 @@ end'''
         user_class = classes[0]
         method = user_class.methods[0]
         assert method.access == "private"
+        assert method.parameters is not None
         assert method.parameters[0].type == "Object"
         assert method.return_type == "Boolean"
 
@@ -352,6 +364,7 @@ end'''
         assert module.kind == "module"
 
         method = module.methods[0]
+        assert method.parameters is not None
         assert method.parameters[0].type == "Numeric"
         assert method.parameters[1].type == "Numeric"
         assert method.return_type == "Numeric"
@@ -371,6 +384,7 @@ end'''
 
         func = functions[0]
         assert func.name == "process"
+        assert func.parameters is not None
         assert func.parameters[0].type is None
         assert func.return_type is None
 
@@ -388,6 +402,7 @@ end'''
         func = functions[0]
         assert func.doc is not None
         assert "Process value" in func.doc.summary
+        assert func.parameters is not None
         assert func.parameters[0].type is None
         assert func.return_type is None
 
@@ -404,6 +419,7 @@ end'''
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].type == "Integer"
         assert func.parameters[1].type is None
 
@@ -424,6 +440,7 @@ class TestEdgeCases:
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].type == "String"
 
     def test_yard_with_rdoc_style(self):
@@ -441,6 +458,7 @@ end'''
         functions = analyzer.extract_functions(analyzer.ast)
 
         func = functions[0]
+        assert func.parameters is not None
         assert func.parameters[0].type == "Integer"
         assert func.return_type == "Boolean"
 
@@ -489,8 +507,10 @@ end'''
 
         func = functions[0]
         # Spaces should be preserved or normalized
-        assert "Hash" in func.parameters[0].type
-        assert "Array" in func.return_type
+        assert func.parameters is not None
+        param_type = func.parameters[0].type
+        assert param_type is not None and "Hash" in param_type
+        assert func.return_type is not None and "Array" in func.return_type
 
     def test_splat_parameters(self):
         """Test that splat parameters work (type may not be extracted)."""
@@ -541,6 +561,7 @@ class TestFullSampleFile:
         # Check add method
         add_method = next((m for m in calc_module.methods if m.name == "add"), None)
         assert add_method is not None
+        assert add_method.parameters is not None
         assert add_method.parameters[0].type == "Integer"
         assert add_method.parameters[1].type == "Integer"
         assert add_method.return_type == "Integer"
@@ -548,6 +569,7 @@ class TestFullSampleFile:
         # Check multiply method
         multiply_method = next((m for m in calc_module.methods if m.name == "multiply"), None)
         assert multiply_method is not None
+        assert multiply_method.parameters is not None
         assert multiply_method.parameters[0].type == "Numeric"
         assert multiply_method.return_type == "Numeric"
 
@@ -562,6 +584,7 @@ class TestFullSampleFile:
         # Check initialize method
         init_method = next((m for m in user_class.methods if m.name == "initialize"), None)
         assert init_method is not None
+        assert init_method.parameters is not None
         assert init_method.parameters[0].type == "Integer"
         assert init_method.parameters[1].type == "String"
 
@@ -573,6 +596,7 @@ class TestFullSampleFile:
         # Check notify method
         notify_method = next((m for m in user_class.methods if m.name == "notify"), None)
         assert notify_method is not None
+        assert notify_method.parameters is not None
         assert notify_method.parameters[0].type == "String"
         # Note: Parameters with default values may not be extracted by tree-sitter
         if len(notify_method.parameters) > 1:
@@ -590,6 +614,7 @@ class TestFullSampleFile:
         # Check read_file method
         read_method = next((m for m in fp_class.methods if m.name == "read_file"), None)
         assert read_method is not None
+        assert read_method.parameters is not None
         assert read_method.parameters[0].type == "String, Pathname"
         assert read_method.return_type == "String, nil"
 
@@ -604,6 +629,7 @@ class TestFullSampleFile:
         # Check copy_data method with duck typing
         copy_method = next((m for m in dt_class.methods if m.name == "copy_data"), None)
         assert copy_method is not None
+        assert copy_method.parameters is not None
         assert copy_method.parameters[0].type == "#read"
         assert copy_method.parameters[1].type == "#write"
         assert copy_method.return_type == "Boolean"
@@ -619,8 +645,10 @@ class TestFullSampleFile:
         # Check find method
         find_method = next((m for m in repo_class.methods if m.name == "find"), None)
         assert find_method is not None
-        assert "Hash<Symbol, Object>" in find_method.parameters[0].type
-        assert "Array<Hash<Symbol, Object>>" in find_method.return_type
+        assert find_method.parameters is not None
+        param_type = find_method.parameters[0].type
+        assert param_type is not None and "Hash<Symbol, Object>" in param_type
+        assert find_method.return_type is not None and "Array<Hash<Symbol, Object>>" in find_method.return_type
 
 
 class TestParseYardTypesDirectly:
