@@ -27,6 +27,7 @@ coverage.xml
 *.py,cover
 .pytest_cache/
 __pycache__/
+htmlcov/
 
 # Logs
 logs/
@@ -49,3 +50,4 @@ analysis_results/
 analysis_output/
 
 .osv_cache/
+.mypy_cache/
