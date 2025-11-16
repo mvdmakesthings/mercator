@@ -1,6 +1,6 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-15 03:45:42
+Generated: 2025-11-16 18:34:51
 Analysis Version: v2.0-LLM
 Analyzed: code_analysis (81 files)
 Failed Files: 0
@@ -15,13 +15,13 @@ Failed Files: 0
 | Files Analyzed | 81 |
 | Total Classes | 131 |
 | Total Methods | 70 |
-| Total Lines | 27,898 |
-| Code Smells | 39 (0 critical, 5 warning, 5 info) |
+| Total Lines | 27,909 |
+| Code Smells | 41 (0 critical, 5 warning, 5 info) |
 
 **Top 3 Priorities:**
-1. ⚠️ **Warning:** Line 208: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
-2. ⚠️ **Warning:** Line 233: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
-3. ⚠️ **Warning:** Line 167: Catching generic Exception (anti-pattern) in `code_analysis/config.py`
+1. ⚠️ **Warning:** Line 207: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
+2. ⚠️ **Warning:** Line 232: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
+3. ⚠️ **Warning:** Line 166: Catching generic Exception (anti-pattern) in `code_analysis/config.py`
 </executive_summary>
 
 <metrics>
@@ -31,15 +31,15 @@ Failed Files: 0
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
 | Avg Cyclomatic Complexity | 0.87 | ✅ | ≤10 | Simple, easy-to-test methods. Excellent maintainability. |
-| Avg Cognitive Complexity | 6.20 | ✅ | ≤10 | The average cognitive complexity of all methods based on the SonarS... |
+| Avg Cognitive Complexity | 6.21 | ✅ | ≤10 | The average cognitive complexity of all methods based on the SonarS... |
 | Avg Nesting Depth | 1.46 | ✅ | ≤3 | Flat, readable code structure. Easy to follow logic. |
 
 ### Size Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Total Lines | 27,898 | ❌ | ≤8000 | The total number of lines in the codebase, including code, comments... |
-| Code Lines | 27,898 | ✅ | N/A |  |
-| Comment Lines | 11,726 | ✅ | ≥20 | The total number of lines that are comments in the codebase. |
+| Total Lines | 27,909 | ❌ | ≤8000 | The total number of lines in the codebase, including code, comments... |
+| Code Lines | 27,909 | ✅ | N/A |  |
+| Comment Lines | 11,745 | ✅ | ≥20 | The total number of lines that are comments in the codebase. |
 | Avg Method Length | 27.87 | ⚠️ | ≤20 | Reasonable length. Some methods could be simplified. |
 
 ### Documentation Metrics
@@ -58,7 +58,7 @@ Failed Files: 0
 ### Maintainability Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Maintainability Index | 24.85 | ❌ | ≥50 | Low maintainability. Significant refactoring needed. |
+| Maintainability Index | 24.86 | ❌ | ≥50 | Low maintainability. Significant refactoring needed. |
 | Comment Density | 43.0% | ⚠️ | 20-40% | Healthy documentation level. Good balance of code and comments. |
 
 ### Design Metrics
@@ -66,7 +66,7 @@ Failed Files: 0
 |--------|-------|--------|-----------|---------|
 | Avg Cbo | 0.04 | ✅ | ≤5 | The average coupling between objects (CBO) across all classes, meas... |
 | Avg Fan In | 0.00 | ✅ | ≤5 | The average number of calls to methods (fan-in) across the codebase. |
-| Avg Fan Out | 2.72 | ✅ | ≤5 | The average number of calls from methods (fan-out) across the codeb... |
+| Avg Fan Out | 2.73 | ✅ | ≤5 | The average number of calls from methods (fan-out) across the codeb... |
 | Avg Lcom | 1.63 | ❌ | ≤0.5 | The average lack of cohesion of methods (LCOM) across all classes, ... |
 | Avg Children | 0.1 | ✅ | ≤5 | The average number of immediate subclasses per class, indicating in... |
 | Avg Rfc | 18.7 | ✅ | ≤20 | The average response for a class (RFC), representing the number of ... |
@@ -74,7 +74,7 @@ Failed Files: 0
 ### Halstead Complexity
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Halstead Difficulty | 18.19 | ✅ | ≤50 | The difficulty of understanding or writing the code, as measured by... |
+| Halstead Difficulty | 18.32 | ✅ | ≤50 | The difficulty of understanding or writing the code, as measured by... |
 
 ### Quality Metrics
 | Metric | Value | Status | Threshold | Meaning |
@@ -130,17 +130,17 @@ Failed Files: 0
 ### ⚠️ Warning Issues (Count: 5)
 
 <issue severity="warning">
-**Type:** Line 208: Use of global statement (can lead to hard-to-track state)
+**Type:** Line 207: Use of global statement (can lead to hard-to-track state)
 **Location:** `code_analysis/config.py`
 </issue>
 
 <issue severity="warning">
-**Type:** Line 233: Use of global statement (can lead to hard-to-track state)
+**Type:** Line 232: Use of global statement (can lead to hard-to-track state)
 **Location:** `code_analysis/config.py`
 </issue>
 
 <issue severity="warning">
-**Type:** Line 167: Catching generic Exception (anti-pattern)
+**Type:** Line 166: Catching generic Exception (anti-pattern)
 **Location:** `code_analysis/config.py`
 </issue>
 
@@ -157,11 +157,11 @@ Minor style and formatting issues. See full analysis for details.
 ## Actionable Recommendations
 
 ### Short-term Improvements (This Sprint)
-1. **Error Handling:** Improve 2 broad exception handler(s) with specific catches and logging
+1. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 2. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
-3. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
-4. **Error Handling:** Improve 1 broad exception handler(s) with specific catches and logging
-5. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
+3. **Error Handling:** Improve 1 broad exception handler(s) with specific catches and logging
+4. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
+5. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
 
 ### Long-term Strategy (Next Quarter)
 1. **Technical Debt:** Create roadmap for incrementally improving maintainability index

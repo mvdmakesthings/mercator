@@ -265,17 +265,6 @@
       },
       "description": "The average number of public methods, fields, and properties per class (API surface area)."
     },
-    "code_churn": {
-      "min": 0,
-      "max": 10,
-      "type": "percentage",
-      "severity": {
-        "warning": 10,
-        "high": 20,
-        "critical": 40
-      },
-      "description": "The percentage of code that has changed recently, indicating code volatility."
-    },
     "total_api_surface_area": {
       "min": 10,
       "max": 100,
@@ -297,17 +286,6 @@
         "critical": 30
       },
       "description": "The highest coupling between objects (CBO) value found in any class."
-    },
-    "lines_added": {
-      "min": 0,
-      "max": 200,
-      "type": "total",
-      "severity": {
-        "warning": 200,
-        "high": 500,
-        "critical": 1000
-      },
-      "description": "The total number of lines of code added in a given time period."
     },
     "comment_lines": {
       "min": 20,
@@ -630,198 +608,6 @@
       "higherIsBetter": true,
       "description": "Percentage of string formatting using f-strings (Python) or template literals (JavaScript/TypeScript), indicating use of modern, readable string formatting"
     },
-    "async_functions": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of async/await functions in Python, indicating adoption of asynchronous programming patterns"
-    },
-    "dataclass_usage": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of @dataclass decorators in Python, indicating use of modern data container patterns"
-    },
-    "pattern_matching": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of match/case statements (Python 3.10+), indicating use of structural pattern matching"
-    },
-    "walrus_operator": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of walrus operator (:=) usage (Python 3.8+), indicating use of assignment expressions"
-    },
-    "context_managers": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of with statements, indicating proper resource management patterns"
-    },
-    "total_comprehensions": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Total count of list/dict/set comprehensions and generator expressions, indicating use of Pythonic iteration patterns"
-    },
-    "arrow_function_usage": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of arrow function expressions (=>), indicating use of modern JavaScript syntax"
-    },
-    "const_let_ratio": {
-      "min": 80,
-      "max": 100,
-      "type": "percentage",
-      "severity": {
-        "warning": 75,
-        "high": 60,
-        "critical": 40
-      },
-      "higherIsBetter": true,
-      "description": "Percentage of variable declarations using const/let vs var, indicating modern JavaScript practices"
-    },
-    "async_await_usage": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of async functions and await expressions, indicating use of modern asynchronous patterns"
-    },
-    "destructuring_usage": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of object and array destructuring patterns, indicating use of modern JavaScript syntax"
-    },
-    "optional_chaining": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of optional chaining (?.) operator usage, indicating safe property access patterns"
-    },
-    "spread_operator": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of spread operator (...) usage in arrays, objects, and function parameters"
-    },
-    "safe_navigation": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of safe navigation (&.) operator usage (Ruby 2.3+), indicating null-safe method chaining"
-    },
-    "symbol_to_proc": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of symbol-to-proc (&:) usage, indicating concise Ruby block syntax"
-    },
-    "keyword_args": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of keyword argument parameters, indicating use of named parameters for readability"
-    },
-    "endless_methods": {
-      "min": 0,
-      "max": 9999,
-      "type": "total",
-      "severity": {
-        "warning": 0,
-        "high": 0,
-        "critical": 0
-      },
-      "higherIsBetter": true,
-      "description": "Count of endless method definitions (Ruby 3.0+), indicating use of concise method syntax"
-    },
     "modernization_score": {
       "min": 70,
       "max": 100,
@@ -1074,42 +860,6 @@
       "higherIsBetter": false,
       "description": "Number of tests with more than 5 assertions (should be split into multiple focused tests)"
     },
-    "test_empty_catch": {
-      "min": 0,
-      "max": 0,
-      "type": "total",
-      "severity": {
-        "warning": 1,
-        "high": 3,
-        "critical": 5
-      },
-      "higherIsBetter": false,
-      "description": "Number of tests with empty exception handlers (swallowing errors, hiding failures)"
-    },
-    "test_sleep_statements": {
-      "min": 0,
-      "max": 0,
-      "type": "total",
-      "severity": {
-        "warning": 2,
-        "high": 5,
-        "critical": 10
-      },
-      "higherIsBetter": false,
-      "description": "Number of tests using sleep/wait statements (slow, flaky tests - use mocks/stubs instead)"
-    },
-    "test_conditional_logic": {
-      "min": 0,
-      "max": 0,
-      "type": "total",
-      "severity": {
-        "warning": 2,
-        "high": 5,
-        "critical": 10
-      },
-      "higherIsBetter": false,
-      "description": "Number of tests with conditional logic (if/else statements reduce test determinism)"
-    },
     "sqale_debt_minutes": {
       "min": 0,
       "max": 60,
@@ -1313,7 +1063,6 @@
     "percent_dead_methods": 9,
     "duplication_ratio": 9,
     "api_surface_area_per_class": 6,
-    "code_churn": 5,
     "max_cbo": 8,
     "max_fan_in": 6,
     "avg_fan_in": 5,
@@ -1331,22 +1080,6 @@
     "todo_comment_ratio": 3,
     "commented_code_lines": 2,
     "fstring_usage_percent": 2,
-    "async_functions": 3,
-    "dataclass_usage": 3,
-    "pattern_matching": 2,
-    "walrus_operator": 1,
-    "context_managers": 2,
-    "total_comprehensions": 2,
-    "arrow_function_usage": 3,
-    "const_let_ratio": 7,
-    "async_await_usage": 3,
-    "destructuring_usage": 2,
-    "optional_chaining": 2,
-    "spread_operator": 2,
-    "safe_navigation": 2,
-    "symbol_to_proc": 2,
-    "keyword_args": 2,
-    "endless_methods": 2,
     "modernization_score": 10,
     "total_dependencies": 3,
     "outdated_dependencies": 6,
@@ -1365,9 +1098,6 @@
     "avg_assertions_per_test": 6,
     "tests_without_assertions": 8,
     "tests_with_excessive_assertions": 4,
-    "test_empty_catch": 5,
-    "test_sleep_statements": 6,
-    "test_conditional_logic": 5,
     "sqale_debt_minutes": 8,
     "sqale_debt_ratio": 10,
     "file_churn_6months": 7,
