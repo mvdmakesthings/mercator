@@ -667,11 +667,8 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         func_info.is_abstract = is_abstract
 
         # Set the override flag if using new TypeScript models
-        if hasattr(func_info, 'is_override'):
+        if isinstance(func_info, TypeScriptMethodInfo):
             func_info.is_override = is_override
-
-        # Set the readonly flag if using new TypeScript models
-        if hasattr(func_info, 'is_readonly'):
             func_info.is_readonly = is_readonly
 
         # Set attributes (includes getter/setter from parent + TypeScript decorators)
@@ -915,7 +912,6 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         """Extract method signature from interface (without implementation)."""
         method_name = None
         return_type = None
-        is_optional = False
         parameters = []
 
         for child in self.get_node_children(method_node):
@@ -923,8 +919,6 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
             if child_type in {"property_identifier", "identifier"}:
                 method_name = self.get_text(child)
-            elif child_type == "?":
-                is_optional = True
             elif child_type == "formal_parameters":
                 parameters = self._extract_parameters_from_node(child)
             elif child_type == "type_annotation":
@@ -995,7 +989,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         children = list(self.get_node_children(index_node))
 
-        for i, child in enumerate(children):
+        for _, child in enumerate(children):
             child_type = self.get_node_type(child)
 
             # Start of bracket

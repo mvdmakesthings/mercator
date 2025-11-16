@@ -304,7 +304,7 @@ class PythonAnalyzer(BaseAnalyzer):
 
         # Find minimum indentation (excluding first line which may not be indented)
         min_indent_val = float("inf")
-        for i, line in enumerate(lines[1:], start=1):
+        for _, line in enumerate(lines[1:], start=1):
             if line.strip():  # Only consider non-empty lines
                 indent = len(line) - len(line.lstrip())
                 min_indent_val = min(min_indent_val, indent)

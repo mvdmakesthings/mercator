@@ -537,7 +537,7 @@ class TypeScriptTypeExtractor:
 
         # Parse: Object[Index]
         # Children are typically: [object, '[', index, ']']
-        for i, child in enumerate(children):
+        for _, child in enumerate(children):
             child_type = self.analyzer.get_node_type(child)
 
             if child_type in ["[", "]"]:

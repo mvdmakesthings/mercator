@@ -475,7 +475,7 @@ class RubyAnalyzer(BaseAnalyzer):
         This includes both instance methods and class methods (singleton_method).
         """
         functions = []
-        for node, siblings, idx, parent in self.walk_ast(root):
+        for node, siblings, idx, _ in self.walk_ast(root):
             node_type = self.get_node_type(node)
             if node_type in {"method", "singleton_method"} and not self.is_class_child(node):
                 functions.append(self.extract_function_info(node, siblings, idx))
@@ -598,7 +598,7 @@ class RubyAnalyzer(BaseAnalyzer):
         doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
 
         # Parse YARD types from documentation
-        param_types, return_type, yield_type = self._parse_yard_types(doc_text)
+        param_types, return_type, _ = self._parse_yard_types(doc_text)
 
         # Get parameters from parameters list and create with YARD types
         for child in children:
