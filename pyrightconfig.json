@@ -16,7 +16,8 @@
   ],
   "ignore": [
     "**/code_samples/**",
-    "**/*sample*/**"
+    "**/*sample*/**",
+    "tests/**"
   ],
   "defineConstant": {},
   "typeCheckingMode": "basic",
