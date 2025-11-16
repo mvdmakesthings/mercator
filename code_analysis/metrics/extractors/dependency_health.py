@@ -44,7 +44,6 @@ from code_analysis.dependency.manifest_parsers import detect_manifest_files, par
 from code_analysis.dependency.models import Dependency, DependencyHealth, PackageEcosystem
 from code_analysis.dependency.osv_client import OSVClient
 from code_analysis.models import ClassInfo, FunctionInfo
-from code_analysis.utils.extractor_helpers import create_empty_metrics_result, safe_divide
 
 logger = logging.getLogger(__name__)
 

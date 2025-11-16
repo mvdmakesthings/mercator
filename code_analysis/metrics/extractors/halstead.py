@@ -48,7 +48,7 @@ Elsevier North-Holland, Inc., New York, NY, USA.
 """
 
 import math
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
 from code_analysis.utils.validation import (

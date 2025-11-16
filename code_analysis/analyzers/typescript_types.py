@@ -20,8 +20,6 @@ that can be stored in Pydantic models and serialized to JSON.
 
 from typing import Any, Dict, List, Optional
 
-from code_analysis.ast_parser import ASTParser
-
 
 class TypeScriptTypeExtractor:
     """
@@ -73,7 +71,6 @@ class TypeScriptTypeExtractor:
             ...     "default": {"type": "reference", "name": "DefaultType"}
             ... }]
         """
-        from code_analysis.language_models.typescript_models import TypeParameter
 
         type_params = []
 

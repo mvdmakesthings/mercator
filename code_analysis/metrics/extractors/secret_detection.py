@@ -108,12 +108,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from code_analysis.models import ClassInfo, FunctionInfo
 from code_analysis.utils.validation import validate_code_string
-from code_analysis.utils.extractor_helpers import create_empty_metrics_result
 from code_analysis.utils.entropy import (
     calculate_shannon_entropy,
     has_high_entropy,
     calculate_entropy_for_secret_types,
-    is_likely_secret,
 )
 
 logger = logging.getLogger(__name__)

@@ -6,7 +6,7 @@ Supports Google, NumPy, and reStructuredText (reST) docstring formats.
 
 import re
 from enum import Enum
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 from code_analysis.models import (
     ExceptionDoc,

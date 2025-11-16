@@ -615,7 +615,6 @@ class BaseAnalyzer(ABC):
             This is a basic implementation. Subclasses should override for
             language-specific field patterns (e.g., C# properties, Python class variables).
         """
-        from code_analysis.ast_node_types import IDENTIFIER_NODE_TYPES
 
         if field_node_types is None:
             field_node_types = ["field_declaration", "property_declaration", "variable_declaration"]

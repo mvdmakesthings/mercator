@@ -37,7 +37,7 @@ Recommended thresholds:
 - test_smells total: <10% of total tests
 """
 
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional
 import re
 
 from code_analysis.models import ClassInfo, FunctionInfo

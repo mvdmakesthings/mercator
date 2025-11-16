@@ -5,7 +5,7 @@ This module provides explicit registration of all built-in metric extractors.
 It should be called once at application startup (via CLI) or in test setup.
 """
 import logging
-from typing import List, Optional
+from typing import List
 
 from code_analysis.metrics import MetricsRegistry
 from code_analysis.metrics.protocols import MetricExtractor

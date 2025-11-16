@@ -504,7 +504,6 @@ class ReadabilityExtractor:
             >>> print(f"TODO ratio: {todo_ratio}%, Commented code: {commented_lines} lines")
             TODO ratio: 15.2%, Commented code: 8 lines
         """
-        import re
 
         # Extract all comments from code
         comments = self._extract_comments(code)

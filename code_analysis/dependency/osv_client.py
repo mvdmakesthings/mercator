@@ -31,7 +31,7 @@ import hashlib
 import json
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -39,7 +39,6 @@ import requests
 
 from code_analysis.dependency.models import (
     Dependency,
-    PackageEcosystem,
     Vulnerability,
     VulnerabilitySeverity,
 )

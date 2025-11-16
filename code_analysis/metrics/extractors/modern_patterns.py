@@ -73,7 +73,6 @@ from code_analysis.utils.validation import (
     validate_function_list,
 )
 from code_analysis.utils.extractor_helpers import (
-    create_empty_metrics_result,
     safe_divide,
 )
 

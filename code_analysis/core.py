@@ -5,7 +5,6 @@ This module provides a programmatic API for running code analysis from other Pyt
 """
 import json
 import logging
-import os
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -14,7 +13,6 @@ from typing import Callable, Dict, List, Optional, Protocol, Tuple, Union
 
 from code_analysis.config import AnalysisConfig
 from code_analysis.exceptions import (
-    AnalysisError,
     AnalyzerError,
     ConfigurationError,
     FileAnalysisError,

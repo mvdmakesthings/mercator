@@ -18,7 +18,7 @@ Best practices applied:
 
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from code_analysis.models import ClassInfo, FunctionInfo
 

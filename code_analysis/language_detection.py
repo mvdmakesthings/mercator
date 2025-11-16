@@ -6,7 +6,7 @@ and manage mappings between file extensions and language identifiers.
 """
 import os
 from types import MappingProxyType
-from typing import Dict, FrozenSet, List, Mapping, Set, Tuple
+from typing import FrozenSet, Mapping, Tuple
 
 __all__ = [
     'EXTENSION_TO_LANGUAGE',
