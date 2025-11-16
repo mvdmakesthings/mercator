@@ -23,7 +23,7 @@ class _LineTypeCounter:
     Manages state machine for detecting multi-line comments and docstrings.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize line counters and comment state."""
         self.blank = 0
         self.comment = 0

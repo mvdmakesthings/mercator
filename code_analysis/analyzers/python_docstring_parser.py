@@ -146,13 +146,13 @@ class PythonDocstringParser:
         summary = None
         details = []
         parameters: Dict[str, ParameterDoc] = {}
-        returns_list = []  # Use list to allow mutation in helper functions
-        exceptions = []
-        examples = []
-        notes = []
+        returns_list: List[ReturnDoc] = []  # Use list to allow mutation in helper functions
+        exceptions: List[ExceptionDoc] = []
+        examples: List[str] = []
+        notes: List[str] = []
 
         current_section = None
-        section_content = []
+        section_content: List[str] = []
 
         i = 0
         # Extract summary (first non-empty line)
@@ -413,10 +413,10 @@ class PythonDocstringParser:
         summary = None
         details = []
         parameters: Dict[str, ParameterDoc] = {}
-        returns_list = []  # Use list to allow mutation in helper functions
-        exceptions = []
-        examples = []
-        notes = []
+        returns_list: List[ReturnDoc] = []  # Use list to allow mutation in helper functions
+        exceptions: List[ExceptionDoc] = []
+        examples: List[str] = []
+        notes: List[str] = []
 
         i = 0
         # Extract summary
@@ -546,7 +546,7 @@ class PythonDocstringParser:
         """
         current_param = None
         current_type = None
-        current_desc = []
+        current_desc: List[str] = []
         current_optional = False
 
         # Find base indentation level (first non-empty line)
@@ -656,7 +656,7 @@ class PythonDocstringParser:
     ) -> None:
         """Parse NumPy-style Raises section."""
         current_exception = None
-        current_desc = []
+        current_desc: List[str] = []
 
         # Find base indentation level (first non-empty line)
         base_indent = None

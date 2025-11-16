@@ -321,7 +321,7 @@ class TestQualityExtractor:
         """
         # Use context if available
         if context and "language" in context:
-            return context["language"]
+            return str(context["language"])
 
         # Detect from file extension in context
         if context and "file_path" in context:

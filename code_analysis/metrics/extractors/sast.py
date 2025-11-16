@@ -840,13 +840,13 @@ module.exports = [
         high_confidence_count = sum(1 for f in findings if f.get("confidence") == "high")
 
         # Count by tool
-        findings_by_tool = {}
+        findings_by_tool: Dict[str, int] = {}
         for finding in findings:
             tool = finding.get("tool", "unknown")
             findings_by_tool[tool] = findings_by_tool.get(tool, 0) + 1
 
         # Count by category
-        findings_by_category = {}
+        findings_by_category: Dict[str, int] = {}
         for finding in findings:
             category = finding.get("category", "Other")
             findings_by_category[category] = findings_by_category.get(category, 0) + 1

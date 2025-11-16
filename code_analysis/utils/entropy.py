@@ -340,6 +340,6 @@ def is_likely_secret(
             return False
 
     # Secret-like strings typically have numbers or special characters
-    has_complexity = char_dist["digits"] > 0 or char_dist["special"] > 0
+    has_complexity: bool = bool(char_dist["digits"] > 0 or char_dist["special"] > 0)
 
     return has_complexity

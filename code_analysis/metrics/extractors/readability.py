@@ -229,7 +229,7 @@ class ReadabilityExtractor:
         """
         # Priority 1: Check context for explicit language
         if context and "language" in context:
-            return context["language"]
+            return str(context["language"])
 
         # Priority 2: Check function signatures
         for func in functions:
@@ -430,7 +430,7 @@ class ReadabilityExtractor:
         identifiers = []
         seen = set()  # Deduplicate variables
 
-        def traverse(node, in_loop=False):
+        def traverse(node: Any, in_loop: bool = False) -> None:
             """Traverse AST recursively tracking loop context."""
             if node is None:
                 return
@@ -821,7 +821,7 @@ class ReadabilityExtractor:
         Returns:
             Count of f-strings
         """
-        def traverse(node):
+        def traverse(node: Any) -> int:
             count = 0
             if not node:
                 return count
@@ -852,7 +852,7 @@ class ReadabilityExtractor:
         Returns:
             Count of .format() calls
         """
-        def traverse(node):
+        def traverse(node: Any) -> int:
             count = 0
             if not node:
                 return count
@@ -894,7 +894,7 @@ class ReadabilityExtractor:
         Returns:
             Count of % formatting operations
         """
-        def traverse(node):
+        def traverse(node: Any) -> int:
             count = 0
             if not node:
                 return count
@@ -944,7 +944,7 @@ class ReadabilityExtractor:
         Returns:
             Count of template literals
         """
-        def traverse(node):
+        def traverse(node: Any) -> int:
             count = 0
             if not node:
                 return count
@@ -973,7 +973,7 @@ class ReadabilityExtractor:
         Returns:
             Count of string concatenation operations
         """
-        def traverse(node):
+        def traverse(node: Any) -> int:
             count = 0
             if not node:
                 return count

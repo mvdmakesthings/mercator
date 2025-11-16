@@ -226,7 +226,7 @@ class ModernPatternsExtractor:
         """
         # Priority 1: Check context for explicit language
         if context and "language" in context:
-            return context["language"].lower()
+            return str(context["language"]).lower()
 
         # Priority 2: Check function signatures
         for func in functions:

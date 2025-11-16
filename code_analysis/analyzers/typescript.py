@@ -349,15 +349,15 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
 
         # Reference types: MyType, IUser
         if type_kind == "reference":
-            return type_dict.get("name", "unknown")
+            return str(type_dict.get("name", "unknown"))
 
         # Nested reference: Module.Type
         elif type_kind == "nested_reference":
-            return type_dict.get("name", "unknown")
+            return str(type_dict.get("name", "unknown"))
 
         # Predefined types: string, number, boolean
         elif type_kind == "predefined":
-            return type_dict.get("name", "unknown")
+            return str(type_dict.get("name", "unknown"))
 
         # Generic types: Array<T>, Promise<string>
         elif type_kind == "generic":
@@ -366,7 +366,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             if type_args:
                 args_str = ", ".join(self._type_dict_to_string(arg) for arg in type_args)
                 return f"{name}<{args_str}>"
-            return name
+            return str(name)
 
         # Union types: Type1 | Type2
         elif type_kind == "union":
@@ -440,14 +440,14 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
 
         # Literal types: "string", 42, true
         elif type_kind == "literal":
-            return type_dict.get("value", "unknown")
+            return str(type_dict.get("value", "unknown"))
 
         # Typeof: typeof value
         elif type_kind == "typeof":
-            return f"typeof {type_dict.get('value', 'unknown')}"
+            return f"typeof {str(type_dict.get('value', 'unknown'))}"
 
         # Fallback: return name or unknown
-        return type_dict.get("name", "unknown")
+        return str(type_dict.get("name", "unknown"))
 
     def _extract_access_modifier(self, accessibility_node):
         """Extract access modifier (public, private, protected) from accessibility_modifier node."""

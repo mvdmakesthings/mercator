@@ -248,7 +248,8 @@ class OSVClient:
                     url, json=payload, timeout=self.timeout, headers={"Accept": "application/json"}
                 )
                 response.raise_for_status()
-                return response.json()
+                result: Dict[str, Any] = response.json()
+                return result
 
             except requests.exceptions.Timeout:
                 wait_time = 2**attempt  # Exponential backoff
@@ -420,7 +421,8 @@ class OSVClient:
         # OSV doesn't have a standard CWE field, but some databases include it
         db_specific = vuln_data.get("database_specific", {})
         if "cwe_ids" in db_specific:
-            return db_specific["cwe_ids"]
+            cwe_list: List[str] = db_specific["cwe_ids"]
+            return cwe_list
 
         # Check references for CWE mentions
         references = vuln_data.get("references", [])

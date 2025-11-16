@@ -409,7 +409,7 @@ class CSharpAnalyzer(BaseAnalyzer):
             return None
 
         # Collect all preceding comment lines that start with ///
-        doc_comments = []
+        doc_comments: List[str] = []
         i = idx - 1
         while i >= 0:
             sibling = siblings[i]

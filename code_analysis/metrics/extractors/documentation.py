@@ -135,7 +135,7 @@ class DocumentationExtractor:
                     "type": "method",
                     "doc": method.doc,
                     "access": method.access,
-                    "has_params": method.parameters and len(method.parameters) > 0,
+                    "has_params": bool(method.parameters and len(method.parameters) > 0),
                     "has_return": method.return_type is not None,
                     "return_type": method.return_type,
                 })
@@ -146,7 +146,7 @@ class DocumentationExtractor:
                 "type": "function",
                 "doc": func.doc,
                 "access": func.access,
-                "has_params": func.parameters and len(func.parameters) > 0,
+                "has_params": bool(func.parameters and len(func.parameters) > 0),
                 "has_return": func.return_type is not None,
                 "return_type": func.return_type,
             })

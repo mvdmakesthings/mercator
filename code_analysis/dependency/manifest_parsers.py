@@ -175,17 +175,17 @@ class RequirementsTxtParser(ManifestParser):
         # Try to find exact version (==)
         for spec in specifier:
             if spec.operator == "==":
-                return spec.version
+                return str(spec.version)
 
         # Fall back to >= version
         for spec in specifier:
             if spec.operator == ">=":
-                return spec.version
+                return str(spec.version)
 
         # Last resort: take first version from any constraint
         for spec in specifier:
             if hasattr(spec, "version"):
-                return spec.version
+                return str(spec.version)
 
         return None
 

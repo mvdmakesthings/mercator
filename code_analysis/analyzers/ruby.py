@@ -875,7 +875,7 @@ class RubyAnalyzer(BaseAnalyzer):
                 result.code_smells.append(smell_msg)
         except (AttributeError, ValueError, TypeError, KeyError, IndexError, ImportError) as e:
             # Don't fail analysis if metaprogramming detection fails
-            result.errors.append(f"Metaprogramming detection failed: {str(e)}")
+            result.errors.append(f"Metaprogramming detection failed: {str(e)}")  # pylint: disable=no-member
 
         return result
 

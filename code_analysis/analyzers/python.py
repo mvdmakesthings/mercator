@@ -303,15 +303,14 @@ class PythonAnalyzer(BaseAnalyzer):
             return ""
 
         # Find minimum indentation (excluding first line which may not be indented)
-        min_indent = float("inf")
+        min_indent_val = float("inf")
         for i, line in enumerate(lines[1:], start=1):
             if line.strip():  # Only consider non-empty lines
                 indent = len(line) - len(line.lstrip())
-                min_indent = min(min_indent, indent)
+                min_indent_val = min(min_indent_val, indent)
 
         # If no indented lines found, use 0
-        if min_indent == float("inf"):
-            min_indent = 0
+        min_indent: int = 0 if min_indent_val == float("inf") else int(min_indent_val)
 
         # Remove common indentation
         cleaned_lines = [lines[0]]  # First line keeps its formatting

@@ -255,7 +255,7 @@ class BehavioralAnalysisExtractor:
         # Calculate hotspot score (0-100)
         hotspot_score = (norm_complexity * norm_churn) * 100.0
 
-        return round(hotspot_score, 2)
+        return float(round(hotspot_score, 2))
 
     def _empty_metrics(self) -> Dict[str, Any]:
         """
