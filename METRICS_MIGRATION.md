@@ -1,17 +1,37 @@
 # Metrics Configuration Migration Guide
 
+## ⚠️ CORRECTION (2025-01-16)
+
+**UPDATE:** After investigation, we discovered that **16 out of 23 removed metrics ARE actually implemented** in the `ModernPatternsExtractor`. These metrics were restored to `metricsConfig.json`.
+
+**Current Status:**
+- ✅ **16 Modern Pattern Metrics RESTORED** (fully implemented, tested, and valuable)
+  - Python: `async_functions`, `dataclass_usage`, `pattern_matching`, `walrus_operator`, `context_managers`, `total_comprehensions`
+  - JavaScript/TypeScript: `arrow_function_usage`, `const_let_ratio`, `async_await_usage`, `destructuring_usage`, `optional_chaining`, `spread_operator`
+  - Ruby: `safe_navigation`, `symbol_to_proc`, `keyword_args`, `endless_methods`
+- ❌ **7 Metrics Remain Removed** (never implemented or replaced)
+  - Behavioral: `code_churn`, `lines_added`
+  - Test Quality: `test_empty_catch`, `test_sleep_statements`, `test_conditional_logic`
+
+**Why the Restoration:**
+The modern pattern metrics provide valuable language-specific insights into code modernization. They were mistakenly removed based on the assumption they were "phantom" metrics, but investigation revealed they're fully functional and tested.
+
+**For Migration Guidance on the 7 Truly Removed Metrics, See Below:**
+
+---
+
 ## Version 2.1 - Legacy Metrics Cleanup (2025-01-16)
 
-This document describes the removal of 23 legacy/phantom metrics from `metricsConfig.json` that were either never implemented or replaced by better alternatives during the modernization effort.
+This document describes the removal of 7 legacy/phantom metrics from `metricsConfig.json` that were either never implemented or replaced by better alternatives during the modernization effort.
 
 ### Summary of Changes
 
-**Total Metrics Removed:** 23
+**Total Metrics Removed:** 7 (originally 23, but 16 were restored upon investigation)
 - **2 Behavioral Metrics** - Replaced by better alternatives
-- **18 Modern Pattern Metrics** - Never implemented (consolidated into composite scores)
-- **3 Test Quality Metrics** - Never implemented
+- **3 Test Quality Metrics** - Never implemented (nested in different structure)
+- **~~18 Modern Pattern Metrics~~** - ✅ **RESTORED** (these are fully implemented)
 
-**Impact:** Configuration file reduced by ~30%, eliminating confusion about available metrics and aligning configuration with actual implementation.
+**Impact:** Configuration file now includes all implemented metrics, with only truly phantom/replaced metrics removed.
 
 ---
 

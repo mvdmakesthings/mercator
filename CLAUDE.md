@@ -504,6 +504,13 @@ The `metricsConfig.json` file defines metric thresholds, severity levels, and we
 - `examples/metricsConfig.strict.json` - Strict thresholds for high-quality code
 - `examples/metricsConfig.relaxed.json` - Relaxed thresholds for legacy code
 
+**Legacy Metrics Cleanup (v2.1 - 2025-01-16)**:
+- **7 phantom/legacy metrics removed** from configuration (never calculated or replaced by better alternatives)
+- **Removed:** 2 behavioral metrics (`code_churn`, `lines_added`), 3 test quality metrics (`test_empty_catch`, `test_sleep_statements`, `test_conditional_logic`)
+- **Restored (after investigation):** 16 modern pattern metrics that ARE implemented (Python, JS/TS, Ruby language-specific)
+- **Migration:** Use `file_churn_6months` instead of `code_churn`, `commits_last_30days` instead of `lines_added`
+- See `METRICS_MIGRATION.md` for complete migration guide and correction details
+
 ### AnalysisConfig Class
 
 The `AnalysisConfig` dataclass in `code_analysis/config.py` provides programmatic configuration:
