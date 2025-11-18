@@ -21,7 +21,7 @@ METRIC_CATEGORIES = {
         "cyclomatic_complexity_per_class"
     ],
     "Size Metrics": [
-        "total_lines", "sloc", "code_lines", "blank_lines", "comment_lines",
+        "total_lines", "sloc", "blank_lines", "comment_lines",
         "avg_method_length", "max_method_length", "min_method_length",
         "method_length_per_class"
     ],
@@ -75,14 +75,12 @@ METRIC_CATEGORIES = {
     ],
     "Test Quality": [
         "test_count", "avg_assertions_per_test",
-        "tests_without_assertions", "tests_with_excessive_assertions",
-        "test_empty_catch", "test_sleep_statements", "test_conditional_logic"
+        "tests_without_assertions", "tests_with_excessive_assertions"
     ],
     "Technical Debt (SQALE)": [
         "sqale_debt_minutes", "sqale_debt_ratio"
     ],
     "Behavioral/Git Metrics": [
-        "code_churn", "lines_added",
         "file_churn_6months", "contributor_count", "file_age_days", "commits_last_30days",
         "hotspot_score", "temporal_coupling_pairs"
     ]

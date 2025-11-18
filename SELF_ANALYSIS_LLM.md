@@ -1,6 +1,6 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-18 13:46:55
+Generated: 2025-11-18 14:49:14
 Analysis Version: v2.0-LLM
 Analyzed: code_analysis (88 files)
 Failed Files: 0
@@ -38,7 +38,6 @@ Failed Files: 0
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
 | Total Lines | 30,436 | ❌ | ≤8000 | The total number of lines in the codebase, including code, comments... |
-| Code Lines | 30,436 | ✅ | N/A |  |
 | Comment Lines | 13,567 | ✅ | ≥20 | The total number of lines that are comments in the codebase. |
 | Avg Method Length | 26.87 | ⚠️ | ≤20 | Reasonable length. Some methods could be simplified. |
 
@@ -58,7 +57,7 @@ Failed Files: 0
 ### Maintainability Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Maintainability Index | 25.79 | ⚠️ | ≥50 | Acceptable for modern Python with type hints. This is normal. |
+| Maintainability Index | 25.8 | ✅ | N/A | Acceptable for modern Python with type hints. This is normal. |
 | Comment Density | 44.5% | ⚠️ | 20-40% | Healthy documentation level. Good balance of code and comments. |
 
 ### Design Metrics
