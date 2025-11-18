@@ -79,7 +79,7 @@ class AnalysisConfig:
     log_date_format: str = "%Y-%m-%d %H:%M:%S"
     metrics_config_path: str = "metricsConfig.json"
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate configuration values."""
         if self.max_workers < 1:
             raise ValueError("max_workers must be at least 1")

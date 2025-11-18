@@ -451,7 +451,7 @@ class TestProjectRootErrorHandling:
 
         # Mock find_project_root to raise exception
         with patch("code_analysis.metrics.pipeline.find_project_root") as mock_find:
-            mock_find.side_effect = Exception("Failed to find project root")
+            mock_find.side_effect = OSError("Failed to find project root")
 
             result = self.pipeline.calculate_file_metrics(
                 code="",

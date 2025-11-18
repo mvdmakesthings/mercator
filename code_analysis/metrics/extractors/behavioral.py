@@ -100,6 +100,7 @@ References:
 """
 
 import logging
+import subprocess
 from typing import Any, Dict, List, Optional, Tuple, cast
 
 from code_analysis.models import ClassInfo, FunctionInfo

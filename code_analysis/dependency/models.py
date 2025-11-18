@@ -87,7 +87,7 @@ class Dependency:
     is_dev: bool = False
     extras: Optional[List[str]] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate and normalize dependency data."""
         # Ensure ecosystem is PackageEcosystem enum
         if isinstance(self.ecosystem, str):
@@ -145,7 +145,7 @@ class Vulnerability:
     published: Optional[datetime] = None
     modified: Optional[datetime] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Validate and normalize vulnerability data."""
         # Ensure severity is VulnerabilitySeverity enum
         if isinstance(self.severity, str):
@@ -209,7 +209,7 @@ class DependencyHealth:
     is_outdated: bool = False
     vulnerabilities: Optional[List[Vulnerability]] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Calculate derived health metrics."""
         if self.vulnerabilities is None:
             self.vulnerabilities = []

@@ -1,6 +1,6 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-18 12:00:36
+Generated: 2025-11-18 12:16:07
 Analysis Version: v2.0-LLM
 Analyzed: code_analysis (88 files)
 Failed Files: 0
@@ -15,8 +15,8 @@ Failed Files: 0
 | Files Analyzed | 88 |
 | Total Classes | 146 |
 | Total Methods | 70 |
-| Total Lines | 30,422 |
-| Code Smells | 28 (0 critical, 5 warning, 5 info) |
+| Total Lines | 30,436 |
+| Code Smells | 27 (0 critical, 5 warning, 5 info) |
 
 **Top 3 Priorities:**
 1. ⚠️ **Warning:** Line 170: Catching generic Exception (anti-pattern) in `code_analysis/config.py`
@@ -37,9 +37,9 @@ Failed Files: 0
 ### Size Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Total Lines | 30,422 | ❌ | ≤8000 | The total number of lines in the codebase, including code, comments... |
-| Code Lines | 30,422 | ✅ | N/A |  |
-| Comment Lines | 13,562 | ✅ | ≥20 | The total number of lines that are comments in the codebase. |
+| Total Lines | 30,436 | ❌ | ≤8000 | The total number of lines in the codebase, including code, comments... |
+| Code Lines | 30,436 | ✅ | N/A |  |
+| Comment Lines | 13,567 | ✅ | ≥20 | The total number of lines that are comments in the codebase. |
 | Avg Method Length | 26.87 | ⚠️ | ≤20 | Reasonable length. Some methods could be simplified. |
 
 ### Documentation Metrics
@@ -51,14 +51,14 @@ Failed Files: 0
 ### Type Safety Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Type Coverage Overall | 73.4% | ⚠️ | 80-100% | Overall type coverage percentage (parameters + return types) |
-| Type Coverage Params | 71.3% | ⚠️ | 80-100% | Percentage of function parameters with type hints |
-| Type Coverage Returns | 74.3% | ⚠️ | 80-100% | Percentage of functions with return type annotations |
+| Type Coverage Overall | 75.5% | ⚠️ | 80-100% | Overall type coverage percentage (parameters + return types) |
+| Type Coverage Params | 72.4% | ⚠️ | 80-100% | Percentage of function parameters with type hints |
+| Type Coverage Returns | 77.5% | ⚠️ | 80-100% | Percentage of functions with return type annotations |
 
 ### Maintainability Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Maintainability Index | 25.80 | ⚠️ | ≥50 | Acceptable for modern Python with type hints. This is normal. |
+| Maintainability Index | 25.79 | ⚠️ | ≥50 | Acceptable for modern Python with type hints. This is normal. |
 | Comment Density | 44.5% | ⚠️ | 20-40% | Healthy documentation level. Good balance of code and comments. |
 
 ### Design Metrics
@@ -80,7 +80,7 @@ Failed Files: 0
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
 | Percent Dead Methods | 8.0% | ❌ | 0-5% | The percentage of methods in the codebase that are never called (de... |
-| Duplication Ratio | 41.0% | ❌ | 0-5% | The percentage of code that is duplicated, indicating code redundancy. |
+| Duplication Ratio | 41.1% | ❌ | 0-5% | The percentage of code that is duplicated, indicating code redundancy. |
 | Identifier Quality Score | 89.04 | ✅ | ≥70 | Composite score (0-100) measuring identifier naming quality based o... |
 | Todo Comment Ratio | 1.2% | ✅ | 0-10% | Percentage of comments that are TODO/FIXME/HACK markers, indicating... |
 
@@ -109,7 +109,7 @@ Failed Files: 0
 ### Technical Debt (SQALE)
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Sqale Debt Ratio | 60.3% | ❌ | 0-5% | Technical debt as percentage of development cost (SQALE debt ratio)... |
+| Sqale Debt Ratio | 60.0% | ❌ | 0-5% | Technical debt as percentage of development cost (SQALE debt ratio)... |
 
 ### Behavioral/Git Metrics
 | Metric | Value | Status | Threshold | Meaning |

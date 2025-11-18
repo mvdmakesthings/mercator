@@ -3,7 +3,9 @@ Dependency extractor for C# using Tree-sitter AST.
 Extracts using directives, base classes/interfaces, and fully qualified type references.
 """
 # pylint: disable=line-too-long
-from typing import Set, Tuple
+from __future__ import annotations
+
+from typing import Any, List, Optional, Set, Tuple
 
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.models import Dependency
@@ -15,20 +17,20 @@ logger = get_logger(__name__)
 class CSharpDependencyExtractor:
     """Extracts dependencies from C# source code using Tree-Sitter ASTs."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str) -> None:
         self.code = code
         self.parser = get_ast_parser("csharp")
         self.tree = self.parser.parse(code)
         self.dependencies: Set[Tuple[str, str]] = set()
 
-    def extract(self):
+    def extract(self) -> List[Dependency]:
         """Extract using directives, base classes/interfaces, and qualified type references."""
         root = self.tree
 
-        def get_text(node):
+        def get_text(node: Any) -> str:
             return self.code[node.start_byte : node.end_byte]
 
-        def get_qualified_name(node):
+        def get_qualified_name(node: Any) -> Optional[str]:
             if node.type == "qualified_name":
                 parts = []
                 for child in node.children:
@@ -39,7 +41,7 @@ class CSharpDependencyExtractor:
                 return get_text(node)
             return None
 
-        def walk(node):
+        def walk(node: Any) -> None:
             # Debug: log node type and text
             logger.debug("NODE: %s TEXT: %s", node.type, get_text(node))
             # Using directives

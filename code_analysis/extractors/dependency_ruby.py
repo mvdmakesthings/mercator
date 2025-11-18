@@ -2,7 +2,9 @@
 Dependency extractor for Ruby using Tree-sitter AST.
 Extracts require/require_relative statements, gem dependencies, and module mixins.
 """
-from typing import Set, Tuple
+from __future__ import annotations
+
+from typing import Any, Callable, List, Set, Tuple
 
 from code_analysis.ast_parser import get_ast_parser
 from code_analysis.models import Dependency
@@ -14,13 +16,13 @@ logger = get_logger(__name__)
 class RubyDependencyExtractor:
     """Extracts dependencies from Ruby source code using Tree-Sitter ASTs."""
 
-    def __init__(self, code: str):
+    def __init__(self, code: str) -> None:
         self.code = code
         self.parser = get_ast_parser("ruby")
         self.tree = self.parser.parse(code)
         self.dependencies: Set[Tuple[str, str]] = set()
 
-    def extract(self):
+    def extract(self) -> List[Dependency]:
         """
         Extract all dependency declarations from Ruby source code.
 
@@ -56,7 +58,7 @@ class RubyDependencyExtractor:
             for name, dep_type in self.dependencies
         ]
 
-    def _process_call_node(self, call_node, get_text):
+    def _process_call_node(self, call_node: Any, get_text: Callable[[Any], str]) -> None:
         """
         Process a call node to extract dependency information.
 
@@ -87,7 +89,7 @@ class RubyDependencyExtractor:
             if child.type == "argument_list":
                 self._extract_arguments(child, method_name, get_text)
 
-    def _extract_arguments(self, arg_list_node, method_name, get_text):
+    def _extract_arguments(self, arg_list_node: Any, method_name: str, get_text: Callable[[Any], str]) -> None:
         """
         Extract module/gem names from argument list node.
 
@@ -141,7 +143,7 @@ class RubyDependencyExtractor:
                     self.dependencies.add((symbol_name, "gem"))
                     logger.debug("      EXTRACTED: %s (gem)", symbol_name)
 
-    def _extract_string_content(self, string_node, get_text):
+    def _extract_string_content(self, string_node: Any, get_text: Callable[[Any], str]) -> str:
         """
         Extract the actual content from a string node, removing quotes.
 
@@ -166,7 +168,7 @@ class RubyDependencyExtractor:
 
         return full_text
 
-    def _get_dependency_type(self, method_name):
+    def _get_dependency_type(self, method_name: str) -> str:
         """
         Map Ruby method name to dependency type string.
 
