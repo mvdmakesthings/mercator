@@ -37,9 +37,6 @@ from code_analysis.metrics.extractors import (
     TestQualityExtractor,
     TypeSafetyExtractor,
 )
-from code_analysis.metrics.extractors.maintainability_index import (
-    MaintainabilityIndexExtractor,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -126,9 +123,6 @@ def register_default_extractors(force: bool = False) -> None:
         CognitiveComplexityExtractor(),
         NestingDepthExtractor(),
         HalsteadExtractor(),
-
-        # Composite maintainability metric (depends on cyclomatic_complexity)
-        MaintainabilityIndexExtractor(),
 
         # Method-level metrics
         MethodLengthExtractor(),

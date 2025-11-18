@@ -1,6 +1,6 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-18 12:16:07
+Generated: 2025-11-18 13:46:55
 Analysis Version: v2.0-LLM
 Analyzed: code_analysis (88 files)
 Failed Files: 0
@@ -16,7 +16,7 @@ Failed Files: 0
 | Total Classes | 146 |
 | Total Methods | 70 |
 | Total Lines | 30,436 |
-| Code Smells | 27 (0 critical, 5 warning, 5 info) |
+| Code Smells | 31 (0 critical, 5 warning, 5 info) |
 
 **Top 3 Priorities:**
 1. ⚠️ **Warning:** Line 170: Catching generic Exception (anti-pattern) in `code_analysis/config.py`

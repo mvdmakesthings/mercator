@@ -8,7 +8,6 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - LocExtractor: Lines of code metrics
 - CyclomaticComplexityExtractor: Cyclomatic complexity metrics
 - CognitiveComplexityExtractor: Cognitive complexity metrics (SonarSource standard)
-- MaintainabilityIndexExtractor: Maintainability index metric
 - MethodLengthExtractor: Method length metrics
 - CommentDensityExtractor: Comment density metrics
 - APISurfaceExtractor: API surface area metrics
@@ -32,7 +31,7 @@ All extractors have been successfully migrated to the v2.0 architecture:
 - BehavioralAnalysisExtractor: Git history-based behavioral metrics (churn, hotspots)
 - SASTExtractor: SAST (Static Application Security Testing) metrics via Bandit and ESLint
 
-Total: 26 extractors providing 80+ metrics (100% complete)
+Total: 25 extractors providing 80+ metrics (100% complete)
 """
 
 from code_analysis.metrics.extractors.api_surface import APISurfaceExtractor
@@ -51,7 +50,6 @@ from code_analysis.metrics.extractors.halstead import HalsteadExtractor
 from code_analysis.metrics.extractors.inheritance import InheritanceExtractor
 from code_analysis.metrics.extractors.lcom import LCOMExtractor
 from code_analysis.metrics.extractors.loc import LocExtractor
-from code_analysis.metrics.extractors.maintainability_index import MaintainabilityIndexExtractor
 from code_analysis.metrics.extractors.method_length import MethodLengthExtractor
 from code_analysis.metrics.extractors.modern_patterns import ModernPatternsExtractor
 from code_analysis.metrics.extractors.nesting_depth import NestingDepthExtractor
@@ -67,7 +65,6 @@ __all__ = [
     "LocExtractor",
     "CyclomaticComplexityExtractor",
     "CognitiveComplexityExtractor",
-    "MaintainabilityIndexExtractor",
     "MethodLengthExtractor",
     "CommentDensityExtractor",
     "APISurfaceExtractor",

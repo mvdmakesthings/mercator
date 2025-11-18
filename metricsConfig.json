@@ -198,18 +198,6 @@
       },
       "description": "The estimated effort required to implement or maintain the code, based on Halstead metrics."
     },
-    "maintainability_index": {
-      "min": 50,
-      "max": 100,
-      "type": "average",
-      "severity": {
-        "warning": 35,
-        "high": 25,
-        "critical": 15
-      },
-      "higherIsBetter": true,
-      "description": "A composite index indicating how maintainable the code is, with higher values being better. Note: Thresholds adjusted for modern Python code, as the original formula (1992) penalizes type hints and descriptive naming."
-    },
     "avg_nesting_depth": {
       "min": 0,
       "max": 3,
@@ -1249,7 +1237,6 @@
     "halstead_volume": 1,
     "halstead_difficulty": 1,
     "halstead_effort": 2,
-    "maintainability_index": 10,
     "avg_nesting_depth": 7,
     "dead_methods": 9,
     "percent_dead_methods": 9,

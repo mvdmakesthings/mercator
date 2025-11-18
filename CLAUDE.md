@@ -742,47 +742,58 @@ ConfigurationError: Invalid metrics configuration at 'metrics -> avg_cyclomatic_
 Schema path: properties -> metrics -> patternProperties -> .* -> properties -> type -> enum
 ```
 
-### Understanding Maintainability Index
+### Code Readability Metrics
 
-The Maintainability Index (MI) is a composite metric that estimates how easy code is to maintain. However, the formula has important limitations for modern Python code.
+Mercator provides comprehensive **readability metrics** designed for modern codebases. Unlike legacy metrics from the 1990s, these metrics are actionable, language-aware, and reward modern best practices.
 
-**The Formula (Oman & Hagemeister, 1992):**
-```
-MI = 171 - 5.2 × ln(Halstead Volume) - 0.23 × Cyclomatic Complexity - 16.2 × ln(LOC)
-MI = (MI / 171) × 100  # Normalized to 0-100
-```
+**Why Readability Matters:**
+- Directly impacts maintainability, onboarding, and collaboration
+- Measurable through specific, actionable aspects of code quality
+- Modern metrics designed for type-annotated, well-documented code
 
-**Why Mercator Uses Adjusted Thresholds:**
+**Primary Readability Metrics:**
 
-The original formula was designed for C and Pascal code in the early 1990s. Modern Python code naturally scores lower due to:
+1. **Identifier Quality Score** (0-100, higher is better)
+   - Evaluates naming conventions and patterns
+   - Penalizes abbreviations (usr, btn, cfg, tmp)
+   - Rewards appropriate length (4-20 characters ideal)
+   - Enforces language conventions (PascalCase for classes, camelCase/snake_case for methods)
+   - **Threshold**: 70+ (good), 50-70 (needs improvement), <50 (poor)
 
-1. **Type Hints**: `Optional[Union[str, int]]` adds many unique symbols
-2. **Descriptive Names**: `calculate_maintainability_index` vs `calc_mi`
-3. **Rich Standard Library**: Extensive imports increase vocabulary
-4. **Modern Best Practices**: Comprehensive docstrings, type annotations
+2. **F-string Usage Percent** (0-100%, higher is better)
+   - Python: f-strings vs `.format()` vs `%` formatting
+   - JavaScript/TypeScript: template literals vs string concatenation
+   - Ruby: string interpolation vs concatenation
+   - **Threshold**: 80%+ (modern), 60-80% (good), <60% (needs migration)
 
-**Example:** A well-written 100-line Python file with type hints and good documentation might score 25-35 MI, which would be "critical" under 1992 thresholds but is actually healthy modern code.
+3. **TODO Comment Ratio** (0-100%, lower is better)
+   - Percentage of comments that are TODO/FIXME/HACK markers
+   - High ratios indicate technical debt accumulation
+   - **Threshold**: <10% (healthy), 10-20% (monitor), >20% (action needed)
 
-**Adjusted Thresholds in metricsConfig.json:**
-- **Critical**: < 15 (truly problematic code)
-- **High**: < 25 (needs attention)
-- **Warning**: < 35 (room for improvement)
-- **Good**: 35-100 (healthy modern Python)
+4. **Commented Code Lines** (count, lower is better)
+   - Detects commented-out code (dead code in comments)
+   - Should be removed in favor of version control
+   - **Threshold**: 0 (ideal), <5 (acceptable), >10 (cleanup needed)
 
-**How to Use MI:**
-- ✅ Track trends over time (improving/degrading)
-- ✅ Compare modules within the same codebase
-- ✅ Use alongside other metrics (complexity, length, comments)
-- ❌ Don't compare to 1992 thresholds or C/C++ projects
-- ❌ Don't use as the sole quality indicator
+**How to Use Readability Metrics:**
+- ✅ Set concrete targets (e.g., "90+ identifier quality score")
+- ✅ Track improvement trends (e.g., f-string migration progress)
+- ✅ Use in code reviews ("function names should be descriptive, not abbreviations")
+- ✅ Language-specific: metrics adapt to Python, JS/TS, C#, Ruby conventions
 
-**Alternative Metrics to Prioritize:**
-- **Cyclomatic Complexity**: More actionable (refactor complex functions)
-- **Method Length**: Easier to interpret (break down long methods)
-- **Comment Density**: Clear quality signal (add documentation)
-- **Code Smells**: Specific issues to fix
+**Recommended Actions by Metric:**
+- **Low Identifier Quality (<70)**: Rename variables/functions, avoid abbreviations
+- **Low F-string Usage (<80%)**: Migrate to modern string formatting
+- **High TODO Ratio (>10%)**: Address technical debt, convert TODOs to issues
+- **High Commented Code (>5 lines)**: Remove dead code, trust version control
 
-For more context on MI limitations with Python, see the research comparing MI across languages and the impact of modern language features on legacy metrics.
+**Additional Maintainability Metrics:**
+- **Cyclomatic Complexity**: Refactor complex functions (keep <10)
+- **Cognitive Complexity**: Reduce mental overhead (keep <10)
+- **Method Length**: Break down long methods (keep <20 lines)
+- **Comment Density**: Balance code and documentation (20-40%)
+- **Code Smells**: Fix specific anti-patterns flagged by analysis
 
 ## Adding a New Language
 
