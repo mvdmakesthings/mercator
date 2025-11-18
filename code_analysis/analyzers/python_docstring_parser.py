@@ -234,7 +234,21 @@ class PythonDocstringParser:
         examples: List[str],
         notes: List[str],
     ) -> None:
-        """Process a Google-style docstring section."""
+        """
+        Process a Google-style docstring section and populate appropriate data structures.
+
+        Dispatches section content to specialized parsers based on section type (Args, Returns, Raises, etc.).
+        Modifies the passed collections in-place to accumulate extracted documentation.
+
+        Args:
+            section: Section header name (e.g., "Args:", "Returns:")
+            content: Lines of content within the section
+            parameters: Dictionary to populate with parameter documentation
+            returns: List to populate with return documentation (modified in-place)
+            exceptions: List to populate with exception documentation
+            examples: List to populate with code examples
+            notes: List to populate with notes and warnings
+        """
         if section in ("Args:", "Arguments:"):
             self._parse_google_args(content, parameters)
         elif section in ("Returns:", "Return:"):
@@ -259,7 +273,19 @@ class PythonDocstringParser:
         content: List[str],
         parameters: Dict[str, ParameterDoc],
     ) -> None:
-        """Parse Google-style Args section."""
+        """
+        Parse Google-style Args section and extract parameter documentation.
+
+        Supports both typed and untyped parameter formats:
+        - name (Type): description
+        - name: description
+
+        Handles multi-line descriptions with proper indentation tracking.
+
+        Args:
+            content: Lines of content from the Args section
+            parameters: Dictionary to populate with ParameterDoc objects (modified in-place)
+        """
         current_param = None
         current_param_type = None
         current_desc = []
@@ -313,7 +339,19 @@ class PythonDocstringParser:
             )
 
     def _parse_google_returns(self, content: List[str]) -> Optional[ReturnDoc]:
-        """Parse Google-style Returns section."""
+        """
+        Parse Google-style Returns section and extract return documentation.
+
+        Supports both typed and untyped return formats:
+        - Type: description
+        - description only
+
+        Args:
+            content: Lines of content from the Returns section
+
+        Returns:
+            ReturnDoc object with type and description, or None if empty
+        """
         text = self._join_section_content(content).strip()
         if not text:
             return None
@@ -334,7 +372,18 @@ class PythonDocstringParser:
         content: List[str],
         exceptions: List[ExceptionDoc],
     ) -> None:
-        """Parse Google-style Raises section."""
+        """
+        Parse Google-style Raises section and extract exception documentation.
+
+        Expected format:
+            ExceptionType: Description of when this exception is raised
+
+        Handles multi-line descriptions with proper indentation tracking.
+
+        Args:
+            content: Lines of content from the Raises section
+            exceptions: List to populate with ExceptionDoc objects (modified in-place)
+        """
         current_exception = None
         current_desc = []
 
@@ -497,7 +546,18 @@ class PythonDocstringParser:
         return None
 
     def _is_numpy_underline(self, line: str) -> bool:
-        """Check if a line is a NumPy-style underline (dashes)."""
+        """
+        Check if a line is a NumPy-style section underline.
+
+        NumPy docstrings use dashes (---) to underline section headers.
+        This method validates that a line contains at least 3 dashes.
+
+        Args:
+            line: Line to check for underline pattern
+
+        Returns:
+            True if line is a valid NumPy underline (3+ dashes), False otherwise
+        """
         stripped = line.strip()
         return len(stripped) >= 3 and all(c == "-" for c in stripped)
 
@@ -511,7 +571,21 @@ class PythonDocstringParser:
         examples: List[str],
         notes: List[str],
     ) -> None:
-        """Process a NumPy-style docstring section."""
+        """
+        Process a NumPy-style docstring section and populate appropriate data structures.
+
+        Dispatches section content to specialized NumPy parsers based on section type.
+        Modifies the passed collections in-place to accumulate extracted documentation.
+
+        Args:
+            section: Section header name (e.g., "Parameters", "Returns")
+            content: Lines of content within the section (excluding header and underline)
+            parameters: Dictionary to populate with parameter documentation
+            returns_list: List to populate with return documentation (modified in-place)
+            exceptions: List to populate with exception documentation
+            examples: List to populate with code examples
+            notes: List to populate with notes and warnings
+        """
         if section == "Parameters":
             self._parse_numpy_parameters(content, parameters)
         elif section == "Returns":
@@ -818,5 +892,16 @@ class PythonDocstringParser:
         return None
 
     def _join_section_content(self, lines: List[str]) -> str:
-        """Join section content lines, stripping indentation."""
+        """
+        Join section content lines into a single string, removing indentation.
+
+        Strips leading/trailing whitespace from each line and joins with spaces.
+        Empty lines are filtered out.
+
+        Args:
+            lines: List of lines to join
+
+        Returns:
+            Single string with all non-empty lines joined by spaces
+        """
         return " ".join(line.strip() for line in lines if line.strip())

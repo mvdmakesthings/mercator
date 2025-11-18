@@ -21,7 +21,7 @@ class ObjectPool:
     Simple object pool to reuse objects and reduce memory allocations.
     """
 
-    def __init__(self, factory, max_size=100):
+    def __init__(self, factory, max_size=100) -> None:
         """
         Initialize the object pool.
 
@@ -33,13 +33,13 @@ class ObjectPool:
         self.max_size = max_size
         self.pool = []
 
-    def get(self):
+    def get(self) -> Any:
         """Get an object from the pool or create a new one."""
         if self.pool:
             return self.pool.pop()
         return self.factory()
 
-    def release(self, obj):
+    def release(self, obj) -> None:
         """Release an object back to the pool."""
         if len(self.pool) < self.max_size:
             self.pool.append(obj)
@@ -145,19 +145,26 @@ def stream_process_file(file_path: str, processor_func, **kwargs) -> Any:
             f"Error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing.",
             exc_info=True
         )
-    except Exception as e:
-        # Catch remaining exceptions for robustness:
-        # Unexpected errors during mmap processing shouldn't crash analysis
-        logger.warning(
-            f"Unexpected error processing {file_path} with mmap: {str(e)}. Falling back to chunk processing.",
-            exc_info=True
-        )
-
         # Fallback to chunk processing
         chunks = []
         for chunk in read_file_chunks(file_path):
             chunks.append(chunk)
-
+        return processor_func("".join(chunks), **kwargs)
+    except (ValueError, TypeError, AttributeError, RuntimeError) as e:
+        # Specific exceptions from processor_func execution:
+        # - ValueError: Invalid input data or calculations in processor
+        # - TypeError: Type mismatches during processing
+        # - AttributeError: Missing attributes on processed objects
+        # - RuntimeError: General runtime errors in processor logic
+        # Fallback to chunk processing with different memory layout may succeed.
+        logger.warning(
+            f"Error in processor_func for {file_path} with mmap: {str(e)}. Falling back to chunk processing.",
+            exc_info=True
+        )
+        # Fallback to chunk processing
+        chunks = []
+        for chunk in read_file_chunks(file_path):
+            chunks.append(chunk)
         return processor_func("".join(chunks), **kwargs)
 
 

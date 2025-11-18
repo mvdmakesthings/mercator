@@ -70,7 +70,15 @@ class _LineTypeCounter:
         self.sloc += 1
 
     def _is_c_style_block_comment(self, stripped: str) -> bool:
-        """Check if line is inside a C-style block comment."""
+        """
+        Check if line is inside a C-style block comment.
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line is part of an active block comment
+        """
         if self.in_block_comment and self.docstring_quote_style is None:
             self.comment += 1
             if "*/" in stripped or '"""' in stripped or "'''" in stripped:
@@ -79,7 +87,15 @@ class _LineTypeCounter:
         return False
 
     def _is_python_docstring(self, stripped: str) -> bool:
-        """Check if line is inside a Python docstring."""
+        """
+        Check if line is inside a Python docstring.
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line is part of an active docstring
+        """
         if self.in_block_comment and self.docstring_quote_style is not None:
             self.comment += 1
             # Check if this line closes the docstring with matching quotes
@@ -90,11 +106,27 @@ class _LineTypeCounter:
         return False
 
     def _is_single_line_comment(self, stripped: str) -> bool:
-        """Check if line is a single-line comment."""
+        """
+        Check if line is a single-line comment (// or #).
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line starts with comment marker
+        """
         return stripped.startswith("//") or stripped.startswith("#")
 
     def _is_c_style_block_start(self, stripped: str) -> bool:
-        """Check if line starts a C-style block comment."""
+        """
+        Check if line starts a C-style block comment (/* ... */).
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line begins a block comment
+        """
         if "/*" in stripped:
             self.comment += 1
             if "*/" not in stripped:
@@ -103,7 +135,15 @@ class _LineTypeCounter:
         return False
 
     def _is_python_docstring_start(self, stripped: str) -> bool:
-        """Check if line starts a Python docstring."""
+        """
+        Check if line starts a Python docstring (''' or \"\"\").
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line begins a docstring
+        """
         if stripped.startswith('"""') or stripped.startswith("'''"):
             self.comment += 1
             # Determine quote style

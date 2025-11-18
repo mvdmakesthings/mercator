@@ -9,7 +9,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Generator, List, Optional, Tuple
 
-from tree_sitter import Node
+from tree_sitter import Node, Tree
 
 from code_analysis.ast_parser import ASTParser, get_ast_parser
 from code_analysis.detectors.code_smells import detect_code_smells
@@ -64,7 +64,7 @@ class BaseAnalyzer(ABC):
         config (AnalyzerConfig): Configuration options for the analyzer
     """
 
-    def __init__(self, filepath: str, code: str, config: Optional[AnalyzerConfig] = None):
+    def __init__(self, filepath: str, code: str, config: Optional[AnalyzerConfig] = None) -> None:
         """
         Initialize the analyzer.
 
@@ -80,14 +80,14 @@ class BaseAnalyzer(ABC):
         self._parser: Optional[ASTParser] = None
 
     @property
-    def parser(self):
+    def parser(self) -> ASTParser:
         """Lazy-loaded AST parser for the language."""
         if self._parser is None:
             self._parser = get_ast_parser(self.get_language())
         return self._parser
 
     @property
-    def ast(self):
+    def ast(self) -> Tree:
         """Lazy-loaded AST for the source code."""
         if self._ast is None:
             self._ast = self.parser.parse(self.code)

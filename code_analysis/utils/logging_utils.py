@@ -19,7 +19,7 @@ LOG_LEVELS = {
 }
 
 
-def configure_root_logger():
+def configure_root_logger() -> None:
     """
     Configure the root logger based on default configuration.
     This should be called once at application startup.

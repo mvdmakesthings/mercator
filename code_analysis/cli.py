@@ -43,10 +43,20 @@ except ImportError:
     pass  # _tqdm remains None, HAS_TQDM remains False
 
 
-def format_progress_bar(current, total, bar_length=50):
+def format_progress_bar(current: int, total: int, bar_length: int = 50) -> str:
     """
-    Format a simple ASCII progress bar.
-    Used when tqdm is not available.
+    Format a simple ASCII progress bar for terminal display.
+
+    Used when tqdm is not available to provide basic progress feedback.
+
+    Args:
+        current: Current progress count (number of files processed)
+        total: Total number of files to process
+        bar_length: Length of the progress bar in characters (default: 50)
+
+    Returns:
+        Formatted string containing ASCII progress bar with percentage and counts
+        Example: "[----------->           ] 25.0% (5/20)"
     """
     percent = float(current) * 100 / total
     arrow = "-" * int(percent / 100 * bar_length - 1) + ">"
@@ -54,8 +64,15 @@ def format_progress_bar(current, total, bar_length=50):
     return f"[{arrow}{spaces}] {percent:.1f}% ({current}/{total})"
 
 
-def progress_callback(progress_bar, current, total):
-    """Progress callback that updates the progress bar."""
+def progress_callback(progress_bar, current: int, total: int) -> None:
+    """
+    Progress callback that updates the progress bar during analysis.
+
+    Args:
+        progress_bar: tqdm progress bar instance (or None if tqdm not available)
+        current: Current number of files processed
+        total: Total number of files to process
+    """
     if HAS_TQDM and progress_bar is not None:  # Check progress_bar is not None
         progress_bar.update(1)
     else:
@@ -64,9 +81,18 @@ def progress_callback(progress_bar, current, total):
         sys.stdout.flush()
 
 
-def print_pretty_summary(summary_str: str):
+def print_pretty_summary(summary_str: str) -> None:
     """
-    Print the analysis summary to the console with pretty formatting.
+    Print the analysis summary to the console with color-coded formatting.
+
+    Applies ANSI color codes to highlight different sections of the summary:
+    - Critical/High issues in red/magenta
+    - Warnings in yellow
+    - Normal metrics in green
+    - Headers in cyan
+
+    Args:
+        summary_str: Raw summary text to format and print
     """
     init(autoreset=True)
 
@@ -132,7 +158,7 @@ def print_pretty_summary(summary_str: str):
     print(summary_str)
 
 
-def main():
+def main() -> None:
     """
     Main entry point for the CLI.
     """

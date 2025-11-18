@@ -39,7 +39,7 @@ def display_metrics_summary(
         logging.warning("Failed to load metrics configuration: %s", e)
 
     # Helper to format values and thresholds for display
-    def _fmt_metric_value(val, metric_type):
+    def _fmt_metric_value(val: Any, metric_type: str) -> Any:
         if metric_type == "percentage":
             if isinstance(val, (int, float)):
                 return f"{val:.0f}%" if val > 1 else f"{val*100:.0f}%"
@@ -100,7 +100,7 @@ def display_metrics_summary(
             metric_groups[severity].append(metric_info)
 
     # Table display for each severity group
-    def metrics_table(metrics, group_name):
+    def metrics_table(metrics: List[Dict[str, Any]], group_name: str) -> str:
         if not metrics:
             return ""
         headers = ["Metric", "Value", "Threshold", "Description"]

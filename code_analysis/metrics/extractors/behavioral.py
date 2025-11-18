@@ -321,10 +321,14 @@ class BehavioralAnalysisExtractor:
 
             return high_coupling_count
 
-        except Exception as e:
-            # Catch any errors in temporal coupling calculation and return 0
+        except (OSError, ValueError, subprocess.TimeoutExpired, subprocess.CalledProcessError) as e:
+            # Specific exceptions from temporal coupling calculation:
+            # - OSError: Git repository access errors, file system issues
+            # - ValueError: Invalid git log parsing, unexpected data format
+            # - TimeoutExpired: Git command hangs on large repositories
+            # - CalledProcessError: Git command fails (not a repository, corrupt history)
             # Justification: Temporal coupling is a supplementary metric,
-            # failures shouldn't block the entire analysis
+            # failures shouldn't block the entire analysis. Return 0 as safe default.
             logger.debug(
                 f"Failed to calculate temporal coupling for {project_root}: {e}",
                 exc_info=True,

@@ -3,13 +3,16 @@ Core programmatic API for Mercator code analysis toolkit.
 
 This module provides a programmatic API for running code analysis from other Python projects.
 """
+
+from __future__ import annotations
+
 import json
 import logging
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Protocol, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Protocol, Tuple, Union
 
 from code_analysis.config import AnalysisConfig
 from code_analysis.exceptions import (
@@ -285,10 +288,12 @@ def analyze_files(
                     filepath = futures[future]
                     logging.error("Analyzer error for %s: %s", filepath, e, exc_info=True)
                     errors.append(f"Analyzer error in {filepath}: {e}")
-                except Exception as e:
-                    # Catching broad Exception here is intentional for resilience:
+                except (OSError, MemoryError, RuntimeError) as e:
+                    # JUSTIFICATION: Catching specific file analysis errors for batch resilience.
                     # One file failure shouldn't crash the entire analysis run.
-                    # Full stack trace logged for debugging.
+                    # - OSError: File I/O issues (permissions, disk full, encoding)
+                    # - MemoryError: Large file processing exhausts memory
+                    # - RuntimeError: Unexpected runtime conditions in analysis
                     filepath = futures[future]
                     logging.error("Unexpected error analyzing %s: %s", filepath, e, exc_info=True)
                     errors.append(f"Unexpected error in {filepath}: {e}")
@@ -349,9 +354,10 @@ def create_analysis_summary(
             aggregation_result = aggregator.aggregate(file_metrics_list)
             codebase_metrics = aggregation_result['metrics']
             logging.debug("Successfully calculated codebase metrics")
-        except Exception as e:
-            # Catching broad Exception here is intentional for graceful degradation:
-            # Metrics calculation can fail in many ways (missing data, calculation errors, etc.)
+        except (KeyError, ValueError, TypeError, AttributeError) as e:
+            # JUSTIFICATION: Catching specific metric calculation errors for graceful degradation.
+            # Metrics calculation can fail due to missing data (KeyError), invalid values (ValueError),
+            # type mismatches (TypeError), or missing attributes (AttributeError).
             # Analysis should continue with empty metrics rather than failing entirely.
             error_msg = f"Failed to calculate codebase metrics: {str(e)}"
             logging.error(

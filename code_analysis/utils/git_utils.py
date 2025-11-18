@@ -50,7 +50,13 @@ def is_git_repo(path: str) -> bool:
         logger.debug(f"Git command timed out checking repository at {path}")
         return False
     except Exception as e:
-        # Other errors (permission issues, etc.)
+        # JUSTIFICATION: Catching broad Exception here is intentional for resilience.
+        # Git repository checks can fail in many unpredictable ways:
+        # - Filesystem permission issues beyond OSError
+        # - Corrupted git repositories with internal git errors
+        # - Platform-specific subprocess errors
+        # - Unicode/encoding errors in git output
+        # This is a best-effort check; failures should not crash analysis.
         logger.debug(f"Error checking git repository at {path}: {e}")
         return False
 
@@ -103,6 +109,13 @@ def run_git_command(
         )
         return None
     except Exception as e:
+        # JUSTIFICATION: Catching broad Exception here is intentional for resilience.
+        # Git commands can fail in many unpredictable ways:
+        # - Encoding errors in git output (non-UTF8 commit messages, filenames)
+        # - Platform-specific subprocess errors
+        # - Git internal errors from corrupted repositories
+        # - Signal handling and process termination edge cases
+        # Return None to allow analysis to continue with degraded git features.
         logger.debug(f"Error running git command 'git {' '.join(args)}': {e}")
         return None
 

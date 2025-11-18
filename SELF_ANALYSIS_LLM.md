@@ -1,27 +1,27 @@
 <analysis_report>
 <metadata>
-Generated: 2025-11-16 19:04:14
+Generated: 2025-11-18 12:00:36
 Analysis Version: v2.0-LLM
-Analyzed: code_analysis (81 files)
+Analyzed: code_analysis (88 files)
 Failed Files: 0
 </metadata>
 
 <executive_summary>
-## Health Score: 78/100 (Grade C: Acceptable) ⚠️
+## Health Score: 85/100 (Grade B: Good) ✅
 
 **Quick Stats:**
 | Metric | Value |
 |--------|-------|
-| Files Analyzed | 81 |
-| Total Classes | 131 |
+| Files Analyzed | 88 |
+| Total Classes | 146 |
 | Total Methods | 70 |
-| Total Lines | 27,909 |
-| Code Smells | 37 (0 critical, 5 warning, 5 info) |
+| Total Lines | 30,422 |
+| Code Smells | 28 (0 critical, 5 warning, 5 info) |
 
 **Top 3 Priorities:**
-1. ⚠️ **Warning:** Too many classes in one file in `code_analysis/models.py`
-2. ⚠️ **Warning:** Line 207: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
-3. ⚠️ **Warning:** Line 232: Use of global statement (can lead to hard-to-track state) in `code_analysis/config.py`
+1. ⚠️ **Warning:** Line 170: Catching generic Exception (anti-pattern) in `code_analysis/config.py`
+2. ⚠️ **Warning:** Line 274: Long line detected (>120 chars) in `code_analysis/metrics/extractors/secret_detection.py`
+3. ⚠️ **Warning:** Line 389: Long line detected (>120 chars) in `code_analysis/metrics/extractors/secret_detection.py`
 </executive_summary>
 
 <metrics>
@@ -30,65 +30,65 @@ Failed Files: 0
 ### Complexity Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Avg Cyclomatic Complexity | 0.87 | ✅ | ≤10 | Simple, easy-to-test methods. Excellent maintainability. |
-| Avg Cognitive Complexity | 6.21 | ✅ | ≤10 | The average cognitive complexity of all methods based on the SonarS... |
-| Avg Nesting Depth | 1.46 | ✅ | ≤3 | Flat, readable code structure. Easy to follow logic. |
+| Avg Cyclomatic Complexity | 0.82 | ✅ | ≤10 | Simple, easy-to-test methods. Excellent maintainability. |
+| Avg Cognitive Complexity | 5.74 | ✅ | ≤10 | The average cognitive complexity of all methods based on the SonarS... |
+| Avg Nesting Depth | 1.35 | ✅ | ≤3 | Flat, readable code structure. Easy to follow logic. |
 
 ### Size Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Total Lines | 27,909 | ❌ | ≤8000 | The total number of lines in the codebase, including code, comments... |
-| Code Lines | 27,909 | ✅ | N/A |  |
-| Comment Lines | 11,745 | ✅ | ≥20 | The total number of lines that are comments in the codebase. |
-| Avg Method Length | 27.87 | ⚠️ | ≤20 | Reasonable length. Some methods could be simplified. |
+| Total Lines | 30,422 | ❌ | ≤8000 | The total number of lines in the codebase, including code, comments... |
+| Code Lines | 30,422 | ✅ | N/A |  |
+| Comment Lines | 13,562 | ✅ | ≥20 | The total number of lines that are comments in the codebase. |
+| Avg Method Length | 26.87 | ⚠️ | ≤20 | Reasonable length. Some methods could be simplified. |
 
 ### Documentation Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Documentation Coverage | 90.8% | ✅ | 80-100% | Percentage of classes and functions that have documentation |
-| Documentation Completeness | 56.1% | ⚠️ | 70-100% | Percentage of documented items that have complete structured docume... |
+| Documentation Coverage | 90.3% | ✅ | 80-100% | Percentage of classes and functions that have documentation |
+| Documentation Completeness | 56.7% | ⚠️ | 70-100% | Percentage of documented items that have complete structured docume... |
 
 ### Type Safety Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Type Coverage Overall | 35.6% | ❌ | 80-100% | Overall type coverage percentage (parameters + return types) |
-| Type Coverage Params | 70.0% | ⚠️ | 80-100% | Percentage of function parameters with type hints |
-| Type Coverage Returns | 0.0% | ❌ | 80-100% | Percentage of functions with return type annotations |
+| Type Coverage Overall | 73.4% | ⚠️ | 80-100% | Overall type coverage percentage (parameters + return types) |
+| Type Coverage Params | 71.3% | ⚠️ | 80-100% | Percentage of function parameters with type hints |
+| Type Coverage Returns | 74.3% | ⚠️ | 80-100% | Percentage of functions with return type annotations |
 
 ### Maintainability Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Maintainability Index | 24.86 | ❌ | ≥50 | Low maintainability. Significant refactoring needed. |
-| Comment Density | 43.0% | ⚠️ | 20-40% | Healthy documentation level. Good balance of code and comments. |
+| Maintainability Index | 25.80 | ⚠️ | ≥50 | Acceptable for modern Python with type hints. This is normal. |
+| Comment Density | 44.5% | ⚠️ | 20-40% | Healthy documentation level. Good balance of code and comments. |
 
 ### Design Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Avg Cbo | 0.04 | ✅ | ≤5 | The average coupling between objects (CBO) across all classes, meas... |
+| Avg Cbo | 0.06 | ✅ | ≤5 | The average coupling between objects (CBO) across all classes, meas... |
 | Avg Fan In | 0.00 | ✅ | ≤5 | The average number of calls to methods (fan-in) across the codebase. |
-| Avg Fan Out | 2.73 | ✅ | ≤5 | The average number of calls from methods (fan-out) across the codeb... |
-| Avg Lcom | 1.63 | ❌ | ≤0.5 | The average lack of cohesion of methods (LCOM) across all classes, ... |
-| Avg Children | 0.1 | ✅ | ≤5 | The average number of immediate subclasses per class, indicating in... |
-| Avg Rfc | 18.7 | ✅ | ≤20 | The average response for a class (RFC), representing the number of ... |
+| Avg Fan Out | 2.53 | ✅ | ≤5 | The average number of calls from methods (fan-out) across the codeb... |
+| Avg Lcom | 1.49 | ❌ | ≤0.5 | The average lack of cohesion of methods (LCOM) across all classes, ... |
+| Avg Children | 0.2 | ✅ | ≤5 | The average number of immediate subclasses per class, indicating in... |
+| Avg Rfc | 17.1 | ✅ | ≤20 | The average response for a class (RFC), representing the number of ... |
 
 ### Halstead Complexity
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Halstead Difficulty | 18.32 | ✅ | ≤50 | The difficulty of understanding or writing the code, as measured by... |
+| Halstead Difficulty | 17.57 | ✅ | ≤50 | The difficulty of understanding or writing the code, as measured by... |
 
 ### Quality Metrics
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Percent Dead Methods | 7.3% | ❌ | 0-5% | The percentage of methods in the codebase that are never called (de... |
-| Duplication Ratio | 39.5% | ❌ | 0-5% | The percentage of code that is duplicated, indicating code redundancy. |
-| Identifier Quality Score | 89.46 | ✅ | ≥70 | Composite score (0-100) measuring identifier naming quality based o... |
-| Todo Comment Ratio | 1.3% | ✅ | 0-10% | Percentage of comments that are TODO/FIXME/HACK markers, indicating... |
+| Percent Dead Methods | 8.0% | ❌ | 0-5% | The percentage of methods in the codebase that are never called (de... |
+| Duplication Ratio | 41.0% | ❌ | 0-5% | The percentage of code that is duplicated, indicating code redundancy. |
+| Identifier Quality Score | 89.04 | ✅ | ≥70 | Composite score (0-100) measuring identifier naming quality based o... |
+| Todo Comment Ratio | 1.2% | ✅ | 0-10% | Percentage of comments that are TODO/FIXME/HACK markers, indicating... |
 
 ### Modern Language Patterns
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Fstring Usage Percent | 19.0% | ❌ | 80-100% | Percentage of string formatting using f-strings (Python) or templat... |
-| Modernization Score | 3.45 | ❌ | ≥70 | Weighted score (0-100) measuring adoption of modern language featur... |
+| Fstring Usage Percent | 17.5% | ❌ | 80-100% | Percentage of string formatting using f-strings (Python) or templat... |
+| Modernization Score | 3.16 | ❌ | ≥70 | Weighted score (0-100) measuring adoption of modern language featur... |
 
 ### Dependency Health
 | Metric | Value | Status | Threshold | Meaning |
@@ -98,7 +98,7 @@ Failed Files: 0
 ### Security & Secrets
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Avg Secret Entropy | 0.10 | ✅ | ≤4.0 | Average Shannon entropy of detected secrets (higher entropy indicat... |
+| Avg Secret Entropy | 0.09 | ✅ | ≤4.0 | Average Shannon entropy of detected secrets (higher entropy indicat... |
 | Security Score | 100.00 | ✅ | ≥80 | Composite security score (0-100) based on SAST findings. Score decr... |
 
 ### Test Quality
@@ -109,7 +109,7 @@ Failed Files: 0
 ### Technical Debt (SQALE)
 | Metric | Value | Status | Threshold | Meaning |
 |--------|-------|--------|-----------|---------|
-| Sqale Debt Ratio | 65.0% | ❌ | 0-5% | Technical debt as percentage of development cost (SQALE debt ratio)... |
+| Sqale Debt Ratio | 60.3% | ❌ | 0-5% | Technical debt as percentage of development cost (SQALE debt ratio)... |
 
 ### Behavioral/Git Metrics
 | Metric | Value | Status | Threshold | Meaning |
@@ -130,18 +130,18 @@ Failed Files: 0
 ### ⚠️ Warning Issues (Count: 5)
 
 <issue severity="warning">
-**Type:** Too many classes in one file
-**Location:** `code_analysis/models.py`
-</issue>
-
-<issue severity="warning">
-**Type:** Line 207: Use of global statement (can lead to hard-to-track state)
+**Type:** Line 170: Catching generic Exception (anti-pattern)
 **Location:** `code_analysis/config.py`
 </issue>
 
 <issue severity="warning">
-**Type:** Line 232: Use of global statement (can lead to hard-to-track state)
-**Location:** `code_analysis/config.py`
+**Type:** Line 274: Long line detected (>120 chars)
+**Location:** `code_analysis/metrics/extractors/secret_detection.py`
+</issue>
+
+<issue severity="warning">
+**Type:** Line 389: Long line detected (>120 chars)
+**Location:** `code_analysis/metrics/extractors/secret_detection.py`
 </issue>
 
 *...and 2 more warning(s). See full analysis for details.*
@@ -157,15 +157,14 @@ Minor style and formatting issues. See full analysis for details.
 ## Actionable Recommendations
 
 ### Short-term Improvements (This Sprint)
-1. **Code Quality:** Address 1 instance(s) of: Too many classes in one file
-2. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
-3. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
-4. **Error Handling:** Improve 1 broad exception handler(s) with specific catches and logging
-5. **State Management:** Refactor 1 global statement(s) to use singleton or dependency injection pattern
+1. **Code Organization:** Break down 2 long method(s)/line(s) into smaller components
+2. **Error Handling:** Improve 1 broad exception handler(s) with specific catches and logging
+3. **Code Organization:** Break down 1 long method(s)/line(s) into smaller components
+4. **Code Organization:** Break down 1 long method(s)/line(s) into smaller components
+5. **Code Organization:** Break down 1 long method(s)/line(s) into smaller components
 
 ### Long-term Strategy (Next Quarter)
 1. **Technical Debt:** Create roadmap for incrementally improving maintainability index
-2. **Quality Gates:** Implement CI checks to prevent new code smells
 
 </recommendations>
 

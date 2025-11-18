@@ -2,7 +2,7 @@
 Registry for language analyzers.
 """
 
-from typing import Dict, Type
+from typing import Dict, Optional, Type
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.analyzers.csharp import CSharpAnalyzer
@@ -21,7 +21,7 @@ class AnalyzerRegistry:
     analyzers: Dict[str, Type[BaseAnalyzer]] = {}
 
     @classmethod
-    def register(cls, language: str, analyzer_cls: Type[BaseAnalyzer]):
+    def register(cls, language: str, analyzer_cls: Type[BaseAnalyzer]) -> None:
         """
         Register an analyzer class for a language.
 
@@ -33,7 +33,7 @@ class AnalyzerRegistry:
         cls.analyzers[language] = analyzer_cls
 
     @classmethod
-    def get_analyzer(cls, language: str):
+    def get_analyzer(cls, language: str) -> Optional[Type[BaseAnalyzer]]:
         """
         Get the analyzer class for a language.
 

@@ -9,11 +9,14 @@ Uses AST-based detection for accurate identification of code patterns, avoiding
 false positives from string literals and comments.
 """
 
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import List, Optional, Set
-import re
 from functools import lru_cache
+from typing import Any, List, Optional, Set
+import re
+
 from tree_sitter import Node
 
 @dataclass
@@ -35,11 +38,11 @@ class CodeSmellDetector(ABC):
     LINE_LENGTH_LIMIT = 120
     CHECK_ENTRY_POINTS = True  # Set to False to skip entry point checks globally
 
-    def __init__(self):
-        self._cached_lines = None
-        self._cached_code = None
-        self._cached_ast = None
-        self._parser = None
+    def __init__(self) -> None:
+        self._cached_lines: Optional[List[str]] = None
+        self._cached_code: Optional[str] = None
+        self._cached_ast: Optional[Node] = None
+        self._parser: Optional[Any] = None
 
     @property
     def lines(self) -> Optional[List[str]]:
@@ -47,7 +50,12 @@ class CodeSmellDetector(ABC):
         return self._cached_lines
 
     def _prepare_code(self, code: str) -> None:
-        """Prepare and cache code for analysis."""
+        """
+        Prepare and cache code for analysis.
+
+        Args:
+            code: Source code string to prepare
+        """
         if code != self._cached_code:
             self._cached_lines = code.splitlines()
             self._cached_code = code
@@ -56,7 +64,15 @@ class CodeSmellDetector(ABC):
     def _get_ast(self, code: str, language: str) -> Optional[Node]:
         """
         Parse code and return the AST root node.
+
         Uses lazy initialization and caching.
+
+        Args:
+            code: Source code to parse
+            language: Programming language identifier
+
+        Returns:
+            AST root node or None if parsing fails
         """
         if self._cached_ast is None or code != self._cached_code:
             try:
@@ -64,8 +80,14 @@ class CodeSmellDetector(ABC):
                 if self._parser is None:
                     self._parser = get_ast_parser(language)
                 self._cached_ast = self._parser.parse(code)
-            except Exception:
-                # If AST parsing fails, fall back to string-based detection
+            except (ImportError, ValueError, OSError, RuntimeError) as e:
+                # Specific exceptions from AST parsing:
+                # - ImportError: Tree-sitter parser not installed for language
+                # - ValueError: Invalid language or unsupported syntax
+                # - OSError: File system errors loading parser libraries
+                # - RuntimeError: Parser initialization or parsing failures
+                # Graceful degradation: fall back to string-based smell detection
+                logger.debug(f"AST parsing failed for {language}: {e}")
                 return None
         return self._cached_ast  # type: ignore[no-any-return]
 

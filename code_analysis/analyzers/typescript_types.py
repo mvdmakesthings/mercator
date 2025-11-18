@@ -18,6 +18,8 @@ The extracted type information is returned as dictionary AST representations
 that can be stored in Pydantic models and serialized to JSON.
 """
 
+from __future__ import annotations
+
 from typing import Any, Dict, List, Optional
 
 
@@ -35,7 +37,7 @@ class TypeScriptTypeExtractor:
         type_params = extractor.extract_type_parameters(type_parameters_node)
     """
 
-    def __init__(self, analyzer):
+    def __init__(self, analyzer: Any) -> None:
         """
         Initialize the type extractor.
 

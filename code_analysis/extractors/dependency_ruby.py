@@ -21,7 +21,18 @@ class RubyDependencyExtractor:
         self.dependencies: Set[Tuple[str, str]] = set()
 
     def extract(self):
-        """Extract require, require_relative, gem, include, and extend dependencies."""
+        """
+        Extract all dependency declarations from Ruby source code.
+
+        Identifies and extracts:
+        - require statements (external library imports)
+        - require_relative statements (local file imports)
+        - gem declarations (Gemfile-style dependencies)
+        - include/extend statements (module mixins)
+
+        Returns:
+            List of Dependency objects with name, type, and resolution status
+        """
         root = self.tree
 
         def get_text(node):
@@ -77,7 +88,18 @@ class RubyDependencyExtractor:
                 self._extract_arguments(child, method_name, get_text)
 
     def _extract_arguments(self, arg_list_node, method_name, get_text):
-        """Extract module/gem names from argument list."""
+        """
+        Extract module/gem names from argument list node.
+
+        Processes different argument types (strings, constants, symbols) and
+        adds them to the dependencies set. For gem declarations, only processes
+        the first string argument (gem name), skipping version constraints.
+
+        Args:
+            arg_list_node: AST node representing the argument list
+            method_name: Name of the method (require, gem, include, etc.)
+            get_text: Function to extract text from AST nodes
+        """
         # For gem declarations, only extract the first string argument (gem name)
         # Skip subsequent arguments (version constraints)
         first_string_processed = False
@@ -145,7 +167,15 @@ class RubyDependencyExtractor:
         return full_text
 
     def _get_dependency_type(self, method_name):
-        """Map Ruby method name to dependency type."""
+        """
+        Map Ruby method name to dependency type string.
+
+        Args:
+            method_name: Ruby method name (require, gem, include, etc.)
+
+        Returns:
+            Dependency type string for categorization
+        """
         type_map = {
             "require": "require",
             "require_relative": "require_relative",
