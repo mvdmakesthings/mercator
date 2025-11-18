@@ -17,6 +17,7 @@ import subprocess
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
+import pytest
 
 from code_analysis.metrics.extractors.sast import SASTExtractor
 
@@ -123,6 +124,8 @@ class TestSASTExtractor:
     # 3. Python Bandit Integration Tests (7 tests)
     # ========================================================================
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_bandit_sql_injection_detection(self):
         """Test Bandit detects SQL injection vulnerabilities."""
         fixture_path = self.fixtures_base / "python" / "sql_injection.py"
@@ -150,6 +153,8 @@ class TestSASTExtractor:
         # Bandit should detect SQL injection (test B608)
         assert len(sql_findings) > 0
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_bandit_command_injection_detection(self):
         """Test Bandit detects command injection vulnerabilities."""
         fixture_path = self.fixtures_base / "python" / "command_injection.py"
@@ -175,6 +180,8 @@ class TestSASTExtractor:
 
         assert len(cmd_findings) > 0
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_bandit_code_injection_detection(self):
         """Test Bandit detects code injection (eval/exec) vulnerabilities."""
         fixture_path = self.fixtures_base / "python" / "code_injection.py"
@@ -200,6 +207,8 @@ class TestSASTExtractor:
 
         assert len(code_injection) > 0
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_bandit_hardcoded_password_detection(self):
         """Test Bandit detects hardcoded passwords."""
         fixture_path = self.fixtures_base / "python" / "hardcoded_secrets.py"
@@ -225,6 +234,8 @@ class TestSASTExtractor:
 
         assert len(password_findings) > 0
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_bandit_weak_crypto_detection(self):
         """Test Bandit detects weak cryptography."""
         fixture_path = self.fixtures_base / "python" / "weak_crypto.py"
@@ -250,6 +261,8 @@ class TestSASTExtractor:
 
         assert len(crypto_findings) > 0
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_bandit_insecure_deserialization_detection(self):
         """Test Bandit detects insecure deserialization."""
         fixture_path = self.fixtures_base / "python" / "insecure_deserialization.py"
@@ -319,6 +332,8 @@ class TestSASTExtractor:
     # 4. JavaScript ESLint Integration Tests (5 tests)
     # ========================================================================
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_eslint_eval_injection_detection(self):
         """Test ESLint security detects eval() usage."""
         fixture_path = self.fixtures_base / "javascript" / "eval_injection.js"
@@ -344,6 +359,8 @@ class TestSASTExtractor:
 
         assert len(eval_findings) > 0
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_eslint_command_injection_detection(self):
         """Test ESLint security detects child_process usage."""
         fixture_path = self.fixtures_base / "javascript" / "command_injection.js"
@@ -369,6 +386,8 @@ class TestSASTExtractor:
 
         assert len(cmd_findings) > 0
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_eslint_buffer_issues_detection(self):
         """Test ESLint security detects buffer vulnerabilities."""
         fixture_path = self.fixtures_base / "javascript" / "buffer_issues.js"
@@ -394,6 +413,8 @@ class TestSASTExtractor:
 
         assert len(buffer_findings) > 0
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_eslint_regexp_issues_detection(self):
         """Test ESLint security detects RegExp and require issues."""
         fixture_path = self.fixtures_base / "javascript" / "regexp_issues.js"

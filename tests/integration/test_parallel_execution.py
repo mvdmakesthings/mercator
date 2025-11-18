@@ -81,6 +81,8 @@ class TestParallelExecution:
         assert len(results) == 60, "Should analyze all 60 files"
         assert len(errors) == 0, "Should have no errors"
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_parallel_faster_than_serial(self, many_files_dir):
         """Test that parallel execution is faster than serial."""
         # Serial execution
@@ -234,6 +236,8 @@ class TestParallelExecution:
                 data = json.load(f)
                 assert "filepath" in data
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_chunked_processing_with_workers(self, temp_output_dir):
         """Test that chunked processing works correctly with parallel workers."""
         # Create 150 files

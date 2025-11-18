@@ -40,6 +40,8 @@ class TestE2EPipeline:
         with tempfile.TemporaryDirectory() as tmpdir:
             yield Path(tmpdir)
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_analyze_python_project(self, sample_project_dir, temp_output_dir):
         """Test analyzing a Python project and verifying outputs."""
         # Create analysis context
@@ -97,6 +99,8 @@ class TestE2EPipeline:
             assert "results" in summary_data
             assert len(summary_data["results"]) == 3
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_analyze_csharp_project(self, sample_csharp_dir, temp_output_dir):
         """Test analyzing a C# project."""
         context = AnalysisContext.create(
@@ -114,6 +118,8 @@ class TestE2EPipeline:
         has_classes = any(len(r.classes) > 0 for r in results)
         assert has_classes, "Should have extracted at least one class"
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_analyze_mixed_languages(self, sample_mixed_dir, temp_output_dir):
         """Test analyzing a project with multiple languages."""
         context = AnalysisContext.create(output_dir=str(temp_output_dir))
@@ -220,6 +226,8 @@ class TestE2EPipeline:
             path = Path(result.filepath)
             assert path.is_absolute(), f"Path should be absolute: {result.filepath}"
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_output_persistence(self, sample_project_dir, temp_output_dir):
         """Test that outputs are persisted correctly."""
         context = AnalysisContext.create(

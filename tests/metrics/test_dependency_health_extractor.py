@@ -625,6 +625,7 @@ class TestDependencyHealthExtractor:
         assert len(cached) == 1
         assert cached[0].id == "CVE-2024-TEST"
 
+    @pytest.mark.slow
     def test_osv_client_cache_expiration(self):
         """Test that expired cache entries are deleted."""
         cache_dir = tempfile.mkdtemp()

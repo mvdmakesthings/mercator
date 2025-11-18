@@ -39,6 +39,8 @@ class TestLargeFiles:
         # Default threshold is 1MB
         assert file_size > 1024 * 1024, f"File should exceed 1MB, got {file_size} bytes"
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_streaming_mode_triggered(self, large_file_dir, temp_output_dir):
         """Test that streaming mode is triggered for large files."""
         large_file = large_file_dir / "large_file.py"
@@ -61,6 +63,8 @@ class TestLargeFiles:
         # Should have extracted some classes (many copies of DataClass)
         assert len(result.classes) > 0, "Should have extracted classes from large file"
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_streaming_disabled(self, large_file_dir, temp_output_dir):
         """Test that streaming can be disabled."""
         large_file = large_file_dir / "large_file.py"
@@ -96,6 +100,8 @@ class TestLargeFiles:
         result = analyze_file(str(medium_file), context)
         assert result is not None
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_large_file_metrics_accuracy(self, large_file_dir):
         """Test that metrics are calculated correctly for large files."""
         large_file = large_file_dir / "large_file.py"
@@ -136,6 +142,8 @@ class TestLargeFiles:
             mock_stream.assert_called_once()
             assert result is not None
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_chunked_file_list_processing(self, temp_output_dir):
         """Test that large repositories are processed in chunks."""
         # Create 150 small files (more than default chunk size of 100)
@@ -238,6 +246,8 @@ class TestLargeFiles:
             assert cls.name is not None, "Class should have a name"
             assert cls.methods is not None, "Class should have methods list"
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_streaming_doesnt_affect_accuracy(self, temp_output_dir):
         """Test that streaming produces same results as non-streaming."""
         # Create a file that's just above the streaming threshold

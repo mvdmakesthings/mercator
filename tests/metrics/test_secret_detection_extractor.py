@@ -1605,6 +1605,8 @@ class TestGitleaksIntegration:
             # No Gitleaks results should be added
             assert all("source" not in s or s.get("source") != "gitleaks" for s in result["secrets"])
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_gitleaks_timeout(self):
         """Test handling of Gitleaks timeout."""
         from unittest.mock import patch
@@ -1673,6 +1675,8 @@ class TestGitleaksIntegration:
             # Should still detect secrets with built-in patterns
             assert result["total_secrets_found"] >= 1
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_gitleaks_successful_detection(self):
         """Test successful Gitleaks integration with valid JSON output."""
         from unittest.mock import patch, Mock
@@ -1839,6 +1843,8 @@ class TestGitleaksIntegration:
         result = self.extractor._run_gitleaks("/nonexistent/file.py")
         assert result == []
 
+    @pytest.mark.slow
+    @pytest.mark.integration
     def test_run_gitleaks_general_exception(self):
         """Test _run_gitleaks handling of unexpected exceptions."""
         from unittest.mock import patch

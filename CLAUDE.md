@@ -91,6 +91,43 @@ uv run pytest -v
 uv run pytest --cov=code_analysis
 ```
 
+### Parallel Test Execution
+
+Mercator uses pytest-xdist for parallel test execution to reduce test suite runtime.
+
+```bash
+# Run tests in parallel using all CPU cores (default)
+uv run pytest
+
+# Run tests on specific number of workers
+uv run pytest -n 4
+
+# Run only fast tests (skip slow integration tests)
+uv run pytest -m "not slow"
+
+# Run only unit tests
+uv run pytest -m unit
+
+# Run only integration tests
+uv run pytest -m integration
+
+# Run tests sequentially (disable parallelization)
+uv run pytest -n 0
+
+# Parallel execution with verbose output
+uv run pytest -v -n auto
+```
+
+**Test Markers:**
+- `@pytest.mark.slow` - Tests taking >2 seconds (external tools, large files, git ops)
+- `@pytest.mark.integration` - Tests interacting with external systems (subprocess, filesystem, git)
+- `@pytest.mark.unit` - Fast, isolated unit tests
+
+**Performance:**
+- Full test suite (1,997 tests): ~2-4 minutes with parallelization
+- Fast tests only (`-m "not slow"`): ~1-2 minutes
+- Sequential execution (`-n 0`): ~8-12 minutes
+
 ### Linting
 ```bash
 # Lint all code
