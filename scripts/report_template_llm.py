@@ -34,7 +34,7 @@ METRIC_CATEGORIES = {
         "any_type_usage"
     ],
     "Maintainability Metrics": [
-        "maintainability_index", "comment_density"
+        "comment_density"
     ],
     "Design Metrics": [
         "avg_cbo", "max_cbo", "avg_fan_in", "max_fan_in", "avg_fan_out", "max_fan_out",
@@ -341,17 +341,6 @@ def calculate_health_score(summary: Dict[str, Any]) -> int:
     else:
         scores['complexity'] = max(0, 40 - (avg_complexity - 15) * 5)
 
-    # Maintainability score (25% weight) - higher is better, adjusted for modern Python
-    maintainability_index = summary.get('maintainability_index', 0)
-    if maintainability_index >= 35:
-        scores['maintainability'] = 100
-    elif maintainability_index >= 25:
-        scores['maintainability'] = 75  # Normal for modern Python
-    elif maintainability_index >= 15:
-        scores['maintainability'] = 50
-    else:
-        scores['maintainability'] = max(0, maintainability_index * 3)
-
     # Code smell score (20% weight) - fewer is better
     total_files = summary.get('total_files', 1)
     files_with_smells = summary.get('files_with_code_smells', 0)
@@ -377,12 +366,11 @@ def calculate_health_score(summary: Dict[str, Any]) -> int:
         deviation = min(abs(comment_density - 20), abs(comment_density - 40))
         scores['documentation'] = max(0, 75 - deviation * 3)
 
-    # Calculate weighted average
+    # Calculate weighted average (redistributed after removing maintainability index)
     health_score = (
-        scores.get('complexity', 0) * 0.40 +
-        scores.get('maintainability', 0) * 0.25 +
-        scores.get('smells', 0) * 0.20 +
-        scores.get('documentation', 0) * 0.15
+        scores.get('complexity', 0) * 0.50 +
+        scores.get('smells', 0) * 0.30 +
+        scores.get('documentation', 0) * 0.20
     )
 
     return int(health_score)
@@ -611,7 +599,6 @@ def generate_recommendations(summary: Dict[str, Any], smells: List[Dict[str, Any
 
     # Long-term strategy
     summary.get('avg_cyclomatic_complexity', 0)
-    maintainability = summary.get('maintainability_index', 0)
     avg_method_length = summary.get('avg_method_length', 0)
 
     if health_score < 70:
@@ -622,11 +609,6 @@ def generate_recommendations(summary: Dict[str, Any], smells: List[Dict[str, Any
     if avg_method_length > 40:
         recommendations['long_term'].append(
             "**Method Decomposition:** Establish coding standard for maximum method length (e.g., 30 lines)"
-        )
-
-    if maintainability < 30:
-        recommendations['long_term'].append(
-            "**Technical Debt:** Create roadmap for incrementally improving maintainability index"
         )
 
     # Add metric-specific recommendations
@@ -675,7 +657,6 @@ def generate_llm_report(
     summary.get('avg_cyclomatic_complexity', 0)
     summary.get('avg_method_length', 0)
     summary.get('comment_density', 0)
-    summary.get('maintainability_index', 0)
     summary.get('avg_nesting_depth', 0)
 
     total_smells = len(smells)
@@ -787,7 +768,6 @@ def generate_llm_report(
 
     # Add notes section
     report_lines.append("**Notes:**")
-    report_lines.append("- Maintainability Index values of 25-35 are normal for modern Python with type hints (1992 formula not designed for typed Python)")
     report_lines.append("- Dead code warnings may include registry pattern methods (see documentation for details)")
     report_lines.append("- Modern patterns metrics track adoption of language-specific features (Python 3.8+, ES2022+, Ruby 2.7+)")
     report_lines.append("")

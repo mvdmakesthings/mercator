@@ -309,7 +309,6 @@ def generate_markdown_report(data: Dict[str, Any], stats: Dict[str, Any]) -> str
         ('avg_cyclomatic_complexity', 'Avg Cyclomatic Complexity', 'lower_better', 10),
         ('avg_method_length', 'Avg Method Length (lines)', 'lower_better', 30),
         ('comment_density', 'Comment Density (%)', 'range', (20, 40)),
-        ('maintainability_index', 'Maintainability Index', 'higher_better', 65),
         ('avg_nesting_depth', 'Avg Nesting Depth', 'lower_better', 3),
     ]
 
@@ -451,24 +450,6 @@ def generate_markdown_report(data: Dict[str, Any], stats: Dict[str, Any]) -> str
         else:
             recommendations.append(
                 f"🟢 **Good Comment Density:** {comment_density:.1f}% is in a healthy range."
-            )
-
-    # Check maintainability
-    maintainability = metrics.get('maintainability_index', 0)
-    if isinstance(maintainability, (int, float)):
-        if maintainability < 65:
-            recommendations.append(
-                f"🔴 **Low Maintainability:** Maintainability index is {maintainability:.1f}. "
-                "Focus on reducing complexity, improving documentation, and refactoring."
-            )
-        elif maintainability < 85:
-            recommendations.append(
-                f"🟡 **Moderate Maintainability:** Maintainability index is {maintainability:.1f}. "
-                "Room for improvement through targeted refactoring."
-            )
-        else:
-            recommendations.append(
-                f"🟢 **Good Maintainability:** Maintainability index is {maintainability:.1f}."
             )
 
     # Code smells

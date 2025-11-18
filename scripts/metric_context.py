@@ -63,26 +63,6 @@ METRIC_EXPLANATIONS = {
             "critical": "Review documentation strategy."
         }
     },
-    "maintainability_index": {
-        "name": "Maintainability Index",
-        "measures": "Composite metric combining complexity, length, and volume (0-100 scale)",
-        "why_matters": "Overall estimate of how easy code is to maintain",
-        "good_range": "≥ 35",
-        "acceptable_range": "25-35",
-        "needs_attention": "< 25",
-        "interpretation": {
-            "low": "Low maintainability. Significant refactoring needed.",
-            "medium": "Acceptable for modern Python with type hints. This is normal.",
-            "high": "Excellent maintainability. Easy to modify and extend."
-        },
-        "actions": {
-            "good": "Excellent! Code is easy to maintain.",
-            "warning": "Monitor trends. 25-35 is normal for modern Python with type hints.",
-            "critical": "Focus on reducing complexity and improving documentation."
-        },
-        "note": "Modern Python with type hints naturally scores lower than the 1992 formula expects. "
-                "Values of 25-35 are healthy for well-typed Python code. Focus on trends, not absolute values."
-    },
     "avg_nesting_depth": {
         "name": "Avg Nesting Depth",
         "measures": "Average level of nested blocks (if/for/while inside each other)",
@@ -174,15 +154,6 @@ def get_metric_status_emoji(metric_name: str, value: float, thresholds: Dict[str
         else:
             return "❌"
 
-    # Special handling for maintainability_index (higher is better)
-    if metric_name == "maintainability_index":
-        if value >= 35:
-            return "✅"
-        elif value >= 25:
-            return "⚠️"
-        else:
-            return "❌"
-
     # Special handling for avg_nesting_depth
     if metric_name == "avg_nesting_depth":
         if value <= 3:
@@ -240,14 +211,6 @@ def get_metric_interpretation(metric_name: str, value: float) -> str:
         else:
             return interpretations.get("medium", "")
 
-    elif metric_name == "maintainability_index":
-        if value < 25:
-            return interpretations.get("low", "")
-        elif value < 35:
-            return interpretations.get("medium", "")
-        else:
-            return interpretations.get("high", "")
-
     elif metric_name == "avg_nesting_depth":
         if value <= 3:
             return interpretations.get("low", "")
@@ -296,14 +259,6 @@ def get_metric_action(metric_name: str, value: float) -> str:
             return actions.get("warning_low", actions.get("warning", ""))
         elif value > 45:
             return actions.get("warning_high", actions.get("warning", ""))
-        else:
-            return actions.get("critical", "")
-
-    elif metric_name == "maintainability_index":
-        if value >= 35:
-            return actions.get("good", "")
-        elif value >= 25:
-            return actions.get("warning", "")
         else:
             return actions.get("critical", "")
 
