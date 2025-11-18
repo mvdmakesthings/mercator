@@ -43,6 +43,7 @@ from typing import Any, Dict, List, Optional
 from code_analysis.dependency.manifest_parsers import detect_manifest_files, parse_manifest_file
 from code_analysis.dependency.models import Dependency, DependencyHealth, PackageEcosystem
 from code_analysis.dependency.osv_client import OSVClient
+from code_analysis.dependency.registry_client import PackageRegistryClient
 from code_analysis.models import ClassInfo, FunctionInfo
 
 logger = logging.getLogger(__name__)
@@ -78,9 +79,10 @@ class DependencyHealthExtractor:
         Initialize dependency health extractor.
 
         Args:
-            cache_dir: Optional cache directory for OSV API responses
+            cache_dir: Optional cache directory for API responses
         """
         self.osv_client = OSVClient(cache_dir=cache_dir)
+        self.registry_client = PackageRegistryClient(cache_dir=cache_dir)
 
     def extract(
         self,
@@ -219,11 +221,17 @@ class DependencyHealthExtractor:
             key = f"{dep.name}@{dep.version}"
             vulnerabilities = vulnerability_results.get(key, [])
 
-            # TODO: Query latest version from package index
-            # For now, we don't check if packages are outdated
-            # This would require additional API calls to PyPI, npm, RubyGems
+            # Query latest version from package registry
+            latest_version = self.registry_client.query_latest_version(
+                dep.name, dep.ecosystem.value
+            )
+
+            # Determine if package is outdated
             is_outdated = False
-            latest_version = None
+            if latest_version and dep.version:
+                is_outdated = self.registry_client.is_version_outdated(
+                    dep.version, latest_version
+                )
 
             health = DependencyHealth(
                 dependency=dep,
@@ -295,6 +303,9 @@ class DependencyHealthExtractor:
         else:
             avg_health_score = 100.0  # No dependencies = perfect score
 
+        # Calculate average dependency age in months
+        avg_dependency_age_months = self._calculate_avg_dependency_age(dependency_health)
+
         return {
             # Dependency counts
             "total_dependencies": total_dependencies,
@@ -311,9 +322,48 @@ class DependencyHealthExtractor:
             "python_dependencies": python_dependencies,
             "javascript_dependencies": javascript_dependencies,
             "ruby_dependencies": ruby_dependencies,
-            # TODO: Add avg_dependency_age_months metric
-            # This would require querying package release dates
+            # Dependency age
+            "avg_dependency_age_months": round(avg_dependency_age_months, 1) if avg_dependency_age_months is not None else 0.0,
         }
+
+    def _calculate_avg_dependency_age(
+        self, dependency_health: List[DependencyHealth]
+    ) -> Optional[float]:
+        """
+        Calculate average age of dependencies in months.
+
+        Args:
+            dependency_health: List of DependencyHealth objects
+
+        Returns:
+            Average age in months or None if no release dates available
+        """
+        from datetime import datetime, timezone
+
+        ages = []
+        current_date = datetime.now(timezone.utc)
+
+        for dh in dependency_health:
+            dep = dh.dependency
+            # Query release date for this specific version
+            release_date = self.registry_client.query_release_date(
+                dep.name, dep.version, dep.ecosystem.value
+            )
+
+            if release_date:
+                # Ensure release_date is timezone-aware
+                if release_date.tzinfo is None:
+                    # If naive, assume UTC
+                    release_date = release_date.replace(tzinfo=timezone.utc)
+
+                # Calculate age in months
+                age_days = (current_date - release_date).days
+                age_months = age_days / 30.44  # Average days per month
+                ages.append(age_months)
+
+        if ages:
+            return sum(ages) / len(ages)
+        return None
 
     def _empty_metrics(self) -> Dict[str, Any]:
         """
@@ -334,4 +384,5 @@ class DependencyHealthExtractor:
             "python_dependencies": 0,
             "javascript_dependencies": 0,
             "ruby_dependencies": 0,
+            "avg_dependency_age_months": 0.0,
         }

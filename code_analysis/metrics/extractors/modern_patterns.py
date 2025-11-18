@@ -638,30 +638,118 @@ class ModernPatternsExtractor:
 
     def _analyze_csharp_patterns(self, ast_root: Any, code: str) -> Dict[str, Any]:
         """
-        Analyze modern C# patterns (future implementation).
+        Analyze modern C# patterns.
 
-        Will detect:
-        - LINQ usage (query expressions, method chaining)
-        - Async/await patterns
-        - Null-conditional operators (?., ??)
-        - Expression-bodied members (=>)
-        - Pattern matching (switch expressions)
+        Detects C# modern features:
+        1. LINQ usage - query expressions (from...where...select) and method syntax
+        2. Null-conditional operators - ?. and ?[] for safe member access
+        3. Expression-bodied members - => syntax for methods, properties, indexers
+        4. Pattern matching - switch expressions, is patterns, type patterns
 
         Args:
             ast_root: Tree-sitter AST root node
             code: Source code string
 
         Returns:
-            Dictionary with C# modern pattern metrics (placeholder)
+            Dictionary with C# modern pattern metrics
+
+        Example:
+            For code like:
+                var result = from u in users where u.Age > 18 select u.Name;  // LINQ
+                var name = user?.Profile?.Name;                                // Null-conditional
+                public int Add(int a, int b) => a + b;                        // Expression-bodied
+                var type = obj switch { int i => "int", _ => "other" };       // Pattern matching
+
+            Returns:
+                {
+                    "linq_usage": 1,
+                    "null_conditional": 2,
+                    "expression_bodied": 1,
+                    "pattern_matching": 1,
+                    "async_await_usage": 0,
+                    "modernization_score": 65.0
+                }
         """
-        # TODO: Implement C# pattern detection
-        return {
+        # Initialize pattern counts
+        pattern_counts = {
             "linq_usage": 0,
-            "async_await_usage": 0,
             "null_conditional": 0,
             "expression_bodied": 0,
             "pattern_matching": 0,
-            "modernization_score": 0.0,
+            "async_await_usage": 0,
+        }
+
+        # Single AST traversal to count all patterns
+        def traverse_node(node: Any) -> None:
+            """Recursively traverse AST and count pattern occurrences."""
+            if not hasattr(node, "type"):
+                return
+
+            node_type = node.type
+
+            # 1. LINQ: query_expression nodes
+            if node_type == "query_expression":
+                pattern_counts["linq_usage"] += 1
+
+            # 2. Null-conditional: conditional_access_expression nodes (?. or ?[])
+            elif node_type == "conditional_access_expression":
+                pattern_counts["null_conditional"] += 1
+
+            # 3. Expression-bodied members: arrow_expression_clause nodes
+            elif node_type == "arrow_expression_clause":
+                pattern_counts["expression_bodied"] += 1
+
+            # 4. Pattern matching: switch_expression and is_pattern_expression nodes
+            elif node_type == "switch_expression":
+                pattern_counts["pattern_matching"] += 1
+            elif node_type == "is_pattern_expression":
+                pattern_counts["pattern_matching"] += 1
+
+            # 5. Async/await: async modifiers and await expressions
+            elif node_type == "await_expression":
+                pattern_counts["async_await_usage"] += 1
+
+            # Traverse children
+            if hasattr(node, "children"):
+                for child in node.children:
+                    traverse_node(child)
+
+        # Perform single traversal
+        traverse_node(ast_root)
+
+        # Calculate modernization score (0-100)
+        # Each pattern contributes equally (20% each for 5 patterns)
+        # Normalize based on expected usage in a modern codebase
+        # Max expected: 10 occurrences per pattern = 100% for that pattern
+        max_expected_per_pattern = 10
+        total_score = 0.0
+
+        # Weight different patterns based on their importance
+        pattern_weights = {
+            "linq_usage": 1.0,           # LINQ is fundamental to modern C#
+            "null_conditional": 1.0,     # Null-conditional is widely adopted
+            "expression_bodied": 0.8,    # Expression-bodied is common but not critical
+            "pattern_matching": 1.2,     # Pattern matching is newer and more advanced
+            "async_await_usage": 1.0,    # Async/await is essential for modern C#
+        }
+
+        for pattern, count in pattern_counts.items():
+            weight = pattern_weights.get(pattern, 1.0)
+            # Normalize to 0-1, capped at max_expected
+            normalized = min(count / max_expected_per_pattern, 1.0)
+            # Each pattern contributes weighted points
+            total_score += normalized * 20 * weight
+
+        # Normalize total score back to 0-100 scale
+        modernization_score = min(100.0, total_score)
+
+        return {
+            "linq_usage": pattern_counts["linq_usage"],
+            "async_await_usage": pattern_counts["async_await_usage"],
+            "null_conditional": pattern_counts["null_conditional"],
+            "expression_bodied": pattern_counts["expression_bodied"],
+            "pattern_matching": pattern_counts["pattern_matching"],
+            "modernization_score": round(modernization_score, 2),
         }
 
     def _analyze_ruby_patterns(

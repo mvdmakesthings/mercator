@@ -947,10 +947,15 @@ class TestDependencyHealthExtractor:
             assert result["dependency_health_score"] < 50
 
     @patch("code_analysis.dependency.osv_client.OSVClient.query_vulnerabilities_batch")
-    def test_extractor_calculate_metrics_healthy(self, mock_osv_batch):
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_release_date")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_latest_version")
+    def test_extractor_calculate_metrics_healthy(self, mock_latest_version, mock_release_date, mock_osv_batch):
         """Test metrics calculation with healthy dependencies."""
         # No vulnerabilities
         mock_osv_batch.return_value = {"flask@3.0.0": [], "requests@2.31.0": []}
+        # Mock that packages are at latest version
+        mock_latest_version.side_effect = lambda pkg, eco: "3.0.0" if pkg == "flask" else "2.31.0"
+        mock_release_date.return_value = None
 
         with tempfile.TemporaryDirectory() as tmpdir:
             req_file = os.path.join(tmpdir, "requirements.txt")
@@ -1131,3 +1136,243 @@ class TestDependencyHealthExtractor:
 
             assert result["total_dependencies"] == 0
             assert result["dependency_health_score"] == 100.0
+
+    # ========================================================================
+    # 6. Outdated Dependencies Integration Tests (6 tests)
+    # ========================================================================
+
+    @pytest.mark.integration
+    @patch("code_analysis.dependency.osv_client.OSVClient.query_vulnerabilities_batch")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_release_date")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_latest_version")
+    def test_outdated_detection_end_to_end(self, mock_latest_version, mock_release_date, mock_osv_batch):
+        """Test end-to-end outdated dependency detection."""
+        # Mock OSV to return no vulnerabilities
+        mock_osv_batch.return_value = {}
+
+        # Mock release dates to return None (don't calculate age for this test)
+        mock_release_date.return_value = None
+
+        # Mock registry client to return newer versions
+        def mock_version_lookup(package_name, ecosystem):
+            if package_name == "flask" and ecosystem == "PyPI":
+                return "3.0.0"
+            if package_name == "requests" and ecosystem == "PyPI":
+                return "2.31.0"
+            return None
+
+        mock_latest_version.side_effect = mock_version_lookup
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            req_file = os.path.join(tmpdir, "requirements.txt")
+            with open(req_file, "w") as f:
+                f.write("flask==0.5\n")  # Very old version
+                f.write("requests==2.28.0\n")  # Slightly outdated
+
+            result = self.extractor.extract(
+                code="",
+                classes=[],
+                functions=[],
+                ast_root=None,
+                context={"project_root": tmpdir},
+            )
+
+            # Both dependencies should be detected as outdated
+            assert result["total_dependencies"] == 2
+            assert result["outdated_dependencies"] == 2
+            assert result["vulnerable_dependencies"] == 0
+
+            # Health score is average of individual dependency scores
+            # Each outdated dependency: 100 - 10 = 90
+            # Average: (90 + 90) / 2 = 90
+            assert result["dependency_health_score"] == 90.0
+
+    @pytest.mark.integration
+    @patch("code_analysis.dependency.osv_client.OSVClient.query_vulnerabilities_batch")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_release_date")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_latest_version")
+    def test_outdated_detection_multiple_ecosystems(self, mock_latest_version, mock_release_date, mock_osv_batch):
+        """Test outdated detection across PyPI and npm ecosystems."""
+        mock_osv_batch.return_value = {}
+        mock_release_date.return_value = None
+
+        # Mock registry client for multiple ecosystems
+        def mock_version_lookup(package_name, ecosystem):
+            versions = {
+                ("flask", "PyPI"): "3.0.0",
+                ("express", "npm"): "4.18.2",
+            }
+            return versions.get((package_name, ecosystem))
+
+        mock_latest_version.side_effect = mock_version_lookup
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Python dependencies
+            req_file = os.path.join(tmpdir, "requirements.txt")
+            with open(req_file, "w") as f:
+                f.write("flask==2.0.1\n")
+
+            # JavaScript dependencies
+            pkg_file = os.path.join(tmpdir, "package.json")
+            with open(pkg_file, "w") as f:
+                f.write('{"dependencies": {"express": "4.17.0"}}\n')
+
+            result = self.extractor.extract(
+                code="",
+                classes=[],
+                functions=[],
+                ast_root=None,
+                context={"project_root": tmpdir},
+            )
+
+            # Both dependencies should be outdated
+            assert result["total_dependencies"] == 2
+            assert result["outdated_dependencies"] == 2
+            assert result["python_dependencies"] == 1
+            assert result["javascript_dependencies"] == 1
+            # Average score: (90 + 90) / 2 = 90
+            assert result["dependency_health_score"] == 90.0
+
+    @pytest.mark.integration
+    @patch("code_analysis.dependency.osv_client.OSVClient.query_vulnerabilities_batch")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_release_date")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_latest_version")
+    def test_outdated_detection_mixed_current_and_outdated(self, mock_latest_version, mock_release_date, mock_osv_batch):
+        """Test project with mix of current and outdated dependencies."""
+        mock_osv_batch.return_value = {}
+        mock_release_date.return_value = None
+
+        # Mock registry client - some packages are current, some outdated
+        def mock_version_lookup(package_name, ecosystem):
+            versions = {
+                ("flask", "PyPI"): "3.0.0",  # outdated (current: 0.5)
+                ("requests", "PyPI"): "2.31.0",  # current
+                ("django", "PyPI"): "5.0.0",  # outdated (current: 4.0.0)
+            }
+            return versions.get((package_name, ecosystem))
+
+        mock_latest_version.side_effect = mock_version_lookup
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            req_file = os.path.join(tmpdir, "requirements.txt")
+            with open(req_file, "w") as f:
+                f.write("flask==0.5\n")  # Outdated
+                f.write("requests==2.31.0\n")  # Current
+                f.write("django==4.0.0\n")  # Outdated
+
+            result = self.extractor.extract(
+                code="",
+                classes=[],
+                functions=[],
+                ast_root=None,
+                context={"project_root": tmpdir},
+            )
+
+            # 2 out of 3 dependencies should be outdated
+            assert result["total_dependencies"] == 3
+            assert result["outdated_dependencies"] == 2
+
+            # Health score: (90 outdated + 90 outdated + 100 current) / 3 = 93.33
+            assert result["dependency_health_score"] == round((90 + 90 + 100) / 3, 2)
+
+    @pytest.mark.integration
+    @patch("code_analysis.dependency.osv_client.OSVClient.query_vulnerabilities_batch")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_release_date")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_latest_version")
+    def test_outdated_detection_registry_returns_none(self, mock_latest_version, mock_release_date, mock_osv_batch):
+        """Test handling when registry returns None (package not found)."""
+        mock_osv_batch.return_value = {}
+        mock_release_date.return_value = None
+
+        # Mock registry client to return None for unknown package
+        def mock_version_lookup(package_name, ecosystem):
+            if package_name == "unknown-package":
+                return None  # Package not found in registry
+            return "2.0.0"
+
+        mock_latest_version.side_effect = mock_version_lookup
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            req_file = os.path.join(tmpdir, "requirements.txt")
+            with open(req_file, "w") as f:
+                f.write("unknown-package==1.0.0\n")
+                f.write("requests==2.0.0\n")
+
+            result = self.extractor.extract(
+                code="",
+                classes=[],
+                functions=[],
+                ast_root=None,
+                context={"project_root": tmpdir},
+            )
+
+            # Both dependencies should be counted
+            assert result["total_dependencies"] == 2
+
+            # Unknown package should not be marked as outdated (no latest version available)
+            # requests is same version, so not outdated
+            assert result["outdated_dependencies"] == 0
+
+            # Perfect health score (no outdated, no vulnerabilities)
+            assert result["dependency_health_score"] == 100.0
+
+    @pytest.mark.integration
+    @patch("code_analysis.dependency.osv_client.OSVClient.query_vulnerabilities_batch")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_release_date")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_latest_version")
+    def test_outdated_detection_same_version_as_latest(self, mock_latest_version, mock_release_date, mock_osv_batch):
+        """Test that dependencies with same version as latest are not marked outdated."""
+        mock_osv_batch.return_value = {}
+        mock_release_date.return_value = None
+
+        # Mock registry client to return same version as installed
+        mock_latest_version.return_value = "3.0.0"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            req_file = os.path.join(tmpdir, "requirements.txt")
+            with open(req_file, "w") as f:
+                f.write("flask==3.0.0\n")  # Same as latest
+
+            result = self.extractor.extract(
+                code="",
+                classes=[],
+                functions=[],
+                ast_root=None,
+                context={"project_root": tmpdir},
+            )
+
+            assert result["total_dependencies"] == 1
+            assert result["outdated_dependencies"] == 0
+            assert result["dependency_health_score"] == 100.0
+
+    @pytest.mark.integration
+    @patch("code_analysis.dependency.osv_client.OSVClient.query_vulnerabilities_batch")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_release_date")
+    @patch("code_analysis.dependency.registry_client.PackageRegistryClient.query_latest_version")
+    def test_outdated_detection_prerelease_versions(self, mock_latest_version, mock_release_date, mock_osv_batch):
+        """Test outdated detection with pre-release versions."""
+        mock_osv_batch.return_value = {}
+        mock_release_date.return_value = None
+
+        # Mock registry client to return stable version when pre-release is installed
+        mock_latest_version.return_value = "1.0.0"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            req_file = os.path.join(tmpdir, "requirements.txt")
+            with open(req_file, "w") as f:
+                f.write("alpha-package==0.1.0a1\n")  # Pre-release version
+
+            result = self.extractor.extract(
+                code="",
+                classes=[],
+                functions=[],
+                ast_root=None,
+                context={"project_root": tmpdir},
+            )
+
+            # Pre-release version should be detected as outdated
+            assert result["total_dependencies"] == 1
+            assert result["outdated_dependencies"] == 1
+
+            # Health score reduced by 10 for outdated dependency
+            assert result["dependency_health_score"] == 90.0
