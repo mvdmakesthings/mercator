@@ -6,7 +6,7 @@ Tests parsing of Google, NumPy, and reStructuredText docstring formats.
 
 import pytest
 
-from code_analysis.analyzers.python_docstring_parser import (
+from code_analysis.analyzers.doc_parsers.python_docstring_parser import (
     DocstringFormat,
     PythonDocstringParser,
 )

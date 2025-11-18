@@ -6,7 +6,7 @@ import os
 
 import pytest
 
-from code_analysis.detectors.code_smells import detect_code_smells
+from code_analysis.detectors import detect_code_smells
 
 SAMPLES = {
     "csharp": "sample.cs",

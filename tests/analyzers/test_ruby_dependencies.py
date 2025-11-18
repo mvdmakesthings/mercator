@@ -13,7 +13,7 @@ Tests cover:
 
 import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
-from code_analysis.extractors.dependency_ruby import RubyDependencyExtractor
+from code_analysis.language_extractors.dependency_ruby import RubyDependencyExtractor
 
 
 class TestRubyDependencyExtractor:

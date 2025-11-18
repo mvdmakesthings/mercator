@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any, List, Optional, Set, Tuple
 
 from code_analysis.ast_parser import get_ast_parser
-from code_analysis.models import Dependency
+from code_analysis.models import CodeImport
 from code_analysis.utils.logging_utils import get_logger
 
 logger = get_logger(__name__)
@@ -23,7 +23,7 @@ class CSharpDependencyExtractor:
         self.tree = self.parser.parse(code)
         self.dependencies: Set[Tuple[str, str]] = set()
 
-    def extract(self) -> List[Dependency]:
+    def extract(self) -> List[CodeImport]:
         """Extract using directives, base classes/interfaces, and qualified type references."""
         root = self.tree
 
@@ -69,6 +69,6 @@ class CSharpDependencyExtractor:
 
         walk(root)
         return [
-            Dependency(name=name, type=dep_type, resolved=False)
+            CodeImport(name=name, type=dep_type, resolved=False)
             for name, dep_type in self.dependencies
         ]

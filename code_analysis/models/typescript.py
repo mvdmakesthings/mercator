@@ -18,7 +18,7 @@ Models Overview:
 
 Usage Example:
     ```python
-    from code_analysis.language_models import (
+    from code_analysis.models.typescript import (
         TypeParameter,
         TypeScriptClassInfo,
         TypeScriptMethodInfo,

@@ -11,9 +11,9 @@ import re
 from typing import Any, List, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer, AnalyzerConfig
-from code_analysis.analyzers.doc_parser import XMLDocParser
+from code_analysis.analyzers.doc_parsers import XMLDocParser
 from code_analysis.analyzers.utils import TreeWalker
-from code_analysis.extractors.dependency_csharp import CSharpDependencyExtractor
+from code_analysis.language_extractors.dependency_csharp import CSharpDependencyExtractor
 from code_analysis.models import (
     AnyDocumentation,
     ClassInfo,

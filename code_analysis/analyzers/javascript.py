@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 from tree_sitter import Node
 
 from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.analyzers.doc_parser import JSDocParser
+from code_analysis.analyzers.doc_parsers import JSDocParser
 from code_analysis.analyzers.utils import (
     ClassExtractionConfig,
     ClassInfoBuilder,

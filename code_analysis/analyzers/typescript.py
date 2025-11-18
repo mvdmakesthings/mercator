@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 from tree_sitter import Node
 
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
-from code_analysis.analyzers.typescript_types import TypeScriptTypeExtractor
+from code_analysis.analyzers.type_parsers import TypeScriptTypeExtractor
 from code_analysis.analyzers.utils import (
     ClassExtractionConfig,
     ClassInfoBuilder,
@@ -21,7 +21,7 @@ from code_analysis.models import (
     FunctionInfo,
 )
 
-from code_analysis.language_models.typescript_models import (
+from code_analysis.models.typescript import (
     InterfaceInfo,
     NamespaceInfo,
     TypeParameter,
@@ -526,7 +526,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
             fields: List of fields to append to
             method_node: The AST node for the method
         """
-        from code_analysis.language_models.typescript_models import TypeScriptFieldInfo
+        from code_analysis.models.typescript import TypeScriptFieldInfo
 
         # Only process constructors
         if method.name != "constructor":

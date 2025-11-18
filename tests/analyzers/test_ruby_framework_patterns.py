@@ -14,7 +14,7 @@ Tests detection of Rails, RSpec, and ActiveRecord patterns including:
 
 import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
-from code_analysis.analyzers.ruby_decorator_patterns import (
+from code_analysis.analyzers.ruby_utils.framework_patterns import (
     RubyFrameworkPatternDetector,
     FrameworkPatternInfo,
 )

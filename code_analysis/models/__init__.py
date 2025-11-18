@@ -15,8 +15,11 @@ from .documentation import (
     StructuredDocumentation,
 )
 
-# Dependency models
-from .dependencies import Dependency
+# Code import models (formerly dependencies)
+from .code_imports import CodeImport
+
+# Backward compatibility - deprecated alias
+Dependency = CodeImport  # Deprecated: use CodeImport for code-level imports
 
 # Code element models
 from .code_elements import (
@@ -31,6 +34,19 @@ from .code_elements import (
 # Ruby-specific models
 from .ruby import RefinementInfo
 
+# TypeScript-specific models
+from .typescript import (
+    EnumInfo,
+    InterfaceInfo,
+    NamespaceInfo,
+    TypeAliasInfo,
+    TypeParameter,
+    TypeScriptClassInfo,
+    TypeScriptFieldInfo,
+    TypeScriptFileAnalysisResult,
+    TypeScriptMethodInfo,
+)
+
 # Result models
 from .results import AnalysisSummary, FileAnalysisResult
 
@@ -43,8 +59,9 @@ __all__ = [
     "ExceptionDoc",
     "StructuredDocumentation",
     "AnyDocumentation",
-    # Dependency models
-    "Dependency",
+    # Code import models
+    "CodeImport",
+    "Dependency",  # Deprecated: use CodeImport
     # Code element models
     "MethodParameter",
     "ConstantInfo",
@@ -53,6 +70,16 @@ __all__ = [
     "ClassInfo",
     # Ruby-specific models
     "RefinementInfo",
+    # TypeScript-specific models
+    "TypeParameter",
+    "TypeScriptFieldInfo",
+    "TypeScriptMethodInfo",
+    "TypeScriptClassInfo",
+    "InterfaceInfo",
+    "TypeAliasInfo",
+    "EnumInfo",
+    "NamespaceInfo",
+    "TypeScriptFileAnalysisResult",
     # Result models
     "FileAnalysisResult",
     "AnalysisSummary",

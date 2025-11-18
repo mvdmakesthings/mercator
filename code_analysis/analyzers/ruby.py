@@ -19,7 +19,7 @@ from code_analysis.models import (
     MethodParameter,
     RefinementInfo,
 )
-from code_analysis.analyzers.ruby_decorator_patterns import (
+from code_analysis.analyzers.ruby_utils.framework_patterns import (
     RubyFrameworkPatternDetector,
     FrameworkPatternsResult,
 )
@@ -946,7 +946,7 @@ class RubyAnalyzer(BaseAnalyzer):
         Returns:
             List of dependency names (strings)
         """
-        from code_analysis.extractors.dependency_ruby import RubyDependencyExtractor
+        from code_analysis.language_extractors.dependency_ruby import RubyDependencyExtractor
 
         extractor = RubyDependencyExtractor(self.code)
         dependencies = extractor.extract()
@@ -965,7 +965,7 @@ class RubyAnalyzer(BaseAnalyzer):
         Returns:
             List of RefinementInfo objects containing refinement details
         """
-        from code_analysis.extractors.refinement_ruby import RubyRefinementExtractor
+        from code_analysis.language_extractors.refinement_ruby import RubyRefinementExtractor
 
         extractor = RubyRefinementExtractor(self.code, self)
         return extractor.extract_refinements(root)
@@ -1017,7 +1017,7 @@ class RubyAnalyzer(BaseAnalyzer):
 
         # Detect metaprogramming patterns
         try:
-            from code_analysis.analyzers.ruby_metaprogramming_detector import RubyMetaprogrammingDetector
+            from code_analysis.analyzers.ruby_utils import RubyMetaprogrammingDetector
 
             detector = RubyMetaprogrammingDetector(self.code)
             metaprogramming_info = detector.detect_all_patterns(self.ast)

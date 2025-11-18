@@ -12,7 +12,7 @@ from typing import Any, Generator, List, Optional, Tuple
 from tree_sitter import Node, Tree
 
 from code_analysis.ast_parser import ASTParser, get_ast_parser
-from code_analysis.detectors.code_smells import detect_code_smells
+from code_analysis.detectors import detect_code_smells
 
 # Import Metrics v2.0 system
 from code_analysis.metrics import MetricsPipeline

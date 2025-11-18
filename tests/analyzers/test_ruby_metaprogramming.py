@@ -12,7 +12,7 @@ Tests cover all major metaprogramming patterns:
 
 import pytest
 from code_analysis.analyzers.ruby import RubyAnalyzer
-from code_analysis.analyzers.ruby_metaprogramming_detector import (
+from code_analysis.analyzers.ruby_utils import (
     RubyMetaprogrammingDetector,
 )
 

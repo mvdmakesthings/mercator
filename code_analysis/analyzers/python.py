@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any, List, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.analyzers.python_docstring_parser import PythonDocstringParser
+from code_analysis.analyzers.doc_parsers import PythonDocstringParser
 from code_analysis.analyzers.utils import (
     ClassExtractionConfig,
     ClassInfoBuilder,
