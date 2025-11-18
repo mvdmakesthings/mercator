@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from code_analysis.metrics_summary import display_metrics_summary
+from code_analysis.reporting.metrics_summary import display_metrics_summary
 
 
 class TestDisplayMetricsSummary:
@@ -27,7 +27,7 @@ class TestDisplayMetricsSummary:
             "avg_cyclomatic_complexity": 3.5,
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "avg_cyclomatic_complexity": {
@@ -53,7 +53,7 @@ class TestDisplayMetricsSummary:
             "total_lines": 1000,
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {"metrics": {}}
 
             result = display_metrics_summary(metrics)
@@ -73,7 +73,7 @@ class TestDisplayMetricsSummary:
             },
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "avg_cyclomatic_complexity": {
@@ -103,7 +103,7 @@ class TestDisplayMetricsSummary:
             },
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "avg_method_length": {
@@ -130,7 +130,7 @@ class TestDisplayMetricsSummary:
             },
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "comment_density": {
@@ -154,7 +154,7 @@ class TestDisplayMetricsSummary:
             "total_lines_evaluation": {"severity": "normal"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "total_lines": {
@@ -177,7 +177,7 @@ class TestDisplayMetricsSummary:
             "total_lines_evaluation": {"severity": "normal"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "total_lines": {
@@ -201,7 +201,7 @@ class TestDisplayMetricsSummary:
             "comment_density_evaluation": {"severity": "normal"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "comment_density": {
@@ -224,7 +224,7 @@ class TestDisplayMetricsSummary:
             "comment_density_evaluation": {"severity": "normal"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "comment_density": {
@@ -250,7 +250,7 @@ class TestDisplayMetricsSummary:
             ],
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {"metrics": {}}
 
             result = display_metrics_summary(metrics, detailed=True)
@@ -272,7 +272,7 @@ class TestDisplayMetricsSummary:
             ],
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {"metrics": {}}
 
             result = display_metrics_summary(metrics, detailed=True)
@@ -294,7 +294,7 @@ class TestDisplayMetricsSummary:
             ],
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {"metrics": {}}
 
             result = display_metrics_summary(metrics, detailed=True)
@@ -314,7 +314,7 @@ class TestDisplayMetricsSummary:
             ],
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {"metrics": {}}
 
             result = display_metrics_summary(metrics, detailed=True)
@@ -333,7 +333,7 @@ class TestDisplayMetricsSummary:
             ],
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {"metrics": {}}
 
             result = display_metrics_summary(metrics, detailed=False)
@@ -348,7 +348,7 @@ class TestDisplayMetricsSummary:
             "avg_cyclomatic_complexity_evaluation": {"severity": "warning"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             # Simulate ValueError during config loading
             mock_config.return_value.load_metrics_config.side_effect = ValueError(
                 "Invalid config"
@@ -368,7 +368,7 @@ class TestDisplayMetricsSummary:
             "total_lines": 500,
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             # Simulate TypeError during config loading
             mock_config.return_value.load_metrics_config.side_effect = TypeError(
                 "Config is not dict"
@@ -393,7 +393,7 @@ class TestDisplayMetricsSummary:
             "total_lines_total": 1250,
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "avg_cyclomatic_complexity": {
@@ -422,7 +422,7 @@ class TestDisplayMetricsSummary:
             # No evaluation key
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "total_lines": {
@@ -451,7 +451,7 @@ class TestDisplayMetricsSummary:
             "total_lines_evaluation": {"severity": "normal"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "avg_cyclomatic_complexity": {
@@ -493,7 +493,7 @@ class TestDisplayMetricsSummary:
             "custom_metric_evaluation": {"severity": "unknown"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "custom_metric": {
@@ -515,7 +515,7 @@ class TestDisplayMetricsSummary:
             "file_metrics": [],
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {"metrics": {}}
 
             result = display_metrics_summary(metrics, detailed=True)
@@ -532,7 +532,7 @@ class TestDisplayMetricsSummary:
 
         long_description = "This is a very long description " * 20
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "test_metric": {
@@ -556,7 +556,7 @@ class TestDisplayMetricsSummary:
             "comment_density_evaluation": {"severity": "warning"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "comment_density": {
@@ -587,7 +587,7 @@ class TestDisplayMetricsSummary:
             "metric2_evaluation": {"severity": "normal"},
         }
 
-        with patch("code_analysis.metrics_summary.get_default_config") as mock_config:
+        with patch("code_analysis.reporting.metrics_summary.get_default_config") as mock_config:
             mock_config.return_value.load_metrics_config.return_value = {
                 "metrics": {
                     "metric1": {"type": "average", "description": "Metric 1"},

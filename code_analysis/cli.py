@@ -21,7 +21,7 @@ from code_analysis.core import (
     AnalysisContext,
 )
 from code_analysis.metrics.registration import register_default_extractors
-from code_analysis.metrics_summary import display_metrics_summary
+from code_analysis.reporting.metrics_summary import display_metrics_summary
 from code_analysis.utils.logging_utils import (
     get_cli_logger,
     get_logger,

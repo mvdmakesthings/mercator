@@ -20,9 +20,9 @@ from code_analysis.core import (
     analyze_files,
     create_analysis_summary,
 )
-from code_analysis.metrics_summary import display_metrics_summary
+from code_analysis.reporting.metrics_summary import display_metrics_summary
 from code_analysis.models import FileAnalysisResult
-from code_analysis.registry import AnalyzerRegistry
+from code_analysis.analyzers.registry import AnalyzerRegistry
 
 
 class MockAnalyzer(BaseAnalyzer):

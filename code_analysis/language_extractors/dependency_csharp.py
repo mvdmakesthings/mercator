@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, List, Optional, Set, Tuple
 
-from code_analysis.ast_parser import get_ast_parser
+from code_analysis.analyzers.ast_parser import get_ast_parser
 from code_analysis.models import CodeImport
 from code_analysis.utils.logging_utils import get_logger
 

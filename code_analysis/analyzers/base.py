@@ -11,7 +11,7 @@ from typing import Any, Generator, List, Optional, Tuple
 
 from tree_sitter import Node, Tree
 
-from code_analysis.ast_parser import ASTParser, get_ast_parser
+from code_analysis.analyzers.ast_parser import ASTParser, get_ast_parser
 from code_analysis.detectors import detect_code_smells
 
 # Import Metrics v2.0 system
@@ -425,7 +425,7 @@ class BaseAnalyzer(ABC):
             >>> if self._check_syntax_errors(root):
             >>>     return FileAnalysisResult(errors=["Syntax error detected"])
         """
-        from code_analysis.ast_node_types import ERROR_NODE_TYPES
+        from code_analysis.analyzers.ast_node_types import ERROR_NODE_TYPES
 
         def check_node(node: Node) -> bool:
             if self.get_node_type(node) in ERROR_NODE_TYPES:
@@ -507,7 +507,7 @@ class BaseAnalyzer(ABC):
         Note:
             Subclasses should define language-specific configs and call this method.
         """
-        from code_analysis.ast_node_types import PARAMETER_NODE_TYPES, IDENTIFIER_NODE_TYPES
+        from code_analysis.analyzers.ast_node_types import PARAMETER_NODE_TYPES, IDENTIFIER_NODE_TYPES
 
         # Apply default configuration
         if config is None:
@@ -655,7 +655,7 @@ class BaseAnalyzer(ABC):
         Returns:
             FieldInfo object if extraction successful, None otherwise
         """
-        from code_analysis.ast_node_types import IDENTIFIER_NODE_TYPES
+        from code_analysis.analyzers.ast_node_types import IDENTIFIER_NODE_TYPES
 
         field_name = None
         field_type = None

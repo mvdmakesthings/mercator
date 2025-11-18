@@ -27,11 +27,7 @@ from typing import Any, Dict, List, Tuple
 
 # Import LLM report generator
 try:
-    # Add scripts directory to path for imports
-    scripts_dir = Path(__file__).parent
-    if str(scripts_dir) not in sys.path:
-        sys.path.insert(0, str(scripts_dir))
-    from report_template_llm import generate_llm_report
+    from code_analysis.reporting.llm_report_generator import generate_llm_report
     HAS_LLM_SUPPORT = True
 except ImportError as e:
     HAS_LLM_SUPPORT = False

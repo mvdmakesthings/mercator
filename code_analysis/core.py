@@ -23,7 +23,7 @@ from code_analysis.exceptions import (
 from code_analysis.language_detection import detect_language, get_glob_patterns
 from code_analysis.metrics.aggregator import MetricsAggregator
 from code_analysis.models import AnalysisSummary, FileAnalysisResult
-from code_analysis.registry import AnalyzerRegistry
+from code_analysis.analyzers.registry import AnalyzerRegistry
 from code_analysis.utils.progress import ProgressReporter, create_progress_reporter
 from code_analysis.utils.streaming import (
     chunked_file_list,
@@ -36,7 +36,7 @@ from code_analysis.utils.validation import (
     enforce_file_size_limit,
     validate_path_security,
 )
-from code_analysis.metrics_summary import display_metrics_summary
+from code_analysis.reporting.metrics_summary import display_metrics_summary
 from code_analysis.utils.gitignore import parse_gitignore, is_ignored
 
 

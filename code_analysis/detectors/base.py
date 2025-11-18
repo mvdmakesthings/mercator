@@ -75,7 +75,7 @@ class CodeSmellDetector(ABC):
         """
         if self._cached_ast is None or code != self._cached_code:
             try:
-                from code_analysis.ast_parser import get_ast_parser
+                from code_analysis.analyzers.ast_parser import get_ast_parser
                 if self._parser is None:
                     self._parser = get_ast_parser(language)
                 self._cached_ast = self._parser.parse(code)

@@ -10,7 +10,7 @@ import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from metric_context import get_metric_interpretation
+from code_analysis.metrics.metric_explanations import get_metric_interpretation
 
 # Metric categories for organized display
 METRIC_CATEGORIES = {
