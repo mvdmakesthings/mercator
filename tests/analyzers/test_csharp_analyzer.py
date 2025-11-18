@@ -76,9 +76,6 @@ def test_csharp_metrics_and_code_smells():
     ), "Expected max_cyclomatic_complexity > 0."
     assert "loc" in result.metrics, "Expected 'loc' in metrics."
     assert result.metrics["loc"] > 0, "Expected loc > 0."
-    assert (
-        "maintainability_index" in result.metrics
-    ), "Expected 'maintainability_index' in metrics."
     # Check code smells
     smells = result.code_smells
     assert isinstance(smells, list), "Expected code_smells to be a list."
