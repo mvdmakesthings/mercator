@@ -40,12 +40,57 @@ def display_metrics_summary(
 
     # Helper to format values and thresholds for display
     def _fmt_metric_value(val: Any, metric_type: str) -> Any:
+        """Legacy function for formatting threshold values (preserves backward compatibility)."""
         if metric_type == "percentage":
             if isinstance(val, (int, float)):
                 return f"{val:.0f}%" if val > 1 else f"{val*100:.0f}%"
             if isinstance(val, (list, tuple)):
                 return [f"{v:.0f}%" if v > 1 else f"{v*100:.0f}%" for v in val]
         return val
+
+    def _format_value(val: Any, metric_type: str) -> str:
+        """
+        Robustly format metric values for display, handling all value types.
+
+        Handles: int, float, bool, dict, list, str, percentage
+        Prevents crashes on complex types from extractors like secret_detection, sast, test_quality.
+
+        Args:
+            val: The metric value to format
+            metric_type: Type from metricsConfig (percentage, average, total, etc.)
+
+        Returns:
+            Formatted string representation
+        """
+        # Handle percentage type specially
+        if metric_type == "percentage":
+            if isinstance(val, (int, float)):
+                return f"{val:.0f}%" if val > 1 else f"{val*100:.0f}%"
+            if isinstance(val, (list, tuple)):
+                formatted = [f"{v:.0f}%" if v > 1 else f"{v*100:.0f}%" for v in val]
+                return str(formatted)
+
+        # Handle different value types
+        if isinstance(val, bool):
+            return "Yes" if val else "No"
+        elif isinstance(val, (int, float)):
+            # Format numeric values with 2 decimal places
+            return f"{val:.2f}"
+        elif isinstance(val, dict):
+            # Format dictionaries as "N items" or show empty
+            if not val:
+                return "None"
+            return f"{len(val)} items"
+        elif isinstance(val, (list, tuple)):
+            # Format lists/arrays as "N items" or show empty
+            if not val:
+                return "None"
+            return f"{len(val)} items"
+        elif val is None:
+            return "None"
+        else:
+            # Fallback: convert to string
+            return str(val)
 
     # Format overall health score
     summary_lines = []
@@ -111,11 +156,8 @@ def display_metrics_summary(
             threshold_val = config.get("severity", {}).get(group_name, 0)
             threshold = _fmt_metric_value(threshold_val, metric_type)
             value = metric["value"]
-            value_disp = (
-                _fmt_metric_value(value, metric_type)
-                if metric_type == "percentage"
-                else f"{value:.2f}"
-            )
+            # Use robust _format_value() to handle all value types (int, float, bool, dict, list, str)
+            value_disp = _format_value(value, metric_type)
             description = config.get("description", "")
             rows.append([metric["name"], value_disp, threshold, description])
         return tabulate(
@@ -130,6 +172,11 @@ def display_metrics_summary(
         if group:
             summary_lines.append(f"\n{severity.upper()} ISSUES:")
             summary_lines.append(metrics_table(group, severity))
+
+    # Display unconfigured metrics with guidance
+    if metric_groups["unknown"]:
+        summary_lines.append("\n⚠️  UNCONFIGURED METRICS (add to metricsConfig.json):")
+        summary_lines.append(metrics_table(metric_groups["unknown"], "unknown"))
 
     if detailed and metric_groups["normal"]:
         summary_lines.append("\nNORMAL METRICS:")

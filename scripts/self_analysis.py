@@ -157,7 +157,7 @@ def analyze_file_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
 
         # Lines of code (metrics are at top level, not nested)
         total_lines = file_metrics.get('total_lines', 0)
-        code_lines = file_metrics.get('loc', 0)  # 'loc' is the code lines
+        code_lines = file_metrics.get('sloc', 0)  # 'sloc' is Source Lines of Code (actual code lines)
         comment_lines = file_metrics.get('comment_lines', 0)
 
         if isinstance(total_lines, (int, float)):

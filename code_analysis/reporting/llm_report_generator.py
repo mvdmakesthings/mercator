@@ -27,7 +27,7 @@ METRIC_CATEGORIES = {
     ],
     "Documentation Metrics": [
         "documentation_coverage", "documentation_completeness",
-        "undocumented_public_items"
+        "undocumented_public_items", "documented_items", "undocumented_items", "total_items"
     ],
     "Type Safety Metrics": [
         "type_coverage_overall", "type_coverage_params", "type_coverage_returns",
@@ -50,15 +50,16 @@ METRIC_CATEGORIES = {
     "Quality Metrics": [
         "dead_methods", "percent_dead_methods",
         "duplication_ratio", "duplicated_lines",
-        "identifier_quality_score", "todo_comment_ratio", "commented_code_lines"
+        "identifier_quality_score", "short_identifier_count", "long_identifier_count", "total_identifiers_analyzed",
+        "todo_comment_ratio", "commented_code_lines"
     ],
     "Modern Language Patterns": [
         "async_functions", "dataclass_usage", "pattern_matching", "walrus_operator",
-        "context_managers", "total_comprehensions",
+        "context_managers", "list_comprehensions", "dict_comprehensions", "set_comprehensions", "generator_expressions", "total_comprehensions",
         "arrow_function_usage", "const_let_ratio", "async_await_usage",
         "destructuring_usage", "optional_chaining", "spread_operator", "fstring_usage_percent",
         "safe_navigation", "symbol_to_proc", "keyword_args", "endless_methods",
-        "modernization_score"
+        "modern_pattern_diversity", "modern_vs_legacy_ratio", "modernization_score"
     ],
     "Dependency Health": [
         "total_dependencies", "outdated_dependencies", "vulnerable_dependencies",
@@ -650,9 +651,9 @@ def generate_llm_report(
     failed_files = summary.get('failed_files', 0)
     total_classes = summary.get('total_classes', 0)
     total_methods = summary.get('total_methods', 0)
-    total_lines = summary.get('total_lines', 0)
-    summary.get('code_lines', 0)
-    summary.get('comment_lines', 0)
+    total_lines = summary.get('total_total_lines', 0)
+    code_lines = summary.get('total_sloc', 0)  # Source Lines of Code (actual code)
+    comment_lines = summary.get('total_comment_lines', 0)
 
     summary.get('avg_cyclomatic_complexity', 0)
     summary.get('avg_method_length', 0)
@@ -688,6 +689,8 @@ def generate_llm_report(
     report_lines.append(f"| Total Classes | {total_classes} |")
     report_lines.append(f"| Total Methods | {total_methods} |")
     report_lines.append(f"| Total Lines | {total_lines:,} |")
+    report_lines.append(f"| Code Lines (SLOC) | {code_lines:,} |")
+    report_lines.append(f"| Comment Lines | {comment_lines:,} |")
     report_lines.append(f"| Code Smells | {total_smells} ({critical_count} critical, {warning_count} warning, {info_count} info) |")
     report_lines.append("")
 
