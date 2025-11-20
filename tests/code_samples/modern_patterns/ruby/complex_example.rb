@@ -5,13 +5,20 @@
 # service class using modern Ruby idioms.
 #
 # Expected Metrics:
+# - string_interpolation: 5+
 # - safe_navigation: 8
 # - symbol_to_proc: 6
+# - frozen_strings: 3+
 # - keyword_args: 9
 # - pattern_matching: 3
 # - endless_methods: 5
-# - Total modern pattern uses: 31
+# - Total modern pattern uses: 39+
 # - Modernization score: >60 (high usage of modern patterns)
+
+# Frozen string constants (pattern #1, #2, #3)
+DEFAULT_EVENT_TYPES = %i[login logout purchase view_product].freeze
+ADMIN_ROLES = %w[admin superadmin moderator].freeze
+ERROR_MESSAGE = "An error occurred".freeze
 
 class UserAnalyticsService
   attr_reader :users, :events
@@ -34,7 +41,8 @@ class UserAnalyticsService
     user = find_user(user_id)
 
     # Safe navigation uses #1, #2
-    return { error: "User not found" } unless user&.active?
+    # String interpolation: #1
+    return { error: "User #{user_id} not found" } unless user&.active?
 
     user_events = filter_events(
       user_id: user_id,
@@ -122,6 +130,8 @@ class UserAnalyticsService
     user = find_user(user_id)
 
     # Safe navigation use #6
+    # String interpolation: #2, #3
+    puts "Calculating stats for user #{user_id} with min_events=#{min_events}"
     return nil unless user&.active?
 
     user_events = events.select { |e| e.user_id == user_id }
@@ -165,10 +175,14 @@ class UserAnalyticsService
   end
 
   def create_user(user_id, attrs)
+    # String interpolation: #4
+    puts "Creating user with ID #{user_id}"
     { action: :created, user_id: user_id, attrs: attrs }
   end
 
   def update_user(user_id, attrs)
+    # String interpolation: #5
+    puts "Updating user #{user_id}: #{attrs.inspect}"
     { action: :updated, user_id: user_id, attrs: attrs }
   end
 

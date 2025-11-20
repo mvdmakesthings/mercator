@@ -42,6 +42,7 @@ class AnalyzerConfig:
     detect_code_smells: bool = True
     extract_documentation: bool = True
     max_depth: Optional[int] = None
+    skip_dependencies: bool = False
 
 
 class BaseAnalyzer(ABC):
@@ -145,6 +146,7 @@ class BaseAnalyzer(ABC):
                 functions=functions,
                 ast_root=root,
                 filepath=self.filepath,
+                skip_dependencies=self.config.skip_dependencies,
             )
             metrics = result.metrics
             # Note: evaluations are available in result.evaluations if needed

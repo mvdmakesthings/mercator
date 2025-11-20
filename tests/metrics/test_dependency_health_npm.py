@@ -76,6 +76,49 @@ class TestDependencyHealthNPM:
         finally:
             os.unlink(temp_path)
 
+    def test_package_lock_json_nested_dependencies(self):
+        """Test parsing package-lock.json with nested dependencies."""
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:
+            f.write('{\n')
+            f.write('  "lockfileVersion": 2,\n')
+            f.write('  "packages": {\n')
+            f.write('    "": {},\n')
+            f.write('    "node_modules/@babel/core": {\n')
+            f.write('      "version": "7.24.0"\n')
+            f.write('    },\n')
+            f.write('    "node_modules/@babel/core/node_modules/semver": {\n')
+            f.write('      "version": "6.3.0"\n')
+            f.write('    },\n')
+            f.write('    "node_modules/express": {\n')
+            f.write('      "version": "4.18.0"\n')
+            f.write('    },\n')
+            f.write('    "node_modules/express/node_modules/body-parser": {\n')
+            f.write('      "version": "1.20.0"\n')
+            f.write('    }\n')
+            f.write('  }\n')
+            f.write('}\n')
+            temp_path = f.name
+
+        try:
+            parser = PackageJsonParser()
+            deps = parser.parse(temp_path)
+
+            # Should extract 4 dependencies with correct names
+            assert len(deps) == 4
+
+            # Check names are correctly extracted (not including "node_modules" in name)
+            dep_names = [d.name for d in deps]
+            assert "@babel/core" in dep_names
+            assert "semver" in dep_names  # NOT "@babel/core/semver"
+            assert "express" in dep_names
+            assert "body-parser" in dep_names  # NOT "express/body-parser"
+
+            # Verify no malformed names with "node_modules" in them
+            for dep in deps:
+                assert "node_modules" not in dep.name, f"Malformed package name: {dep.name}"
+        finally:
+            os.unlink(temp_path)
+
     def test_package_json_dev_dependencies(self):
         """Test parsing devDependencies from package.json."""
         with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False) as f:

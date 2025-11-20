@@ -78,6 +78,25 @@ class AnalysisConfig:
     log_format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     log_date_format: str = "%Y-%m-%d %H:%M:%S"
     metrics_config_path: str = "metricsConfig.json"
+    skip_dependencies: bool = False
+
+    # Source filtering options (ENABLED BY DEFAULT)
+    source_only: bool = True
+    """
+    Enable source-only filtering (exclude tests, infrastructure, etc.).
+
+    DEFAULT: True (enabled by default as of v2.0)
+    Set to False or use --all-files flag to analyze everything.
+    """
+
+    source_filter_preset: str = 'balanced'
+    """Preset mode for source filtering: 'strict', 'balanced', or 'permissive'"""
+
+    source_config_path: Optional[str] = None
+    """Path to .mercatorrc.json configuration file"""
+
+    show_filters: bool = False
+    """Show what would be filtered without actually filtering"""
 
     def __post_init__(self) -> None:
         """Validate configuration values."""

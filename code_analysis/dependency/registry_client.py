@@ -242,6 +242,13 @@ class PackageRegistryClient:
             data = response.json()
             # Latest version is in dist-tags.latest
             return data.get("dist-tags", {}).get("latest")
+        except requests.HTTPError as e:
+            # 404 errors are expected for private/scoped packages not on public npm
+            if e.response.status_code == 404:
+                logger.debug(f"Package not found in npm registry (likely private): {package_name}")
+            else:
+                logger.warning(f"Failed to query npm for {package_name}: {e}")
+            return None
         except (requests.RequestException, ValueError, KeyError) as e:
             logger.warning(f"Failed to query npm for {package_name}: {e}")
             return None

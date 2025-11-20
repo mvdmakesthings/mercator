@@ -42,3 +42,9 @@ class AnalysisSummary(BaseModel):
     errors: List[str] = Field(default_factory=list)
     results: List[FileAnalysisResult] = Field(default_factory=list)
     codebase_metrics: Dict[str, Any] = Field(default_factory=dict)
+
+    # Source filtering information (v2.0+)
+    total_files_excluded: int = 0
+    excluded_directories: Dict[str, int] = Field(default_factory=dict)
+    filtering_enabled: bool = True
+    filtering_preset: str = 'balanced'

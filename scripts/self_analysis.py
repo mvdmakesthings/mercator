@@ -475,7 +475,7 @@ def main():
         "--output",
         "-o",
         default=None,
-        help="Output path for markdown report (default: SELF_ANALYSIS.md for standard, SELF_ANALYSIS_LLM.md for llm)"
+        help="Output path for markdown report (default: SELF_ANALYSIS.md for standard, analysis_report.md for llm)"
     )
     parser.add_argument(
         "--skip-analysis",
@@ -495,7 +495,7 @@ def main():
     # Set default output path based on format
     if args.output is None:
         if args.format == "llm":
-            args.output = "SELF_ANALYSIS_LLM.md"
+            args.output = "analysis_report.md"
         else:
             args.output = "SELF_ANALYSIS.md"
 
@@ -504,9 +504,12 @@ def main():
         print("Error: Must run from Mercator root directory (code_analysis/ not found)")
         sys.exit(1)
 
+    # Define target directory for analysis (what we're analyzing)
+    target_dir = "code_analysis"
+
     # Run analysis unless skipped
     if not args.skip_analysis:
-        success, message = run_analysis()
+        success, message = run_analysis(target_dir)
         if not success:
             print(f"\nAnalysis failed: {message}")
             print("Use --skip-analysis to generate report from existing data")
@@ -514,8 +517,8 @@ def main():
     else:
         print("Skipping analysis, using existing summary.json")
 
-    # Load summary
-    summary_path = Path("code_analysis/analysis_output/summary.json")
+    # Load summary (dynamic path based on target directory)
+    summary_path = Path(f"{target_dir}/analysis_output/summary.json")
     try:
         data = load_summary(summary_path)
     except FileNotFoundError as e:
@@ -563,8 +566,9 @@ def main():
         generate_llm_report(
             summary=summary,
             smells=smells,
-            analyzed_dir="code_analysis",
-            output_path=str(output_path)
+            analyzed_dir=target_dir,
+            output_path=str(output_path),
+            summary_json_path=str(summary_path)
         )
 
     else:

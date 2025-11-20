@@ -38,6 +38,8 @@ from code_analysis.utils.validation import (
 )
 from code_analysis.reporting.metrics_summary import display_metrics_summary
 from code_analysis.utils.gitignore import parse_gitignore, is_ignored
+from code_analysis.source_detection import SourceFilter
+from code_analysis.source_config import load_or_create_config as load_source_config
 
 
 class AnalyzerInterface(Protocol):
@@ -52,6 +54,7 @@ class AnalysisContext:
     """Context object for code analysis operations."""
     config: AnalysisConfig
     progress_reporter: Optional[ProgressReporter] = None
+    source_filter: Optional[SourceFilter] = None
 
     @classmethod
     def create(
@@ -64,6 +67,11 @@ class AnalysisContext:
         progress_callback: Optional[Callable[[int, int], None]] = None,
         use_streaming: bool = True,
         detailed_output: bool = False,
+        skip_dependencies: bool = False,
+        source_only: bool = True,
+        source_filter_preset: str = 'balanced',
+        source_config_path: Optional[Union[str, Path]] = None,
+        show_filters: bool = False,
     ) -> "AnalysisContext":
         """Create an analysis context with the given configuration.
 
@@ -76,6 +84,11 @@ class AnalysisContext:
             progress_callback: Optional callback function for reporting progress
             use_streaming: Whether to use streaming I/O for large files
             detailed_output: Whether to show detailed metrics information
+            skip_dependencies: Whether to skip dependency health analysis
+            source_only: Enable source-only filtering (exclude tests, infrastructure, etc.)
+            source_filter_preset: Preset mode for source filtering ('strict', 'balanced', 'permissive')
+            source_config_path: Path to .mercatorrc.json configuration file
+            show_filters: Show what would be filtered without actually filtering
 
         Returns:
             AnalysisContext instance
@@ -92,10 +105,27 @@ class AnalysisContext:
                 output_path=str(output_path) if output_path else None,
                 use_streaming=use_streaming,
                 detailed_output=detailed_output,
+                skip_dependencies=skip_dependencies,
+                source_only=source_only,
+                source_filter_preset=source_filter_preset,
+                source_config_path=str(source_config_path) if source_config_path else None,
+                show_filters=show_filters,
             )
+
+            # Create source filter if enabled
+            source_filter = None
+            if source_only or source_config_path or show_filters:
+                filter_config = load_source_config(
+                    config_path=Path(source_config_path) if source_config_path else None,
+                    enabled=source_only or show_filters,
+                    preset=source_filter_preset,
+                )
+                source_filter = SourceFilter(filter_config)
+
             return cls(
                 config=config,
                 progress_reporter=create_progress_reporter(progress_callback),
+                source_filter=source_filter,
             )
         except ValueError as e:
             raise ConfigurationError(str(e)) from e
@@ -163,12 +193,18 @@ def analyze_file(
 
     try:
         # Use the validated file_size for streaming decision
+        # Import AnalyzerConfig from analyzers.base
+        from code_analysis.analyzers.base import AnalyzerConfig
+
+        # Create analyzer config with skip_dependencies from context
+        analyzer_config = AnalyzerConfig(skip_dependencies=context.config.skip_dependencies)
+
         if (
             context.config.use_streaming
             and file_size > context.config.streaming_threshold
         ):
             def process_content(content: str) -> FileAnalysisResult:
-                analyzer = analyzer_cls(filepath_str, content)
+                analyzer = analyzer_cls(filepath_str, content, analyzer_config)
                 analysis_result: FileAnalysisResult = analyzer.analyze()
                 return analysis_result
 
@@ -188,7 +224,7 @@ def analyze_file(
                     code_smells=[],
                     errors=[],
                 )
-            analyzer = analyzer_cls(filepath_str, code)
+            analyzer = analyzer_cls(filepath_str, code, analyzer_config)
             result = analyzer.analyze()
 
         # Persist result to disk if output directory is specified
@@ -257,6 +293,11 @@ def analyze_files(
     file_count, _ = estimate_repository_size(str(directory))
     completed_files = 0
 
+    # Show filter summary if requested
+    if context.source_filter and context.config.show_filters:
+        context.source_filter.print_filter_summary(directory, context.config.language)
+        return [], []  # Don't actually analyze if just showing filters
+
     # Process files in chunks to reduce memory usage for large repositories
     for file_chunk in chunked_file_list(
         str(directory), patterns, chunk_size=context.config.chunk_size
@@ -270,6 +311,14 @@ def analyze_files(
         ]
         if context.config.language:
             files = [f for f in files if detect_language(f) == context.config.language]
+
+        # Apply source filtering if enabled
+        if context.source_filter:
+            file_paths = [Path(f) for f in files]
+            filtered_paths = context.source_filter.filter_paths(
+                file_paths, directory, context.config.language
+            )
+            files = [str(p) for p in filtered_paths]
 
         with ThreadPoolExecutor(max_workers=context.config.max_workers) as executor:
             futures = {executor.submit(analyze_file, f, context): f for f in files}
@@ -371,12 +420,21 @@ def create_analysis_summary(
             # Create empty metrics result to avoid None
             codebase_metrics = {}
 
+    # Get exclusion summary from source filter if available
+    exclusion_data = {}
+    if context.source_filter:
+        exclusion_data = context.source_filter.get_exclusion_summary()
+
     summary = AnalysisSummary(
         analyzed_files=len(results),
         failed_files=len(errors),
         errors=errors,
         results=results,
         codebase_metrics=codebase_metrics,
+        total_files_excluded=exclusion_data.get('total_excluded', 0),
+        excluded_directories=exclusion_data.get('excluded_by_dir', {}),
+        filtering_enabled=exclusion_data.get('filtering_enabled', False),
+        filtering_preset=exclusion_data.get('preset', 'balanced'),
     )
 
     if context.config.output_path:

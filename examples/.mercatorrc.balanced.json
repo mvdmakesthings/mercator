@@ -1,0 +1,11 @@
+{
+  "sourceOnly": true,
+  "preset": "balanced",
+  "includePatterns": [],
+  "excludePatterns": [],
+  "excludeDirs": [
+    "infrastructure",
+    "db"
+  ],
+  "languageOverrides": {}
+}

@@ -64,6 +64,9 @@ uv run analyze ./path/to/code
 # Analyze with language filter
 uv run analyze ./src --language csharp
 
+# Skip dependency health analysis (faster, no external API calls)
+uv run analyze ./src --skip-dependencies
+
 # Analyze with verbose output
 uv run analyze ./src -v      # INFO level
 uv run analyze ./src -vv     # DEBUG level
@@ -71,6 +74,145 @@ uv run analyze ./src -vvv    # All messages
 
 # Analyze with logging to file
 uv run analyze ./src --log-file=analysis.log
+
+# Combine options for fast analysis without dependencies
+uv run analyze ./src --skip-dependencies --language python
+
+# Source-Only Analysis (DEFAULT since v2.0) - Automatically excludes tests, infrastructure, build artifacts
+uv run analyze ./src                                  # Uses balanced preset (default)
+uv run analyze ./src --source-preset strict           # Strict filtering (minimal analysis)
+uv run analyze ./src --source-preset permissive       # Light filtering (permissive)
+
+# Show what would be filtered without running analysis
+uv run analyze ./src --show-filters
+
+# Use custom configuration file
+uv run analyze ./src --source-config .mercatorrc.json
+
+# Analyze ALL files including tests/infrastructure (disable default filtering)
+uv run analyze ./src --all-files
+```
+
+**Output:** Every analysis automatically generates:
+- `analysis_output/summary.json` - Full detailed metrics and per-file results
+- `analysis_output/analysis_report.md` - LLM-optimized summary report (NEW)
+- `analysis_output/{filename}.json` - Individual file analysis results
+
+### Source-Only Analysis (DEFAULT since v2.0)
+
+**🎉 Source-only filtering is now ENABLED BY DEFAULT!**
+
+Mercator intelligently filters code to analyze only "core source" code, excluding tests, build artifacts, infrastructure, and configuration files. This provides more accurate metrics for production code.
+
+**Quick Start:**
+```bash
+# Analyze with default filtering (balanced preset)
+uv run analyze ./my-project
+
+# Show what would be included/excluded
+uv run analyze ./my-project --show-filters
+
+# To analyze EVERYTHING (old behavior):
+uv run analyze ./my-project --all-files
+```
+
+**Presets:**
+
+- **`balanced`** (recommended): Excludes tests, infrastructure, build outputs, dependencies
+- **`strict`**: Minimal analysis - only src/, lib/, app/ directories
+- **`permissive`**: Light filtering - only excludes obvious non-source (node_modules, bin, etc.)
+
+**What Gets Excluded by Default:**
+
+| Category | Directories |
+|----------|-------------|
+| **Tests** | `spec/`, `test/`, `tests/`, `__tests__/`, `*.Tests/` |
+| **Build Output** | `bin/`, `obj/`, `dist/`, `build/`, `pkg/` |
+| **Dependencies** | `node_modules/`, `vendor/`, `packages/`, `.nuget/` |
+| **Infrastructure** | `infrastructure/`, `terraform/`, `.github/` |
+| **Database** | `db/`, `migrations/` |
+| **Documentation** | `docs/`, `documentation/` |
+| **Other** | `public/`, `static/`, `tmp/`, `log/`, `cache/` |
+
+**Language-Specific Filtering:**
+
+- **Ruby**: Includes `lib/`, `app/`, `models/` | Excludes `spec/`
+- **JavaScript/TypeScript**: Includes `src/` | Excludes `__tests__/`, `build/`, `dist/`
+- **C#**: Includes project directories (*.csproj) | Excludes `*.Tests/`, `*.Infrastructure/`
+- **Python**: Includes `src/`, packages with `__init__.py` | Excludes `tests/`
+
+**Custom Configuration (`.mercatorrc.json`):**
+
+Create a `.mercatorrc.json` file in your project root:
+
+```json
+{
+  "sourceOnly": true,
+  "preset": "balanced",
+  "includePatterns": ["src/**", "lib/**"],
+  "excludePatterns": ["**/*.test.ts"],
+  "excludeDirs": ["scripts", "tools"],
+  "languageOverrides": {
+    "csharp": {
+      "excludePatterns": ["*.Tests/**", "*Test*/**"]
+    }
+  }
+}
+```
+
+**Example Configurations:**
+
+- `examples/.mercatorrc.strict.json` - Minimal analysis, strict exclusions
+- `examples/.mercatorrc.balanced.json` - Recommended defaults
+- `examples/.mercatorrc.permissive.json` - Light filtering
+
+**When to Use Each Mode:**
+
+✅ **Default mode (source-only)** - Best for:
+- Analyzing production code quality metrics
+- Comparing codebases (apples-to-apples comparison)
+- Generating metrics for dashboards/reports
+- Code review workflows
+- CI/CD quality gates
+
+🔧 **All-files mode (--all-files)** - Use when:
+- Analyzing test code quality specifically
+- Full repository audits required
+- Debugging analysis issues
+- Migrating from v1.x behavior
+
+**C# Monorepo Detection:**
+
+Mercator automatically detects C# solution monorepos and applies smart filtering:
+
+```
+MyProject/
+  ├── MyProject.Service/          ✅ Included (core service)
+  ├── MyProject.Repository/       ✅ Included (data layer)
+  ├── MyProject.Tests/            ❌ Excluded (test project)
+  ├── MyProject.Infrastructure/   ❌ Excluded (deployment config)
+  └── bin/                        ❌ Excluded (build output)
+```
+
+**Example Output:**
+
+```bash
+$ uv run analyze ../fidelity-life/flash-flash-uw-worker
+
+Analyzing files: 100%|████████████| 237/237 [00:15<00:00, 15.2 files/s]
+
+===== Analysis Summary =====
+✅ Analyzed: 237 source files
+❌ Failed: 0 files
+
+⏭️  Excluded: 106 files from analysis
+   • 95 files in spec/
+   • 8 files in infrastructure/
+   • 3 files in bin/
+
+💡 Tip: Use --all-files to analyze everything
+
+⏱️  Total time: 15.2 seconds
 ```
 
 ### Testing
@@ -140,6 +282,8 @@ uv run pylint code_analysis/core.py
 ### Self-Analysis
 
 Mercator can analyze its own codebase to validate its analysis capabilities and track code quality metrics. Two report formats are available: **standard** (human-friendly) and **LLM** (optimized for Claude Code and LLM consumption).
+
+**Note:** The LLM-optimized report format (`analysis_report.md`) is now automatically generated for **all analyses** (not just self-analysis). The self-analysis script provides additional context and customization options for analyzing Mercator's own codebase.
 
 ```bash
 # Run full self-analysis - standard format (analyzes code_analysis/ directory)
@@ -809,16 +953,41 @@ Mercator provides comprehensive **readability metrics** designed for modern code
 
 ## Output Structure
 
-Results written to `analysis_results/` (configurable):
-- `{filename}.json` - Per-file detailed results
-- `summary.json` - Aggregated codebase metrics
+Results written to `analysis_output/` (configurable via `--output-dir`):
 
-Each file result includes:
-- Extracted classes, methods, fields
-- Dependencies (internal/external)
-- Per-method metrics (complexity, length, etc.)
-- Code smells detected
-- Any errors encountered
+### Generated Files
+
+1. **`summary.json`** - Aggregated codebase metrics
+   - Complete analysis data in structured JSON format
+   - Includes all per-file results and codebase-level metrics
+   - Machine-readable format for downstream processing
+
+2. **`analysis_report.md`** - LLM-optimized summary report (NEW)
+   - Token-efficient markdown with XML semantic tags
+   - Health score (0-100) and quality grade (A-F)
+   - Top priority issues and actionable recommendations
+   - Categorized metrics with status indicators (✅/⚠️/❌)
+   - Context-rich explanations (what metrics mean, why they matter)
+   - References `summary.json` for full details
+   - Same format as `SELF_ANALYSIS_LLM.md` for consistency
+   - Optimized for Claude Code and other LLM tools (~85% smaller than traditional reports)
+
+3. **`{filename}.json`** - Per-file detailed results
+   - Individual file analysis with classes, methods, fields
+   - Dependencies (internal/external)
+   - Per-method metrics (complexity, length, etc.)
+   - Code smells detected
+   - Any errors encountered
+
+### Report Format Benefits
+
+The **LLM-optimized report** (`analysis_report.md`) provides:
+- ✅ **Token Efficient:** ~600-1000 tokens for executive summary
+- ✅ **Structured:** XML tags enable precise parsing by LLMs
+- ✅ **Actionable:** Every issue includes specific fix recommendations
+- ✅ **Contextual:** Metrics explained, not just listed
+- ✅ **Prioritized:** Severity-based organization focuses attention
+- ✅ **Scannable:** Visual hierarchy with emojis and status indicators
 
 ## Important Notes
 

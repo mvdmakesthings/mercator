@@ -1045,5 +1045,118 @@ class MyClass:
             assert hasattr(evaluation, "within_bounds")
 
 
+class TestPipelineLanguageContext:
+    """Test that pipeline passes language in context to extractors."""
+
+    def setup_method(self):
+        """Clear registry and create pipeline before each test."""
+        MetricsRegistry.clear()
+        self.pipeline = MetricsPipeline()
+
+    def teardown_method(self):
+        """Clear registry after each test."""
+        MetricsRegistry.clear()
+
+    def test_language_passed_in_context_from_filepath(self):
+        """Test that language is detected from filepath and passed to extractors."""
+        # Mock extractor that captures the context
+        captured_context = {}
+
+        class LanguageCapturingExtractor:
+            name = "language_capturer"
+            depends_on = []
+
+            def extract(self, code, classes, functions, ast_root=None, context=None):
+                captured_context.update(context or {})
+                return {"captured": True}
+
+        # Register mock extractor
+        MetricsRegistry.register(LanguageCapturingExtractor())
+
+        # Run pipeline with Ruby file
+        self.pipeline.calculate_file_metrics(
+            code='puts "Hello #{name}"',
+            classes=[],
+            functions=[],
+            filepath="test_file.rb",
+        )
+
+        # Verify language was passed in context
+        assert "language" in captured_context
+        assert captured_context["language"] == "ruby"
+
+    def test_language_passed_for_python_file(self):
+        """Test language detection for Python files."""
+        captured_context = {}
+
+        class LanguageCapturingExtractor:
+            name = "language_capturer"
+            depends_on = []
+
+            def extract(self, code, classes, functions, ast_root=None, context=None):
+                captured_context.update(context or {})
+                return {"captured": True}
+
+        MetricsRegistry.register(LanguageCapturingExtractor())
+
+        self.pipeline.calculate_file_metrics(
+            code='def foo(): pass',
+            classes=[],
+            functions=[],
+            filepath="test_file.py",
+        )
+
+        assert "language" in captured_context
+        assert captured_context["language"] == "python"
+
+    def test_language_passed_for_javascript_file(self):
+        """Test language detection for JavaScript files."""
+        captured_context = {}
+
+        class LanguageCapturingExtractor:
+            name = "language_capturer"
+            depends_on = []
+
+            def extract(self, code, classes, functions, ast_root=None, context=None):
+                captured_context.update(context or {})
+                return {"captured": True}
+
+        MetricsRegistry.register(LanguageCapturingExtractor())
+
+        self.pipeline.calculate_file_metrics(
+            code='const foo = () => {}',
+            classes=[],
+            functions=[],
+            filepath="test_file.js",
+        )
+
+        assert "language" in captured_context
+        assert captured_context["language"] == "javascript"
+
+    def test_language_unknown_for_missing_filepath(self):
+        """Test language is 'unknown' when filepath is not provided."""
+        captured_context = {}
+
+        class LanguageCapturingExtractor:
+            name = "language_capturer"
+            depends_on = []
+
+            def extract(self, code, classes, functions, ast_root=None, context=None):
+                captured_context.update(context or {})
+                return {"captured": True}
+
+        MetricsRegistry.register(LanguageCapturingExtractor())
+
+        self.pipeline.calculate_file_metrics(
+            code='some code',
+            classes=[],
+            functions=[],
+            filepath="",  # Empty filepath
+        )
+
+        assert "language" in captured_context
+        assert captured_context["language"] == "unknown"
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

@@ -287,6 +287,18 @@
       "higherIsBetter": true,
       "description": "The total number of lines that are comments in the codebase."
     },
+    "inline_comments": {
+      "min": 10,
+      "max": 500,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 2,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "The total number of lines with end-of-line comments (code # comment or code // comment)."
+    },
     "total_lines": {
       "min": 100,
       "max": 8000,

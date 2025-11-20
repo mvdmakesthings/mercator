@@ -1,0 +1,8 @@
+{
+  "sourceOnly": true,
+  "preset": "permissive",
+  "includePatterns": [],
+  "excludePatterns": [],
+  "excludeDirs": [],
+  "languageOverrides": {}
+}

@@ -113,6 +113,12 @@ class LCOMExtractor:
         all_lcom_values: List[int] = []
 
         for cls in classes:
+            # Skip classes where LCOM doesn't make sense:
+            # 1. Ruby modules (no instance state)
+            # 2. Classes with only static methods (no instance state)
+            if self._should_skip_lcom(cls):
+                continue
+
             lcom = self._calculate_class_lcom(cls, code)
             lcom_per_class[cls.name] = lcom
             all_lcom_values.append(lcom)
@@ -130,6 +136,34 @@ class LCOMExtractor:
             "avg_lcom": round(avg_lcom, 2),
             "lcom_per_class": lcom_per_class,
         }
+
+    def _should_skip_lcom(self, cls: ClassInfo) -> bool:
+        """
+        Determine if LCOM calculation should be skipped for a class.
+
+        LCOM measures instance-level cohesion based on field usage. It doesn't
+        make sense for:
+        - Ruby modules (which don't have instances)
+        - Classes with only static methods (no instance state)
+
+        Args:
+            cls: ClassInfo object to evaluate
+
+        Returns:
+            True if LCOM should be skipped, False otherwise
+        """
+        # Skip Ruby modules (they don't have instance state)
+        if cls.kind == "module":
+            return True
+
+        # Skip classes with only static methods
+        # If all methods are static, there's no instance cohesion to measure
+        if cls.methods:
+            all_static = all(method.is_static for method in cls.methods)
+            if all_static:
+                return True
+
+        return False
 
     def _calculate_class_lcom(self, cls: ClassInfo, code: str) -> int:
         """

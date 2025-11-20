@@ -96,6 +96,7 @@ class MetricsPipeline:
         functions: List[FunctionInfo],
         ast_root: Optional[Any] = None,
         filepath: str = "",
+        skip_dependencies: bool = False,
     ) -> FileMetricsResult:
         """
         Calculate all metrics for a single file.
@@ -109,6 +110,7 @@ class MetricsPipeline:
             functions: List of extracted function information
             ast_root: Optional AST root node from Tree-sitter
             filepath: Optional file path for context
+            skip_dependencies: Whether to skip dependency health analysis
 
         Returns:
             FileMetricsResult containing metrics, evaluations, and any errors
@@ -141,13 +143,22 @@ class MetricsPipeline:
                 logger.debug(f"Failed to find project root for {filepath}: {e}")
                 project_root = None
 
+        # Detect language from filepath for language-specific extractors
+        from code_analysis.language_detection import detect_language
+        language = detect_language(filepath) if filepath else "unknown"
+
         context: Dict[str, Any] = {
             "file_path": filepath,
             "project_root": project_root,
+            "language": language,
         }
 
         # Get all registered extractors
         extractors = MetricsRegistry.get_all()
+
+        # Skip dependency_health extractor if requested
+        if skip_dependencies:
+            extractors = [e for e in extractors if e.name != "dependency_health"]
 
         if not extractors:
             logger.warning("No metric extractors registered")

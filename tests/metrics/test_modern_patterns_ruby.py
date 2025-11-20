@@ -1,12 +1,14 @@
 """
 Tests for ModernPatternsExtractor - Ruby patterns.
 
-This module tests Ruby 2.7+ modern pattern detection:
-- Safe navigation operator (&.)
-- Symbol-to-proc (&:method_name)
-- Keyword arguments
-- Pattern matching (case/in)
-- Endless methods (Ruby 3.0+)
+This module tests Ruby 2.3+ and 3.0+ modern pattern detection:
+- String interpolation (#{}) - modern string formatting
+- Safe navigation operator (&.) - nil-safe chaining (Ruby 2.3+)
+- Symbol-to-proc (&:method_name) - idiomatic block shorthand
+- Frozen strings (.freeze) - immutable constants
+- Keyword arguments - named parameters
+- Endless methods - single-expression syntax (Ruby 3.0+)
+- Pattern matching (case/in) - structural matching (Ruby 2.7+/3.0+)
 """
 
 import os
@@ -245,6 +247,152 @@ class TestModernPatternsRuby:
 
         assert result["keyword_args"] == 3
 
+    def test_ruby_string_interpolation_detection(self):
+        """Test detection of string interpolation #{}."""
+        code = '''
+        name = "Alice"
+        puts "Hello #{name}"
+        puts "User #{user.id}: #{user.name}"
+        '''
+
+        result = self.extractor.extract(
+            code=code,
+            classes=[],
+            functions=[],
+            ast_root=create_mock_node("program", []),
+            context={"language": "ruby"},
+        )
+
+        # Should detect 3 interpolations total
+        assert result["string_interpolation"] == 3
+
+    def test_ruby_string_interpolation_excludes_comments(self):
+        """Test that string interpolation in comments is excluded."""
+        code = '''
+        # This is a comment with #{fake_interpolation}
+        puts "Real #{interpolation}"
+        # Another comment #{not_counted}
+        '''
+
+        result = self.extractor.extract(
+            code=code,
+            classes=[],
+            functions=[],
+            ast_root=create_mock_node("program", []),
+            context={"language": "ruby"},
+        )
+
+        # Should only count the real interpolation, not comments
+        assert result["string_interpolation"] == 1
+
+    def test_ruby_frozen_strings_detection(self):
+        """Test detection of .freeze for frozen strings."""
+        code = '''
+        CONSTANT = 'value'.freeze
+        TAGS = %i[tag1 tag2 tag3].freeze
+        DEFAULT_CONFIG = { key: 'value' }.freeze
+        '''
+
+        result = self.extractor.extract(
+            code=code,
+            classes=[],
+            functions=[],
+            ast_root=create_mock_node("program", []),
+            context={"language": "ruby"},
+        )
+
+        # Should detect 3 .freeze usages
+        assert result["frozen_strings"] == 3
+
+    def test_ruby_frozen_strings_excludes_comments(self):
+        """Test that .freeze in comments is excluded."""
+        code = '''
+        # Comment about .freeze
+        CONSTANT = 'value'.freeze
+        # Another .freeze comment
+        '''
+
+        result = self.extractor.extract(
+            code=code,
+            classes=[],
+            functions=[],
+            ast_root=create_mock_node("program", []),
+            context={"language": "ruby"},
+        )
+
+        # Should only count the real .freeze, not comments
+        assert result["frozen_strings"] == 1
+
+    def test_ruby_all_modern_patterns_combined(self):
+        """Test all Ruby modern patterns detected together."""
+        code = '''
+        CONSTANT = 'value'.freeze
+        puts "Hello #{name}"
+        user&.profile&.email
+        users.map(&:name)
+        def process(name:, age:); end
+        '''
+
+        # Create AST with various pattern nodes
+        safe_nav1 = create_mock_node("call", text=b"user&.profile")
+        safe_nav2 = create_mock_node("call", text=b"profile&.email")
+        simple_symbol = create_mock_node("simple_symbol")
+        block_arg = create_mock_node("block_argument", [simple_symbol])
+        kw_param1 = create_mock_node("keyword_parameter")
+        kw_param2 = create_mock_node("keyword_parameter")
+
+        ast_root = create_mock_node("program", [
+            safe_nav1, safe_nav2, block_arg, kw_param1, kw_param2
+        ])
+
+        result = self.extractor.extract(
+            code=code,
+            classes=[],
+            functions=[],
+            ast_root=ast_root,
+            context={"language": "ruby"},
+        )
+
+        # Verify all patterns detected
+        assert result["string_interpolation"] == 1
+        assert result["frozen_strings"] == 1
+        assert result["safe_navigation"] == 2
+        assert result["symbol_to_proc"] == 1
+        assert result["keyword_args"] == 2
+
+        # Diversity should be 5 (5 different pattern types)
+        assert result["modern_pattern_diversity"] == 5
+
+        # Score should be positive
+        assert result["modernization_score"] > 0
+
+    def test_ruby_modernization_score_weighted_calculation(self):
+        """Test that modernization score uses weighted calculation."""
+        code = '''
+        # String interpolation has weight 1.5 (highest)
+        puts "Hello #{name}"
+        # Safe navigation has weight 1.2
+        user&.name
+        '''
+
+        safe_nav = create_mock_node("call", text=b"user&.name")
+        ast_root = create_mock_node("program", [safe_nav])
+
+        result = self.extractor.extract(
+            code=code,
+            classes=[],
+            functions=[],
+            ast_root=ast_root,
+            context={"language": "ruby"},
+        )
+
+        # Should have positive score
+        assert result["modernization_score"] > 0
+        # With 2 patterns, score should be moderate
+        assert result["modernization_score"] < 100
+        # Diversity is 2
+        assert result["modern_pattern_diversity"] == 2
+
     # ========================================================================
     # Integration Tests (1 test)
     # ========================================================================
@@ -280,10 +428,13 @@ class TestModernPatternsRuby:
         """Test analysis of Ruby file with complex modern patterns."""
         result, classes, functions = self._analyze_ruby_fixture("complex_example.rb")
 
-        # Verify Ruby modern patterns
+        # Verify all Ruby modern patterns
+        assert result["string_interpolation"] >= 5, "Expected at least 5 string interpolations"
         assert result["safe_navigation"] >= 6, "Expected at least 6 safe navigation uses"
         assert result["symbol_to_proc"] >= 4, "Expected at least 4 symbol-to-proc uses"
+        assert result["frozen_strings"] >= 3, "Expected at least 3 frozen strings"
         assert result["keyword_args"] >= 6, "Expected at least 6 keyword arguments"
-        assert result["pattern_matching"] >= 2, "Expected at least 2 pattern matches"
         assert result["endless_methods"] >= 3, "Expected at least 3 endless methods"
+        assert result["pattern_matching"] >= 2, "Expected at least 2 pattern matches"
+        assert result["modern_pattern_diversity"] >= 5, "Expected diverse pattern usage"
         assert result["modernization_score"] > 50, "Expected high modernization score"

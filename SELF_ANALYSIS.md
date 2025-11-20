@@ -1,6 +1,6 @@
 # Mercator Self-Analysis Report
 
-**Generated:** 2025-11-18 19:07:46
+**Generated:** 2025-11-19 13:38:34
 
 **Analyzed Directory:** `code_analysis/`
 
@@ -11,19 +11,19 @@
 - **Files Analyzed:** 106
 - **Failed Files:** 0
 - **Total Classes:** 146
-- **Total Methods:** 88
-- **Total Lines:** 32,414
-- **Code Lines:** 14,710
-- **Comment Lines:** 14,128
+- **Total Methods:** 89
+- **Total Lines:** 32,966
+- **Code Lines:** 14,975
+- **Comment Lines:** 14,360
 
 ## Codebase Metrics
 
 | Metric | Value | Status |
 |--------|-------|--------|
 | Avg Cyclomatic Complexity | 0.81 | ✅ |
-| Avg Method Length (lines) | 25.46 | ✅ |
-| Comment Density (%) | 43.54 | ⚠️ |
-| Avg Nesting Depth | 1.32 | ✅ |
+| Avg Method Length (lines) | 25.58 | ✅ |
+| Comment Density (%) | 43.56 | ⚠️ |
+| Avg Nesting Depth | 1.34 | ✅ |
 
 ### Complexity Distribution
 
@@ -31,23 +31,21 @@
 
 ### Method Length Distribution
 
-- **medium (21-50):** 54 files
+- **medium (21-50):** 53 files
 - **short (≤20):** 40 files
-- **long (51-100):** 12 files
+- **long (51-100):** 13 files
 
 ## Code Smells
 
-**Total Code Smells:** 43
+**Total Code Smells:** 40
 
 | Smell Type | Count |
 |------------|-------|
 | Line 389: Long line detected (>120 chars) | 2 |
 | No script entry point found | 1 |
-| Line 224: Catching generic Exception (anti-pattern) | 1 |
-| Line 253: Catching generic Exception (anti-pattern) | 1 |
-| Line 357: Catching generic Exception (anti-pattern) | 1 |
-| Line 415: Catching generic Exception (anti-pattern) | 1 |
-| Line 170: Catching generic Exception (anti-pattern) | 1 |
+| Line 171: Catching generic Exception (anti-pattern) | 1 |
+| Line 368: Catching generic Exception (anti-pattern) | 1 |
+| Line 426: Catching generic Exception (anti-pattern) | 1 |
 | Line 326: Long line detected (>120 chars) | 1 |
 | Line 274: Long line detected (>120 chars) | 1 |
 | Line 579: Long line detected (>120 chars) | 1 |
@@ -56,41 +54,43 @@
 | Line 504: TODO comment present | 1 |
 | Line 505: TODO comment present | 1 |
 | Line 551: Long line detected (>120 chars) | 1 |
+| Line 691: Long line detected (>120 chars) | 1 |
+| Line 776: Long line detected (>120 chars) | 1 |
 
-## Files with Issues (22)
+## Files with Issues (23)
 
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/core.py`: long methods (avg 53.2)
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/core.py`: long methods (avg 54.2)
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/cli.py`: 1 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/pipeline.py`: long methods (avg 51.0), 4 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/aggregator.py`: long methods (avg 64.5)
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/config.py`: 1 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/pipeline.py`: long methods (avg 52.6), 2 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/duplication.py`: long methods (avg 54.5)
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/dependency_health.py`: 1 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/secret_detection.py`: 3 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/readability.py`: long methods (avg 58.7), 4 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/duplication.py`: long methods (avg 54.5)
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/sast.py`: long methods (avg 76.0), 3 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/cognitive.py`: long methods (avg 54.6)
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/modern_patterns.py`: long methods (avg 69.9), 2 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/modern_patterns.py`: long methods (avg 54.5), 2 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/metrics/extractors/inheritance.py`: long methods (avg 51.0)
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/analyzers/base.py`: 1 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/analyzers/typescript.py`: 4 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/analyzers/python.py`: 2 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/analyzers/doc_parsers/jsdoc_parser.py`: long methods (avg 52.3)
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/analyzers/base.py`: 1 code smells
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/analyzers/doc_parsers/python_docstring_parser.py`: long methods (avg 55.4)
 - `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/reporting/metrics_summary.py`: long methods (avg 64.0)
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/reporting/llm_report_generator.py`: 13 code smells
-- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/dependency/models.py`: 2 code smells
+- `/Users/michael.vandyke@fidelitylife.com/Dev/mercator/reporting/llm_report_generator.py`: 12 code smells
 
-*...and 2 more files with issues*
+*...and 3 more files with issues*
 
 ## Recommendations
 
 🟢 **Good Complexity:** Average cyclomatic complexity is 0.81. Keep it up!
 
-🟢 **Good Method Length:** Average method length is 25.5 lines.
+🟢 **Good Method Length:** Average method length is 25.6 lines.
 
-🟢 **Good Comment Density:** 43.5% is in a healthy range.
+🟢 **Good Comment Density:** 43.6% is in a healthy range.
 
-🟡 **Code Smells Detected:** 43 code smells found. Review and address the most common smells to improve code quality.
+🟡 **Code Smells Detected:** 40 code smells found. Review and address the most common smells to improve code quality.
 
 
 ---

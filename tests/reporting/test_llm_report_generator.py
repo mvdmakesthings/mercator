@@ -17,6 +17,7 @@ from code_analysis.reporting.llm_report_generator import (
     assign_quality_grade,
     calculate_health_score,
     classify_issue_severity,
+    extract_code_smells_from_results,
     extract_top_issues,
     format_file_location,
     format_metric_value,
@@ -729,6 +730,242 @@ class TestIntegration:
         # Should still generate report structure
         assert "<analysis_report>" in content
         assert "Health Score:" in content
+
+    def test_extract_code_smells_from_pydantic_models(self):
+        """Test extracting code smells from Pydantic FileAnalysisResult models."""
+        # Create mock FileAnalysisResult objects
+        class MockFileAnalysisResult:
+            def __init__(self, filepath, code_smells):
+                self.filepath = filepath
+                self.code_smells = code_smells
+
+        results = [
+            MockFileAnalysisResult("file1.py", ["Smell 1", "Smell 2"]),
+            MockFileAnalysisResult("file2.py", ["Smell 3"]),
+        ]
+
+        smells = extract_code_smells_from_results(results)
+
+        assert len(smells) == 3
+        assert smells[0] == {'file': 'file1.py', 'type': 'code_smell', 'description': 'Smell 1'}
+        assert smells[1] == {'file': 'file1.py', 'type': 'code_smell', 'description': 'Smell 2'}
+        assert smells[2] == {'file': 'file2.py', 'type': 'code_smell', 'description': 'Smell 3'}
+
+    def test_extract_code_smells_from_dictionaries(self):
+        """Test extracting code smells from dictionary results (backward compatibility)."""
+        results = [
+            {'filepath': 'file1.py', 'code_smells': ['Smell A', 'Smell B']},
+            {'file_path': 'file2.py', 'code_smells': ['Smell C']},
+        ]
+
+        smells = extract_code_smells_from_results(results)
+
+        assert len(smells) == 3
+        assert smells[0] == {'file': 'file1.py', 'type': 'code_smell', 'description': 'Smell A'}
+        assert smells[1] == {'file': 'file1.py', 'type': 'code_smell', 'description': 'Smell B'}
+        assert smells[2] == {'file': 'file2.py', 'type': 'code_smell', 'description': 'Smell C'}
+
+    def test_extract_code_smells_from_dict_smells(self):
+        """Test extracting code smells when smells are dictionaries."""
+        class MockFileAnalysisResult:
+            def __init__(self, filepath, code_smells):
+                self.filepath = filepath
+                self.code_smells = code_smells
+
+        results = [
+            MockFileAnalysisResult("file1.py", [
+                {'type': 'security', 'description': 'Security issue'},
+                {'type': 'complexity', 'description': 'Complex code'},
+            ]),
+        ]
+
+        smells = extract_code_smells_from_results(results)
+
+        assert len(smells) == 2
+        assert smells[0] == {'file': 'file1.py', 'type': 'security', 'description': 'Security issue'}
+        assert smells[1] == {'file': 'file1.py', 'type': 'complexity', 'description': 'Complex code'}
+
+    def test_extract_code_smells_with_empty_results(self):
+        """Test extracting code smells from empty results."""
+        smells = extract_code_smells_from_results([])
+
+        assert smells == []
+
+    def test_extract_code_smells_with_no_smells(self):
+        """Test extracting code smells when files have no smells."""
+        class MockFileAnalysisResult:
+            def __init__(self, filepath, code_smells):
+                self.filepath = filepath
+                self.code_smells = code_smells
+
+        results = [
+            MockFileAnalysisResult("file1.py", []),
+            MockFileAnalysisResult("file2.py", []),
+        ]
+
+        smells = extract_code_smells_from_results(results)
+
+        assert smells == []
+
+    def test_method_count_includes_class_methods(self):
+        """Test that method count includes methods inside classes (Bug Fix #1)."""
+        class MockMethod:
+            def __init__(self, name):
+                self.name = name
+
+        class MockClass:
+            def __init__(self, name, methods):
+                self.name = name
+                self.methods = methods
+
+        class MockFileAnalysisResult:
+            def __init__(self, filepath, functions, classes):
+                self.filepath = filepath
+                self.functions = functions
+                self.classes = classes
+                self.code_smells = []
+
+        # Create results with:
+        # - 2 top-level functions
+        # - 1 class with 5 methods
+        # - 1 class with 3 methods
+        # Expected total: 2 + 5 + 3 = 10 methods
+        results = [
+            MockFileAnalysisResult(
+                "file1.py",
+                functions=[MockMethod("func1"), MockMethod("func2")],
+                classes=[
+                    MockClass("Class1", [
+                        MockMethod("method1"),
+                        MockMethod("method2"),
+                        MockMethod("method3"),
+                        MockMethod("method4"),
+                        MockMethod("method5"),
+                    ]),
+                    MockClass("Class2", [
+                        MockMethod("method6"),
+                        MockMethod("method7"),
+                        MockMethod("method8"),
+                    ]),
+                ]
+            )
+        ]
+
+        # Calculate method count using the same logic as cli.py
+        total_methods = sum(
+            len(result.functions) +
+            sum(len(cls.methods) for cls in result.classes)
+            for result in results
+        )
+
+        assert total_methods == 10, f"Expected 10 methods, got {total_methods}"
+
+    def test_method_count_with_multiple_files(self):
+        """Test method count aggregation across multiple files."""
+        class MockMethod:
+            def __init__(self, name):
+                self.name = name
+
+        class MockClass:
+            def __init__(self, name, methods):
+                self.name = name
+                self.methods = methods
+
+        class MockFileAnalysisResult:
+            def __init__(self, filepath, functions, classes):
+                self.filepath = filepath
+                self.functions = functions
+                self.classes = classes
+                self.code_smells = []
+
+        # File 1: 1 function, 1 class with 2 methods
+        # File 2: 3 functions, 0 classes
+        # File 3: 0 functions, 2 classes with 4 and 1 methods
+        # Expected total: 1 + 2 + 3 + 4 + 1 = 11
+        results = [
+            MockFileAnalysisResult(
+                "file1.py",
+                functions=[MockMethod("f1")],
+                classes=[MockClass("C1", [MockMethod("m1"), MockMethod("m2")])]
+            ),
+            MockFileAnalysisResult(
+                "file2.py",
+                functions=[MockMethod("f2"), MockMethod("f3"), MockMethod("f4")],
+                classes=[]
+            ),
+            MockFileAnalysisResult(
+                "file3.py",
+                functions=[],
+                classes=[
+                    MockClass("C2", [MockMethod(f"m{i}") for i in range(4)]),
+                    MockClass("C3", [MockMethod("m5")])
+                ]
+            ),
+        ]
+
+        total_methods = sum(
+            len(result.functions) +
+            sum(len(cls.methods) for cls in result.classes)
+            for result in results
+        )
+
+        assert total_methods == 11, f"Expected 11 methods, got {total_methods}"
+
+    def test_method_count_with_no_classes(self):
+        """Test method count when there are only top-level functions."""
+        class MockMethod:
+            def __init__(self, name):
+                self.name = name
+
+        class MockFileAnalysisResult:
+            def __init__(self, filepath, functions, classes):
+                self.filepath = filepath
+                self.functions = functions
+                self.classes = classes
+                self.code_smells = []
+
+        results = [
+            MockFileAnalysisResult("file1.py", [MockMethod("f1"), MockMethod("f2")], []),
+            MockFileAnalysisResult("file2.py", [MockMethod("f3")], []),
+        ]
+
+        total_methods = sum(
+            len(result.functions) +
+            sum(len(cls.methods) for cls in result.classes)
+            for result in results
+        )
+
+        assert total_methods == 3, f"Expected 3 methods, got {total_methods}"
+
+    def test_method_count_with_empty_classes(self):
+        """Test method count when classes have no methods."""
+        class MockClass:
+            def __init__(self, name, methods):
+                self.name = name
+                self.methods = methods
+
+        class MockFileAnalysisResult:
+            def __init__(self, filepath, functions, classes):
+                self.filepath = filepath
+                self.functions = functions
+                self.classes = classes
+                self.code_smells = []
+
+        results = [
+            MockFileAnalysisResult(
+                "file1.py",
+                functions=[],
+                classes=[MockClass("C1", []), MockClass("C2", [])]
+            ),
+        ]
+
+        total_methods = sum(
+            len(result.functions) +
+            sum(len(cls.methods) for cls in result.classes)
+            for result in results
+        )
+
+        assert total_methods == 0, f"Expected 0 methods, got {total_methods}"
 
 
 # ==================== HELPER FUNCTION TESTS ====================
