@@ -11,6 +11,61 @@ from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterator, List, Optional, Set
 
 
+class ASTValidation:
+    """
+    Common AST node validation utilities.
+
+    Provides reusable validation checks to reduce duplication across analyzers.
+    """
+
+    @staticmethod
+    def has_children(node: Any) -> bool:
+        """
+        Check if node has children attribute.
+
+        Args:
+            node: AST node to check
+
+        Returns:
+            True if node has children, False otherwise
+        """
+        return node is not None and hasattr(node, "children")
+
+    @staticmethod
+    def is_valid_node(node: Any) -> bool:
+        """
+        Check if node is valid (not None and has required attributes).
+
+        Args:
+            node: AST node to check
+
+        Returns:
+            True if node is valid, False otherwise
+        """
+        return node is not None and hasattr(node, "type")
+
+    @staticmethod
+    def validate_analyzer_config(config: Any, required_fields: Set[str]) -> bool:
+        """
+        Validate analyzer configuration has required fields.
+
+        Args:
+            config: Configuration object to validate
+            required_fields: Set of field names that must be present
+
+        Returns:
+            True if all required fields present, False otherwise
+        """
+        if config is None:
+            return False
+
+        for field in required_fields:
+            if not hasattr(config, field):
+                return False
+
+        return True
+
+
 class NodeTypeMatcher:
     """
     Utility for type-safe node type checking in AST traversal.
@@ -194,6 +249,62 @@ class TreeWalker:
             if NodeTypeMatcher.is_type(child, node_type):
                 return child
         return None
+
+    @staticmethod
+    def find_all_children(node: Any, node_types: Set[str]) -> List[Any]:
+        """
+        Find all direct children matching any of the given types.
+
+        Only searches immediate children, not descendants.
+
+        Args:
+            node: Parent node to search
+            node_types: Set of types to find
+
+        Returns:
+            List of matching child nodes
+
+        Example:
+            >>> # Find all modifiers
+            >>> modifiers = TreeWalker.find_all_children(node, {"public", "static", "abstract"})
+        """
+        if node is None:
+            return []
+
+        children = getattr(node, "children", [])
+        return [child for child in children if NodeTypeMatcher.is_any_of(child, node_types)]
+
+    @staticmethod
+    def iterate_children_with_type(
+        node: Any,
+        get_node_type_fn: Callable[[Any], str]
+    ) -> Iterator[tuple[Any, str]]:
+        """
+        Iterate through children, yielding (child, child_type) tuples.
+
+        Reduces duplication of the common pattern:
+            for child in get_node_children(node):
+                child_type = get_node_type(child)
+                ...
+
+        Args:
+            node: Parent node
+            get_node_type_fn: Function to get node type (e.g., analyzer.get_node_type)
+
+        Yields:
+            Tuples of (child_node, child_type_string)
+
+        Example:
+            >>> for child, child_type in TreeWalker.iterate_children_with_type(node, analyzer.get_node_type):
+            >>>     if child_type == "identifier":
+            >>>         process_identifier(child)
+        """
+        if node is None:
+            return
+
+        children = getattr(node, "children", [])
+        for child in children:
+            yield child, get_node_type_fn(child)
 
 
 class ModifierExtractor:

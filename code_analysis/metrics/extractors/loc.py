@@ -28,6 +28,7 @@ class _LineTypeCounter:
         self.blank = 0
         self.comment = 0
         self.sloc = 0
+        self.inline_comments = 0  # Lines with end-of-line comments
         self.in_block_comment = False
         self.docstring_quote_style: Optional[str] = None
 
@@ -66,11 +67,23 @@ class _LineTypeCounter:
         if self._is_python_docstring_start(stripped):
             return
 
-        # Source line
+        # Source line (contains code)
         self.sloc += 1
 
+        # Check for inline/end-of-line comments (code # comment or code // comment)
+        if self._has_inline_comment(stripped):
+            self.inline_comments += 1
+
     def _is_c_style_block_comment(self, stripped: str) -> bool:
-        """Check if line is inside a C-style block comment."""
+        """
+        Check if line is inside a C-style block comment.
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line is part of an active block comment
+        """
         if self.in_block_comment and self.docstring_quote_style is None:
             self.comment += 1
             if "*/" in stripped or '"""' in stripped or "'''" in stripped:
@@ -79,7 +92,15 @@ class _LineTypeCounter:
         return False
 
     def _is_python_docstring(self, stripped: str) -> bool:
-        """Check if line is inside a Python docstring."""
+        """
+        Check if line is inside a Python docstring.
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line is part of an active docstring
+        """
         if self.in_block_comment and self.docstring_quote_style is not None:
             self.comment += 1
             # Check if this line closes the docstring with matching quotes
@@ -90,11 +111,58 @@ class _LineTypeCounter:
         return False
 
     def _is_single_line_comment(self, stripped: str) -> bool:
-        """Check if line is a single-line comment."""
+        """
+        Check if line is a single-line comment (// or #).
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line starts with comment marker
+        """
         return stripped.startswith("//") or stripped.startswith("#")
 
+    def _has_inline_comment(self, stripped: str) -> bool:
+        """
+        Check if line has an inline/end-of-line comment.
+
+        Detects comments that appear after code on the same line.
+        Examples:
+            - Python/Ruby: `code # comment`
+            - C-style: `code // comment`
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line contains inline comment after code
+
+        Note:
+            This is a heuristic check that may have false positives with # or //
+            inside strings. More sophisticated parsing would require language-
+            specific AST analysis.
+        """
+        # Simple heuristic: look for comment markers not at the start
+        # This will have false positives for # in strings, but provides
+        # a reasonable estimate for inline comments
+        if " #" in stripped or "\t#" in stripped:
+            # Ruby/Python style inline comment
+            return True
+        if " //" in stripped or "\t//" in stripped:
+            # C-style inline comment
+            return True
+        return False
+
     def _is_c_style_block_start(self, stripped: str) -> bool:
-        """Check if line starts a C-style block comment."""
+        """
+        Check if line starts a C-style block comment (/* ... */).
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line begins a block comment
+        """
         if "/*" in stripped:
             self.comment += 1
             if "*/" not in stripped:
@@ -103,7 +171,15 @@ class _LineTypeCounter:
         return False
 
     def _is_python_docstring_start(self, stripped: str) -> bool:
-        """Check if line starts a Python docstring."""
+        """
+        Check if line starts a Python docstring (''' or \"\"\").
+
+        Args:
+            stripped: Stripped line of code
+
+        Returns:
+            True if line begins a docstring
+        """
         if stripped.startswith('"""') or stripped.startswith("'''"):
             self.comment += 1
             # Determine quote style
@@ -134,6 +210,7 @@ class _LineTypeCounter:
             "loc": total,
             "sloc": self.sloc,
             "comment_lines": self.comment,
+            "inline_comments": self.inline_comments,
             "blank_lines": self.blank,
             "total_lines": total,  # Backward compatibility
         }

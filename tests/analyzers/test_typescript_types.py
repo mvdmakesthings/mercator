@@ -8,7 +8,7 @@ TypeScript type information from Tree-sitter AST nodes.
 import pytest
 
 from code_analysis.analyzers.typescript import TypeScriptAnalyzer
-from code_analysis.analyzers.typescript_types import TypeScriptTypeExtractor
+from code_analysis.analyzers.type_parsers import TypeScriptTypeExtractor
 
 
 class TestTypeScriptTypeExtractor:

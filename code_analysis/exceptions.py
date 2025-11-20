@@ -128,6 +128,9 @@ class FileAnalysisError(AnalysisError):
         try:
             analyze_file(path)
         except Exception as e:
+            # JUSTIFICATION: FileAnalysisError intentionally wraps ANY exception type
+            # to preserve original error while adding file context. This is a
+            # wrapper pattern, not an error handler.
             raise FileAnalysisError(path, e)
     """
 

@@ -37,14 +37,50 @@ from code_analysis.metrics.extractors import (
     TestQualityExtractor,
     TypeSafetyExtractor,
 )
-from code_analysis.metrics.extractors.maintainability_index import (
-    MaintainabilityIndexExtractor,
-)
 
 logger = logging.getLogger(__name__)
 
-# Track registration state to avoid double registration
-_EXTRACTORS_REGISTERED = False
+
+class _RegistrationManager:
+    """
+    Manages the singleton registration state for metric extractors.
+
+    This class-based singleton eliminates the need for global statements
+    while maintaining the same singleton pattern behavior. It tracks whether
+    default extractors have been registered to avoid duplicate registrations.
+    """
+
+    _extractors_registered: bool = False
+
+    @classmethod
+    def is_registered(cls) -> bool:
+        """
+        Check if default extractors have been registered.
+
+        Returns:
+            True if extractors are registered, False otherwise.
+        """
+        return cls._extractors_registered
+
+    @classmethod
+    def set_registered(cls, value: bool) -> None:
+        """
+        Set the registration state.
+
+        Args:
+            value: True to mark as registered, False to mark as not registered.
+        """
+        cls._extractors_registered = value
+
+    @classmethod
+    def reset(cls) -> None:
+        """
+        Reset the registration state flag.
+
+        This is primarily for testing purposes to allow re-registration
+        after clearing the registry.
+        """
+        cls._extractors_registered = False
 
 
 def register_default_extractors(force: bool = False) -> None:
@@ -67,12 +103,7 @@ def register_default_extractors(force: bool = False) -> None:
         This function is idempotent - calling it multiple times without `force=True`
         will not register extractors twice.
     """
-    # JUSTIFICATION: Global state required for singleton registry pattern.
-    # This flag prevents duplicate registrations across module imports.
-    # See CLAUDE.md section "Understanding Dead Code Warnings" for details.
-    global _EXTRACTORS_REGISTERED
-
-    if _EXTRACTORS_REGISTERED and not force:
+    if _RegistrationManager.is_registered() and not force:
         logger.debug("Extractors already registered, skipping registration")
         return
 
@@ -92,9 +123,6 @@ def register_default_extractors(force: bool = False) -> None:
         CognitiveComplexityExtractor(),
         NestingDepthExtractor(),
         HalsteadExtractor(),
-
-        # Composite maintainability metric (depends on cyclomatic_complexity)
-        MaintainabilityIndexExtractor(),
 
         # Method-level metrics
         MethodLengthExtractor(),
@@ -155,7 +183,7 @@ def register_default_extractors(force: bool = False) -> None:
             )
             raise
 
-    _EXTRACTORS_REGISTERED = True
+    _RegistrationManager.set_registered(True)
     logger.info(f"Successfully registered {registered_count} metric extractors")
 
 
@@ -166,7 +194,7 @@ def is_registered() -> bool:
     Returns:
         True if extractors are registered, False otherwise.
     """
-    return _EXTRACTORS_REGISTERED
+    return _RegistrationManager.is_registered()
 
 
 def reset_registration_state() -> None:
@@ -176,7 +204,4 @@ def reset_registration_state() -> None:
     This is primarily for testing purposes to allow re-registration
     after clearing the registry.
     """
-    # JUSTIFICATION: Global state modification needed for test isolation.
-    # Allows tests to re-register extractors without affecting other tests.
-    global _EXTRACTORS_REGISTERED
-    _EXTRACTORS_REGISTERED = False
+    _RegistrationManager.reset()

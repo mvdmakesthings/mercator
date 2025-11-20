@@ -50,4 +50,5 @@ analysis_results/
 analysis_output/
 
 .osv_cache/
+.registry_cache/
 .mypy_cache/

@@ -27,23 +27,20 @@
       "max": 50,
       "type": "percentage",
       "severity": {
-        "warning": [5, 60],
-        "high": [2, 70],
-        "critical": [0, 80]
+        "warning": [
+          5,
+          60
+        ],
+        "high": [
+          2,
+          70
+        ],
+        "critical": [
+          0,
+          80
+        ]
       },
       "description": "Comment density - flexible requirements"
-    },
-    "maintainability_index": {
-      "min": 60,
-      "max": 100,
-      "type": "average",
-      "severity": {
-        "warning": 50,
-        "high": 40,
-        "critical": 20
-      },
-      "higherIsBetter": true,
-      "description": "Maintainability index - accepts lower quality code"
     },
     "avg_cbo": {
       "min": 0,
@@ -83,7 +80,6 @@
     "avg_cyclomatic_complexity": 7,
     "avg_method_length": 5,
     "comment_density": 3,
-    "maintainability_index": 8,
     "avg_cbo": 6,
     "duplication_ratio": 6,
     "dead_methods": 5

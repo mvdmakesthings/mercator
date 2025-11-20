@@ -876,7 +876,12 @@ class SecretDetectionExtractor:
             logger.debug("Gitleaks CLI not found - skipping Gitleaks scan")
         except subprocess.TimeoutExpired:
             logger.warning(f"Gitleaks scan timed out for {file_path}")
-        except Exception as e:
+        except (OSError, ValueError, subprocess.CalledProcessError) as e:
+            # Specific exceptions from Gitleaks execution:
+            # - OSError: Permission errors, file system issues
+            # - ValueError: Invalid data or parsing errors
+            # - CalledProcessError: Gitleaks execution errors
+            # Graceful degradation: return empty results, analysis continues without secrets scan
             logger.debug(f"Gitleaks scan failed for {file_path}: {e}")
 
         return []

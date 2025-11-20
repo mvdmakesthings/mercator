@@ -198,18 +198,6 @@
       },
       "description": "The estimated effort required to implement or maintain the code, based on Halstead metrics."
     },
-    "maintainability_index": {
-      "min": 50,
-      "max": 100,
-      "type": "average",
-      "severity": {
-        "warning": 35,
-        "high": 25,
-        "critical": 15
-      },
-      "higherIsBetter": true,
-      "description": "A composite index indicating how maintainable the code is, with higher values being better. Note: Thresholds adjusted for modern Python code, as the original formula (1992) penalizes type hints and descriptive naming."
-    },
     "avg_nesting_depth": {
       "min": 0,
       "max": 3,
@@ -265,17 +253,6 @@
       },
       "description": "The average number of public methods, fields, and properties per class (API surface area)."
     },
-    "code_churn": {
-      "min": 0,
-      "max": 10,
-      "type": "percentage",
-      "severity": {
-        "warning": 10,
-        "high": 20,
-        "critical": 40
-      },
-      "description": "The percentage of code that has changed recently, indicating code volatility."
-    },
     "total_api_surface_area": {
       "min": 10,
       "max": 100,
@@ -298,17 +275,6 @@
       },
       "description": "The highest coupling between objects (CBO) value found in any class."
     },
-    "lines_added": {
-      "min": 0,
-      "max": 200,
-      "type": "total",
-      "severity": {
-        "warning": 200,
-        "high": 500,
-        "critical": 1000
-      },
-      "description": "The total number of lines of code added in a given time period."
-    },
     "comment_lines": {
       "min": 20,
       "max": 100,
@@ -320,6 +286,18 @@
       },
       "higherIsBetter": true,
       "description": "The total number of lines that are comments in the codebase."
+    },
+    "inline_comments": {
+      "min": 10,
+      "max": 500,
+      "type": "total",
+      "severity": {
+        "warning": 5,
+        "high": 2,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "The total number of lines with end-of-line comments (code # comment or code // comment)."
     },
     "total_lines": {
       "min": 100,
@@ -534,6 +512,42 @@
       "higherIsBetter": false,
       "description": "Number of public classes and methods without documentation"
     },
+    "documented_items": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of classes and functions with any documentation (informational metric)"
+    },
+    "undocumented_items": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 20,
+        "high": 50,
+        "critical": 100
+      },
+      "higherIsBetter": false,
+      "description": "Count of classes and functions without any documentation"
+    },
+    "total_items": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": false,
+      "description": "Total count of analyzable items (classes + functions) in the codebase (informational metric)"
+    },
     "type_coverage_overall": {
       "min": 80,
       "max": 100,
@@ -630,6 +644,42 @@
       "higherIsBetter": true,
       "description": "Percentage of string formatting using f-strings (Python) or template literals (JavaScript/TypeScript), indicating use of modern, readable string formatting"
     },
+    "short_identifier_count": {
+      "min": 0,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 15,
+        "high": 25,
+        "critical": 40
+      },
+      "higherIsBetter": false,
+      "description": "Count of identifiers shorter than 3 characters (excluding i, j, k loop variables), indicating poor naming practices"
+    },
+    "long_identifier_count": {
+      "min": 0,
+      "max": 5,
+      "type": "total",
+      "severity": {
+        "warning": 10,
+        "high": 20,
+        "critical": 30
+      },
+      "higherIsBetter": false,
+      "description": "Count of identifiers longer than 30 characters, indicating overly verbose naming"
+    },
+    "total_identifiers_analyzed": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": false,
+      "description": "Total count of identifiers analyzed for quality metrics (informational metric)"
+    },
     "async_functions": {
       "min": 0,
       "max": 9999,
@@ -689,6 +739,54 @@
       },
       "higherIsBetter": true,
       "description": "Count of with statements, indicating proper resource management patterns"
+    },
+    "list_comprehensions": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of list comprehension expressions, indicating Pythonic iteration and transformation patterns"
+    },
+    "dict_comprehensions": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of dictionary comprehension expressions, indicating Pythonic dictionary construction"
+    },
+    "set_comprehensions": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of set comprehension expressions, indicating Pythonic set construction"
+    },
+    "generator_expressions": {
+      "min": 0,
+      "max": 9999,
+      "type": "total",
+      "severity": {
+        "warning": 0,
+        "high": 0,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of generator expressions, indicating memory-efficient iteration patterns"
     },
     "total_comprehensions": {
       "min": 0,
@@ -821,6 +919,30 @@
       },
       "higherIsBetter": true,
       "description": "Count of endless method definitions (Ruby 3.0+), indicating use of concise method syntax"
+    },
+    "modern_pattern_diversity": {
+      "min": 3,
+      "max": 10,
+      "type": "total",
+      "severity": {
+        "warning": 2,
+        "high": 1,
+        "critical": 0
+      },
+      "higherIsBetter": true,
+      "description": "Count of distinct modern pattern types used (comprehensions, async, dataclass, etc.), indicating breadth of modern feature adoption"
+    },
+    "modern_vs_legacy_ratio": {
+      "min": 50,
+      "max": 100,
+      "type": "percentage",
+      "severity": {
+        "warning": 40,
+        "high": 25,
+        "critical": 10
+      },
+      "higherIsBetter": true,
+      "description": "Ratio of modern pattern usage vs legacy alternatives, indicating migration progress to modern idioms"
     },
     "modernization_score": {
       "min": 70,
@@ -966,6 +1088,18 @@
       "higherIsBetter": false,
       "description": "Number of Ruby (RubyGems) package dependencies"
     },
+    "avg_dependency_age_months": {
+      "min": 0,
+      "max": 12,
+      "type": "average",
+      "severity": {
+        "warning": 18,
+        "high": 24,
+        "critical": 36
+      },
+      "higherIsBetter": false,
+      "description": "Average age of dependencies in months since their release date. Older dependencies may have known vulnerabilities or lack modern features. Ideal: <12 months, Warning: >18 months, Critical: >36 months."
+    },
     "total_secrets_found": {
       "min": 0,
       "max": 0,
@@ -1073,42 +1207,6 @@
       },
       "higherIsBetter": false,
       "description": "Number of tests with more than 5 assertions (should be split into multiple focused tests)"
-    },
-    "test_empty_catch": {
-      "min": 0,
-      "max": 0,
-      "type": "total",
-      "severity": {
-        "warning": 1,
-        "high": 3,
-        "critical": 5
-      },
-      "higherIsBetter": false,
-      "description": "Number of tests with empty exception handlers (swallowing errors, hiding failures)"
-    },
-    "test_sleep_statements": {
-      "min": 0,
-      "max": 0,
-      "type": "total",
-      "severity": {
-        "warning": 2,
-        "high": 5,
-        "critical": 10
-      },
-      "higherIsBetter": false,
-      "description": "Number of tests using sleep/wait statements (slow, flaky tests - use mocks/stubs instead)"
-    },
-    "test_conditional_logic": {
-      "min": 0,
-      "max": 0,
-      "type": "total",
-      "severity": {
-        "warning": 2,
-        "high": 5,
-        "critical": 10
-      },
-      "higherIsBetter": false,
-      "description": "Number of tests with conditional logic (if/else statements reduce test determinism)"
     },
     "sqale_debt_minutes": {
       "min": 0,
@@ -1307,13 +1405,11 @@
     "halstead_volume": 1,
     "halstead_difficulty": 1,
     "halstead_effort": 2,
-    "maintainability_index": 10,
     "avg_nesting_depth": 7,
     "dead_methods": 9,
     "percent_dead_methods": 9,
     "duplication_ratio": 9,
     "api_surface_area_per_class": 6,
-    "code_churn": 5,
     "max_cbo": 8,
     "max_fan_in": 6,
     "avg_fan_in": 5,
@@ -1359,15 +1455,13 @@
     "python_dependencies": 1,
     "javascript_dependencies": 1,
     "ruby_dependencies": 1,
+    "avg_dependency_age_months": 5,
     "total_secrets_found": 10,
     "critical_secrets": 10,
     "high_confidence_secrets": 8,
     "avg_assertions_per_test": 6,
     "tests_without_assertions": 8,
     "tests_with_excessive_assertions": 4,
-    "test_empty_catch": 5,
-    "test_sleep_statements": 6,
-    "test_conditional_logic": 5,
     "sqale_debt_minutes": 8,
     "sqale_debt_ratio": 10,
     "file_churn_6months": 7,

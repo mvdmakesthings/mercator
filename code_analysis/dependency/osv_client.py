@@ -350,7 +350,20 @@ class OSVClient:
         return vulnerabilities
 
     def _parse_severity(self, vuln_data: Dict[str, Any]) -> VulnerabilitySeverity:
-        """Parse severity from OSV vulnerability data."""
+        """
+        Parse severity level from OSV vulnerability data.
+
+        Checks multiple fields in order of preference:
+        1. severity field with CVSS v3 score
+        2. database_specific.severity
+        3. ecosystem_specific.severity
+
+        Args:
+            vuln_data: Raw vulnerability data from OSV API
+
+        Returns:
+            VulnerabilitySeverity enum value (CRITICAL, HIGH, MEDIUM, LOW, or UNKNOWN)
+        """
         # Check severity field (newer OSV format)
         severity_list = vuln_data.get("severity", [])
         if severity_list:
@@ -393,7 +406,21 @@ class OSVClient:
         return VulnerabilitySeverity.UNKNOWN
 
     def _score_to_severity(self, cvss_score: float) -> VulnerabilitySeverity:
-        """Convert CVSS score to severity level."""
+        """
+        Convert numeric CVSS score to severity level.
+
+        Uses standard CVSS v3 severity ranges:
+        - 9.0-10.0: CRITICAL
+        - 7.0-8.9: HIGH
+        - 4.0-6.9: MEDIUM
+        - 0.1-3.9: LOW
+
+        Args:
+            cvss_score: CVSS score (0.0-10.0)
+
+        Returns:
+            VulnerabilitySeverity enum value
+        """
         if cvss_score >= 9.0:
             return VulnerabilitySeverity.CRITICAL
         elif cvss_score >= 7.0:
@@ -405,7 +432,17 @@ class OSVClient:
         return VulnerabilitySeverity.UNKNOWN
 
     def _extract_fix_versions(self, vuln_data: Dict[str, Any]) -> List[str]:
-        """Extract versions that fix the vulnerability."""
+        """
+        Extract package versions that fix the vulnerability.
+
+        Parses the 'affected' field to find 'fixed' events in version ranges.
+
+        Args:
+            vuln_data: Raw vulnerability data from OSV API
+
+        Returns:
+            List of version strings that include the fix (e.g., ["1.2.3", "2.0.0"])
+        """
         fix_versions = []
 
         for affected in vuln_data.get("affected", []):
@@ -417,7 +454,17 @@ class OSVClient:
         return fix_versions
 
     def _extract_cwe(self, vuln_data: Dict[str, Any]) -> List[str]:
-        """Extract CWE IDs from vulnerability data."""
+        """
+        Extract CWE (Common Weakness Enumeration) IDs from vulnerability data.
+
+        Checks database_specific.cwe_ids and parses reference URLs for CWE patterns.
+
+        Args:
+            vuln_data: Raw vulnerability data from OSV API
+
+        Returns:
+            List of CWE IDs (e.g., ["CWE-79", "CWE-89"])
+        """
         # OSV doesn't have a standard CWE field, but some databases include it
         db_specific = vuln_data.get("database_specific", {})
         if "cwe_ids" in db_specific:
@@ -439,7 +486,15 @@ class OSVClient:
         return cwe_ids
 
     def _extract_cvss_score(self, vuln_data: Dict[str, Any]) -> Optional[float]:
-        """Extract CVSS score from vulnerability data."""
+        """
+        Extract numeric CVSS v3 score from vulnerability data.
+
+        Args:
+            vuln_data: Raw vulnerability data from OSV API
+
+        Returns:
+            CVSS score as float (0.0-10.0) or None if not available
+        """
         severity_list = vuln_data.get("severity", [])
         for severity_entry in severity_list:
             if severity_entry.get("type", "").upper() == "CVSS_V3":
@@ -454,7 +509,15 @@ class OSVClient:
         return None
 
     def _parse_timestamp(self, timestamp_str: Optional[str]) -> Optional[datetime]:
-        """Parse ISO 8601 timestamp string to datetime."""
+        """
+        Parse ISO 8601 timestamp string to datetime object.
+
+        Args:
+            timestamp_str: ISO 8601 formatted timestamp (e.g., "2022-04-13T03:04:39.780694Z")
+
+        Returns:
+            datetime object or None if parsing fails or input is None
+        """
         if not timestamp_str:
             return None
 
@@ -465,14 +528,34 @@ class OSVClient:
             return None
 
     def _get_cache_key(self, package_name: str, version: str, ecosystem: str) -> str:
-        """Generate cache key for a package query."""
+        """
+        Generate SHA-256 hash cache key for a package query.
+
+        Args:
+            package_name: Package name
+            version: Package version
+            ecosystem: Package ecosystem (e.g., "PyPI", "npm")
+
+        Returns:
+            SHA-256 hex digest string used as cache filename
+        """
         key_str = f"{package_name}:{version}:{ecosystem}"
         return hashlib.sha256(key_str.encode()).hexdigest()
 
     def _get_cached_result(
         self, package_name: str, version: str, ecosystem: str
     ) -> Optional[List[Vulnerability]]:
-        """Retrieve cached result if available and not expired."""
+        """
+        Retrieve cached vulnerability query result if available and not expired.
+
+        Args:
+            package_name: Package name
+            version: Package version
+            ecosystem: Package ecosystem
+
+        Returns:
+            List of cached Vulnerability objects or None if cache miss/expired
+        """
         cache_key = self._get_cache_key(package_name, version, ecosystem)
         cache_file = self.cache_dir / f"{cache_key}.json"
 
@@ -523,7 +606,15 @@ class OSVClient:
         ecosystem: str,
         vulnerabilities: List[Vulnerability],
     ) -> None:
-        """Cache query result."""
+        """
+        Cache vulnerability query result to disk.
+
+        Args:
+            package_name: Package name
+            version: Package version
+            ecosystem: Package ecosystem
+            vulnerabilities: List of Vulnerability objects to cache
+        """
         cache_key = self._get_cache_key(package_name, version, ecosystem)
         cache_file = self.cache_dir / f"{cache_key}.json"
 

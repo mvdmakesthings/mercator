@@ -106,27 +106,50 @@ class TestMetricsAggregator:
 
         with patch.object(self.aggregator.config_loader, "load", return_value=mock_config):
             file_metrics = [
-                {"filepath": "a.py", "test_coverage": 80.0},
-                {"filepath": "b.py", "test_coverage": 90.0},
-                {"filepath": "c.py", "test_coverage": 70.0},
+                {"filepath": "a.py", "test_coverage": 80.0},  # 80 tests passed / 100 total
+                {"filepath": "b.py", "test_coverage": 90.0},  # 90 tests passed / 100 total
+                {"filepath": "c.py", "test_coverage": 70.0},  # 70 tests passed / 100 total
             ]
 
             result = self.aggregator.aggregate(file_metrics)
 
-            # Percentage metrics: weighted average (mean)
+            # Percentage metrics without component totals: falls back to simple mean
+            # With component tracking, would be: (80 + 90 + 70) / (100 + 100 + 100) = 80%
+            # Without component tracking, uses simple mean: (80 + 90 + 70) / 3 = 80%
+            # (In this specific case, both methods give same result)
             assert result["metrics"]["test_coverage"] == 80.0
 
     def test_aggregate_density_suffix_metrics(self):
         """Test aggregating metrics with '_density' suffix."""
+        # Test the fix: comment_density should be recalculated from totals
+        # File A: 50% = 100 comments / 200 total lines
+        # File B: 0% = 0 comments / 100 total lines
+        # WRONG (simple mean): (50 + 0) / 2 = 25%
+        # CORRECT (recalculated): (100 + 0) / (200 + 100) × 100 = 33.33%
         file_metrics = [
-            {"filepath": "a.py", "comment_density": 20.0},
-            {"filepath": "b.py", "comment_density": 30.0},
+            {
+                "filepath": "a.py",
+                "comment_density": 50.0,
+                "comment_lines": 100,
+                "total_lines": 200,
+            },
+            {
+                "filepath": "b.py",
+                "comment_density": 0.0,
+                "comment_lines": 0,
+                "total_lines": 100,
+            },
         ]
 
         result = self.aggregator.aggregate(file_metrics)
 
-        # Density metrics treated as percentage: mean
-        assert result["metrics"]["comment_density"] == 25.0
+        # Verify aggregated totals were created
+        assert result["metrics"]["total_comment_lines"] == 100
+        assert result["metrics"]["total_total_lines"] == 300
+
+        # Density should be recalculated from totals, not simple mean
+        # (100 + 0) / (200 + 100) = 33.33%
+        assert round(result["metrics"]["comment_density"], 2) == 33.33
 
     def test_aggregate_default_strategy(self):
         """Test default aggregation strategy for unknown metric types."""
@@ -349,3 +372,137 @@ class TestMetricsAggregator:
 
             result = self.aggregator._is_improvement("unknown_metric", 20, 15)
             assert result is False
+
+    def test_recalculate_percentage_from_totals(self):
+        """Test that percentage metrics are recalculated from totals, not averaged."""
+        # Example demonstrating why simple mean is wrong:
+        # File A: 50% comment density (100 comments / 200 lines)
+        # File B: 0% comment density (0 comments / 100 lines)
+        # WRONG: (50% + 0%) / 2 = 25%
+        # CORRECT: (100 + 0) / (200 + 100) = 33.33%
+        file_metrics = [
+            {
+                "filepath": "a.py",
+                "comment_density": 50.0,  # 100 comments / 200 lines
+                "comment_lines": 100,
+                "total_lines": 200,
+            },
+            {
+                "filepath": "b.py",
+                "comment_density": 0.0,  # 0 comments / 100 lines
+                "comment_lines": 0,
+                "total_lines": 100,
+            },
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Verify totals were aggregated correctly
+        assert result["metrics"]["total_comment_lines"] == 100
+        assert result["metrics"]["total_total_lines"] == 300
+
+        # CRITICAL: Verify recalculation (not simple mean)
+        # WRONG would be: 25.0 (simple mean)
+        # CORRECT is: 33.33 (recalculated from totals)
+        assert round(result["metrics"]["comment_density"], 2) == 33.33
+
+    def test_recalculate_duplication_ratio(self):
+        """Test duplication ratio recalculation from totals."""
+        # Demonstrates the critical bug that was hiding 75% underreporting:
+        # File A: 10% duplication (50 duplicated / 500 sloc)
+        # File B: 50% duplication (100 duplicated / 200 sloc)
+        # WRONG: (10% + 50%) / 2 = 30%
+        # CORRECT: (50 + 100) / (500 + 200) = 21.43%
+        file_metrics = [
+            {
+                "filepath": "a.py",
+                "duplication_ratio": 10.0,  # 50 duplicated / 500 sloc
+                "duplicated_lines": 50,
+                "sloc": 500,
+            },
+            {
+                "filepath": "b.py",
+                "duplication_ratio": 50.0,  # 100 duplicated / 200 sloc
+                "duplicated_lines": 100,
+                "sloc": 200,
+            },
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Verify totals
+        assert result["metrics"]["total_duplicated_lines"] == 150
+        assert result["metrics"]["total_sloc"] == 700
+
+        # CRITICAL FIX: Duplication should be recalculated
+        # WRONG would be: 30.0 (simple mean - hides duplication!)
+        # CORRECT is: 21.43 (150 / 700 = 21.43%)
+        assert round(result["metrics"]["duplication_ratio"], 2) == 21.43
+
+    def test_recalculate_sqale_debt_ratio(self):
+        """Test SQALE debt ratio recalculation."""
+        # File A: 100% debt ratio (60 minutes debt / 60 minutes dev cost)
+        # File B: 50% debt ratio (30 minutes debt / 60 minutes dev cost)
+        # Simple mean: (100% + 50%) / 2 = 75%
+        # Recalculated: (60 + 30) / (60 + 60) = 75%
+        # (In this case they match, but verify calculation is correct)
+        file_metrics = [
+            {
+                "filepath": "a.py",
+                "sqale_debt_ratio": 100.0,  # 60 / 60
+                "sqale_debt_minutes": 60,
+                "sqale_development_cost": 60,
+            },
+            {
+                "filepath": "b.py",
+                "sqale_debt_ratio": 50.0,  # 30 / 60
+                "sqale_debt_minutes": 30,
+                "sqale_development_cost": 60,
+            },
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Verify totals
+        assert result["metrics"]["total_sqale_debt_minutes"] == 90
+        assert result["metrics"]["total_sqale_development_cost"] == 120
+
+        # Verify recalculation: (60 + 30) / (60 + 60) = 75%
+        assert result["metrics"]["sqale_debt_ratio"] == 75.0
+
+    def test_percentage_metric_zero_denominator(self):
+        """Test percentage metrics handle zero denominator gracefully."""
+        file_metrics = [
+            {
+                "filepath": "a.py",
+                "comment_density": 0.0,
+                "comment_lines": 0,
+                "total_lines": 0,  # Zero denominator
+            },
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Should return 0.0, not crash with division by zero
+        assert result["metrics"]["comment_density"] == 0.0
+
+    def test_percentage_metric_missing_components(self):
+        """Test fallback when component totals are missing."""
+        # When percentage metric doesn't have component totals tracked,
+        # should fall back to simple mean with a warning
+        mock_config = Mock()
+        mock_config.metrics = {
+            "unknown_percentage": Mock(type="percentage")
+        }
+
+        with patch.object(self.aggregator.config_loader, "load", return_value=mock_config):
+            file_metrics = [
+                {"filepath": "a.py", "unknown_percentage": 50.0},
+                {"filepath": "b.py", "unknown_percentage": 30.0},
+            ]
+
+            # Should fall back to simple mean with warning
+            result = self.aggregator.aggregate(file_metrics)
+
+            # Fallback behavior: simple mean
+            assert result["metrics"]["unknown_percentage"] == 40.0

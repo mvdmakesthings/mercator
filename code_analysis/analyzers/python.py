@@ -2,14 +2,17 @@
 Analyzer for Python source files.
 """
 
+from __future__ import annotations
+
 from typing import Any, List, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer
-from code_analysis.analyzers.python_docstring_parser import PythonDocstringParser
+from code_analysis.analyzers.doc_parsers import PythonDocstringParser
 from code_analysis.analyzers.utils import (
     ClassExtractionConfig,
     ClassInfoBuilder,
     FieldExtractor,
+    TreeWalker,
 )
 from code_analysis.models import (
     AnyDocumentation,
@@ -46,9 +49,19 @@ class PythonClassInfoBuilder(ClassInfoBuilder):
 
     def _extract_field(self, field_node: Any, siblings: List[Any], idx: int) -> Optional[FieldInfo]:
         """
-        Extract field from expression_statement nodes that contain assignments.
+        Extract class-level field from expression_statement containing an assignment.
 
-        In Python, class-level variables are assigned in expression_statement nodes.
+        Python class-level variables are defined via assignment statements in the class body.
+        This method checks if an expression_statement contains an assignment and extracts
+        the field name and documentation.
+
+        Args:
+            field_node: AST node representing an expression_statement
+            siblings: Sibling nodes for documentation extraction
+            idx: Index of this node among siblings
+
+        Returns:
+            FieldInfo object if assignment found, None otherwise
         """
         # Check if this expression_statement contains an assignment
         if field_node.children and self.analyzer.get_node_type(field_node.children[0]) == "assignment":
@@ -93,15 +106,30 @@ class PythonAnalyzer(BaseAnalyzer):
                     classes.append(class_info)
         return classes
 
-    def extract_class_info(self, node, siblings, idx) -> Optional[ClassInfo]:
+    def extract_class_info(self, node: Any, siblings: List[Any], idx: int) -> Optional[ClassInfo]:
         """
         Extract class information from a class definition node.
 
         Uses ClassInfoBuilder with Python-specific configuration and post-processing
-        for __init__ field extraction.
+        to extract fields from __init__ method (self.field assignments).
+
+        Args:
+            node: The class_definition AST node
+            siblings: Sibling nodes for context
+            idx: Index of this node among siblings
+
+        Returns:
+            ClassInfo object with all class members, or None if extraction fails
         """
         def post_process_method(method, fields, member_node):
-            """Extract fields from __init__ method."""
+            """
+            Extract instance fields from __init__ method's self assignments.
+
+            Args:
+                method: The extracted FunctionInfo for the method
+                fields: List to append extracted fields to (modified in-place)
+                member_node: AST node for the method definition
+            """
             if method.name == "__init__":
                 init_fields = self.extract_fields_from_init(member_node)
                 fields.extend(init_fields)
@@ -121,20 +149,34 @@ class PythonAnalyzer(BaseAnalyzer):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
 
-    def extract_function_info(self, node, siblings, idx) -> FunctionInfo:
+    def extract_function_info(self, node: Any, siblings: List[Any], idx: int) -> FunctionInfo:
         """
         Extract function information from a function definition node.
+
+        Extracts name, parameters, return type annotation, and documentation.
+        Merges type annotations from function signature with parsed docstring types.
+
+        Args:
+            node: The function_definition AST node
+            siblings: Sibling nodes for documentation extraction
+            idx: Index of this node among siblings
+
+        Returns:
+            FunctionInfo object with complete function metadata
         """
         func_name = None
         func_doc = self.get_documentation(node, siblings, idx)
         parameters = []
+        return_type = None
 
-        for child in self.get_node_children(node):
-            child_type = self.get_node_type(child)
+        for child, child_type in TreeWalker.iterate_children_with_type(node, self.get_node_type):
             if child_type == "identifier":
                 func_name = self.get_text(child)
             elif child_type == "parameters":
                 parameters = self.get_parameters(child)
+            elif child_type == "type":
+                # This is the return type annotation (after ->)
+                return_type = self.get_text(child)
 
         return FunctionInfo(
             name=func_name or "",
@@ -142,9 +184,10 @@ class PythonAnalyzer(BaseAnalyzer):
             doc=func_doc,
             metrics=None,
             parameters=parameters,
+            return_type=return_type,
         )
 
-    def get_parameters(self, node) -> list:
+    def get_parameters(self, node: Any) -> List[Any]:
         """
         Get the parameters for a function definition node.
 
@@ -176,10 +219,9 @@ class PythonAnalyzer(BaseAnalyzer):
 
         return deps
 
-    def _extract_from_import_statement(self, node, deps):
+    def _extract_from_import_statement(self, node: Any, deps: List[str]) -> None:
         """Extract dependencies from regular import statements (import x, import y as z)."""
-        for child in self.get_node_children(node):
-            child_type = self.get_node_type(child)
+        for child, child_type in TreeWalker.iterate_children_with_type(node, self.get_node_type):
             if child_type == "dotted_name":
                 module_name = self.get_text(child).split('.')[0]
                 if module_name not in deps:
@@ -187,7 +229,7 @@ class PythonAnalyzer(BaseAnalyzer):
             elif child_type == "aliased_import":
                 self._extract_from_aliased_import(child, deps)
 
-    def _extract_from_aliased_import(self, node, deps):
+    def _extract_from_aliased_import(self, node: Any, deps: List[str]) -> None:
         """Extract dependencies from aliased imports (import x as y)."""
         for subchild in self.get_node_children(node):
             if self.get_node_type(subchild) == "dotted_name":
@@ -196,7 +238,7 @@ class PythonAnalyzer(BaseAnalyzer):
                     deps.append(module_name)
                 break
 
-    def _extract_from_import_from_statement(self, node, deps):
+    def _extract_from_import_from_statement(self, node: Any, deps: List[str]) -> None:
         """Extract dependencies from 'from x import y' statements."""
         children = self.get_node_children(node)
 
@@ -218,7 +260,7 @@ class PythonAnalyzer(BaseAnalyzer):
                             deps.append(module)
                         break
 
-    def get_documentation(self, node, siblings, idx) -> Optional[AnyDocumentation]:
+    def get_documentation(self, node: Any, siblings: List[Any], idx: int) -> Optional[AnyDocumentation]:
         """
         Extract documentation for a Python node, supporting structured docstrings.
 
@@ -322,7 +364,7 @@ class PythonAnalyzer(BaseAnalyzer):
 
         return "\n".join(cleaned_lines).strip()
 
-    def _merge_type_hints(self, node, structured_doc: StructuredDocumentation) -> None:
+    def _merge_type_hints(self, node: Any, structured_doc: StructuredDocumentation) -> None:
         """
         Merge AST type hints into structured documentation parameters.
 
@@ -337,16 +379,14 @@ class PythonAnalyzer(BaseAnalyzer):
         ast_params = {}
         for child in self.get_node_children(node):
             if self.get_node_type(child) == "parameters":
-                for param_child in self.get_node_children(child):
-                    param_type = self.get_node_type(param_child)
+                for param_child, param_type in TreeWalker.iterate_children_with_type(child, self.get_node_type):
 
                     if param_type == "typed_parameter":
                         # Extract parameter name and type
                         param_name = None
                         param_type_str = None
 
-                        for typed_child in self.get_node_children(param_child):
-                            child_type = self.get_node_type(typed_child)
+                        for typed_child, child_type in TreeWalker.iterate_children_with_type(param_child, self.get_node_type):
                             if child_type == "identifier":
                                 param_name = self.get_text(typed_child)
                             elif child_type == "type":
@@ -362,8 +402,7 @@ class PythonAnalyzer(BaseAnalyzer):
                                 param_name = None
                                 param_type_str = None
 
-                                for typed_child in self.get_node_children(default_child):
-                                    child_type = self.get_node_type(typed_child)
+                                for typed_child, child_type in TreeWalker.iterate_children_with_type(default_child, self.get_node_type):
                                     if child_type == "identifier":
                                         param_name = self.get_text(typed_child)
                                     elif child_type == "type":
@@ -403,7 +442,7 @@ class PythonAnalyzer(BaseAnalyzer):
                 # Note: We don't create a return doc if it doesn't exist in docstring
 
 
-    def extract_fields_from_init(self, init_node) -> List[FieldInfo]:
+    def extract_fields_from_init(self, init_node: Any) -> List[FieldInfo]:
         """
         Extract field declarations from the __init__ method.
         In Python, fields are declared with self.field = value.

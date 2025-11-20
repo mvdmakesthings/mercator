@@ -315,7 +315,13 @@ class SASTExtractor:
         except subprocess.TimeoutExpired:
             logger.warning("Bandit scan timed out")
             return []
-        except Exception as e:
+        except (OSError, json.JSONDecodeError, ValueError, subprocess.CalledProcessError) as e:
+            # Specific exceptions from Bandit execution:
+            # - OSError: Permission errors, file system issues with temp files
+            # - json.JSONDecodeError: Invalid JSON output from Bandit
+            # - ValueError: Unexpected response format or invalid data
+            # - subprocess.CalledProcessError: Bandit execution errors
+            # Graceful degradation: return empty results, analysis continues without SAST
             logger.error(f"Bandit scan failed: {e}", exc_info=True)
             return []
 
@@ -543,8 +549,14 @@ module.exports = [
                         # Set NODE_PATH to include global node_modules
                         existing_node_path = env.get('NODE_PATH', '')
                         env['NODE_PATH'] = f"{global_node_modules}{os.pathsep}{existing_node_path}" if existing_node_path else global_node_modules
-                except Exception:
-                    # If we can't get npm prefix, continue with default environment
+                except (FileNotFoundError, OSError, subprocess.TimeoutExpired, subprocess.CalledProcessError) as e:
+                    # Specific exceptions from npm prefix command:
+                    # - FileNotFoundError: npm not installed or not in PATH
+                    # - OSError: Permission or execution errors
+                    # - TimeoutExpired: npm command hangs
+                    # - CalledProcessError: npm command fails
+                    # Continue with default environment - ESLint will still work if installed globally
+                    logger.debug(f"Failed to get npm prefix: {e}")
                     pass
 
                 # Run ESLint with security plugin using stdin
@@ -592,7 +604,13 @@ module.exports = [
         except subprocess.TimeoutExpired:
             logger.warning("ESLint scan timed out")
             return []
-        except Exception as e:
+        except (OSError, json.JSONDecodeError, ValueError, subprocess.CalledProcessError) as e:
+            # Specific exceptions from ESLint execution:
+            # - OSError: Permission errors, file system issues with temp files
+            # - json.JSONDecodeError: Invalid JSON output from ESLint
+            # - ValueError: Unexpected response format or invalid data
+            # - subprocess.CalledProcessError: ESLint execution errors
+            # Graceful degradation: return empty results, analysis continues without SAST
             logger.error(f"ESLint scan failed: {e}", exc_info=True)
             return []
 

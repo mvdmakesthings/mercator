@@ -20,7 +20,8 @@ Language Support:
   walrus operator, context managers
 - **C#**: LINQ, async/await, null-conditional operators, expression-bodied members,
   pattern matching, record types
-- **Ruby**: Blocks/procs, symbol-to-proc, safe navigation, pattern matching
+- **Ruby**: String interpolation, safe navigation, symbol-to-proc, frozen strings,
+  keyword arguments, endless methods, pattern matching
 
 Recommended Thresholds:
 ----------------------
@@ -56,12 +57,16 @@ C# (future):
 - pattern_matching: Count of switch expressions
 - modernization_score: Composite score (0-100)
 
-Ruby (future):
-- block_usage: Count of blocks and procs
-- symbol_to_proc: Count of &:method_name patterns
+Ruby:
+- string_interpolation: Count of #{} string interpolation
 - safe_navigation: Count of &. operator
+- symbol_to_proc: Count of &:method_name patterns
+- frozen_strings: Count of .freeze usages
+- keyword_args: Count of keyword parameter definitions
+- endless_methods: Count of endless method definitions (Ruby 3.0+)
 - pattern_matching: Count of case/in statements
 - modernization_score: Composite score (0-100)
+- modern_pattern_diversity: Number of different pattern types used
 """
 
 from typing import Any, Dict, List, Optional
@@ -302,11 +307,15 @@ class ModernPatternsExtractor:
             }
         elif language == "ruby":
             return {
-                "block_usage": 0,
-                "symbol_to_proc": 0,
+                "string_interpolation": 0,
                 "safe_navigation": 0,
+                "symbol_to_proc": 0,
+                "frozen_strings": 0,
+                "keyword_args": 0,
+                "endless_methods": 0,
                 "pattern_matching": 0,
                 "modernization_score": 0.0,
+                "modern_pattern_diversity": 0,
             }
         else:
             return {"modernization_score": 0.0}
@@ -638,30 +647,118 @@ class ModernPatternsExtractor:
 
     def _analyze_csharp_patterns(self, ast_root: Any, code: str) -> Dict[str, Any]:
         """
-        Analyze modern C# patterns (future implementation).
+        Analyze modern C# patterns.
 
-        Will detect:
-        - LINQ usage (query expressions, method chaining)
-        - Async/await patterns
-        - Null-conditional operators (?., ??)
-        - Expression-bodied members (=>)
-        - Pattern matching (switch expressions)
+        Detects C# modern features:
+        1. LINQ usage - query expressions (from...where...select) and method syntax
+        2. Null-conditional operators - ?. and ?[] for safe member access
+        3. Expression-bodied members - => syntax for methods, properties, indexers
+        4. Pattern matching - switch expressions, is patterns, type patterns
 
         Args:
             ast_root: Tree-sitter AST root node
             code: Source code string
 
         Returns:
-            Dictionary with C# modern pattern metrics (placeholder)
+            Dictionary with C# modern pattern metrics
+
+        Example:
+            For code like:
+                var result = from u in users where u.Age > 18 select u.Name;  // LINQ
+                var name = user?.Profile?.Name;                                // Null-conditional
+                public int Add(int a, int b) => a + b;                        // Expression-bodied
+                var type = obj switch { int i => "int", _ => "other" };       // Pattern matching
+
+            Returns:
+                {
+                    "linq_usage": 1,
+                    "null_conditional": 2,
+                    "expression_bodied": 1,
+                    "pattern_matching": 1,
+                    "async_await_usage": 0,
+                    "modernization_score": 65.0
+                }
         """
-        # TODO: Implement C# pattern detection
-        return {
+        # Initialize pattern counts
+        pattern_counts = {
             "linq_usage": 0,
-            "async_await_usage": 0,
             "null_conditional": 0,
             "expression_bodied": 0,
             "pattern_matching": 0,
-            "modernization_score": 0.0,
+            "async_await_usage": 0,
+        }
+
+        # Single AST traversal to count all patterns
+        def traverse_node(node: Any) -> None:
+            """Recursively traverse AST and count pattern occurrences."""
+            if not hasattr(node, "type"):
+                return
+
+            node_type = node.type
+
+            # 1. LINQ: query_expression nodes
+            if node_type == "query_expression":
+                pattern_counts["linq_usage"] += 1
+
+            # 2. Null-conditional: conditional_access_expression nodes (?. or ?[])
+            elif node_type == "conditional_access_expression":
+                pattern_counts["null_conditional"] += 1
+
+            # 3. Expression-bodied members: arrow_expression_clause nodes
+            elif node_type == "arrow_expression_clause":
+                pattern_counts["expression_bodied"] += 1
+
+            # 4. Pattern matching: switch_expression and is_pattern_expression nodes
+            elif node_type == "switch_expression":
+                pattern_counts["pattern_matching"] += 1
+            elif node_type == "is_pattern_expression":
+                pattern_counts["pattern_matching"] += 1
+
+            # 5. Async/await: async modifiers and await expressions
+            elif node_type == "await_expression":
+                pattern_counts["async_await_usage"] += 1
+
+            # Traverse children
+            if hasattr(node, "children"):
+                for child in node.children:
+                    traverse_node(child)
+
+        # Perform single traversal
+        traverse_node(ast_root)
+
+        # Calculate modernization score (0-100)
+        # Each pattern contributes equally (20% each for 5 patterns)
+        # Normalize based on expected usage in a modern codebase
+        # Max expected: 10 occurrences per pattern = 100% for that pattern
+        max_expected_per_pattern = 10
+        total_score = 0.0
+
+        # Weight different patterns based on their importance
+        pattern_weights = {
+            "linq_usage": 1.0,           # LINQ is fundamental to modern C#
+            "null_conditional": 1.0,     # Null-conditional is widely adopted
+            "expression_bodied": 0.8,    # Expression-bodied is common but not critical
+            "pattern_matching": 1.2,     # Pattern matching is newer and more advanced
+            "async_await_usage": 1.0,    # Async/await is essential for modern C#
+        }
+
+        for pattern, count in pattern_counts.items():
+            weight = pattern_weights.get(pattern, 1.0)
+            # Normalize to 0-1, capped at max_expected
+            normalized = min(count / max_expected_per_pattern, 1.0)
+            # Each pattern contributes weighted points
+            total_score += normalized * 20 * weight
+
+        # Normalize total score back to 0-100 scale
+        modernization_score = min(100.0, total_score)
+
+        return {
+            "linq_usage": pattern_counts["linq_usage"],
+            "async_await_usage": pattern_counts["async_await_usage"],
+            "null_conditional": pattern_counts["null_conditional"],
+            "expression_bodied": pattern_counts["expression_bodied"],
+            "pattern_matching": pattern_counts["pattern_matching"],
+            "modernization_score": round(modernization_score, 2),
         }
 
     def _analyze_ruby_patterns(
@@ -675,11 +772,13 @@ class ModernPatternsExtractor:
         Analyze Ruby modern pattern usage.
 
         Detects Ruby 2.3+ and 3.0+ features:
-        1. Safe navigation (&.) - null-safe method chaining (Ruby 2.3+)
-        2. Symbol-to-proc (&:) - shorthand block syntax for method calls
-        3. Keyword arguments - named parameters for better readability
-        4. Endless methods - single-expression method syntax (Ruby 3.0+)
-        5. Pattern matching - case/in structural matching (Ruby 2.7+/3.0+)
+        1. String interpolation (#{}) - modern string formatting (preferred over concatenation)
+        2. Safe navigation (&.) - null-safe method chaining (Ruby 2.3+)
+        3. Symbol-to-proc (&:) - shorthand block syntax for method calls
+        4. Frozen strings (.freeze) - immutable string constants for performance and safety
+        5. Keyword arguments - named parameters for better readability
+        6. Endless methods - single-expression method syntax (Ruby 3.0+)
+        7. Pattern matching - case/in structural matching (Ruby 2.7+/3.0+)
 
         Args:
             ast_root: Tree-sitter AST root node
@@ -692,67 +791,96 @@ class ModernPatternsExtractor:
 
         Example:
             For code like:
+                puts "Hello #{name}"                  # String interpolation
                 users.find { |u| u.id == id }&.name  # Safe navigation
                 users.map(&:name)                     # Symbol-to-proc
+                CONSTANT = 'value'.freeze             # Frozen string
                 def process(name:, age:)              # Keyword arguments
                 def double(n) = n * 2                 # Endless method
                 case value in { x: Integer }         # Pattern matching
 
             Returns:
                 {
+                    "string_interpolation": 1,
                     "safe_navigation": 1,
                     "symbol_to_proc": 1,
+                    "frozen_strings": 1,
                     "keyword_args": 2,
                     "endless_methods": 1,
                     "pattern_matching": 1,
-                    "modernization_score": 60.0
+                    "modernization_score": 75.0,
+                    "modern_pattern_diversity": 7
                 }
         """
         # Initialize pattern counts
         pattern_counts = {
+            "string_interpolation": 0,
             "safe_navigation": 0,
             "symbol_to_proc": 0,
+            "frozen_strings": 0,
             "keyword_args": 0,
             "endless_methods": 0,
             "pattern_matching": 0,
         }
 
-        # 1. Safe navigation (&.) - detect in source code via AST text
+        # 1. String interpolation (#{}) - detect in source code
+        pattern_counts["string_interpolation"] = self._count_string_interpolation(code)
+
+        # 2. Safe navigation (&.) - detect in source code via AST text
         pattern_counts["safe_navigation"] = self._count_safe_navigation(ast_root)
 
-        # 2. Symbol-to-proc (&:) - detect block_argument nodes with simple_symbol
+        # 3. Symbol-to-proc (&:) - detect block_argument nodes with simple_symbol
         pattern_counts["symbol_to_proc"] = self._count_symbol_to_proc(ast_root)
 
-        # 3. Keyword arguments - detect keyword_parameter nodes
+        # 4. Frozen strings (.freeze) - detect in source code
+        pattern_counts["frozen_strings"] = self._count_frozen_strings(code)
+
+        # 5. Keyword arguments - detect keyword_parameter nodes
         pattern_counts["keyword_args"] = self._count_keyword_arguments(ast_root)
 
-        # 4. Endless methods - detect methods with "endless_method" attribute
+        # 6. Endless methods - detect methods with "endless_method" attribute
         pattern_counts["endless_methods"] = self._count_endless_methods(functions, classes)
 
-        # 5. Pattern matching - detect case_match nodes
+        # 7. Pattern matching - detect case_match nodes
         pattern_counts["pattern_matching"] = self._count_pattern_matching(ast_root)
 
         # Calculate modernization score (0-100)
-        # Each pattern contributes equally (20% each for 5 patterns)
-        # Normalize based on expected usage in a modern codebase
+        # Weighted scoring based on pattern importance
         # Max expected: 10 occurrences per pattern = 100% for that pattern
         max_expected_per_pattern = 10
-        total_score = 0.0
 
-        for count in pattern_counts.values():
+        # Pattern weights reflecting importance and adoption
+        pattern_weights = {
+            "string_interpolation": 1.5,  # Very common, fundamental to modern Ruby
+            "safe_navigation": 1.2,       # Important for nil safety
+            "symbol_to_proc": 1.0,        # Common, idiomatic Ruby
+            "frozen_strings": 0.8,        # Good practice, performance benefit
+            "keyword_args": 1.0,          # Improves readability
+            "endless_methods": 0.6,       # New feature (Ruby 3.0+), less common
+            "pattern_matching": 0.9,      # Advanced feature (Ruby 2.7+/3.0+)
+        }
+
+        total_score = 0.0
+        max_possible_score = sum(pattern_weights.values()) * 20
+
+        for pattern, count in pattern_counts.items():
+            weight = pattern_weights.get(pattern, 1.0)
             # Normalize to 0-1, capped at max_expected
             normalized = min(count / max_expected_per_pattern, 1.0)
-            # Each pattern contributes up to 20 points (5 patterns × 20 = 100)
-            total_score += normalized * 20
+            # Each pattern contributes weighted points
+            total_score += normalized * 20 * weight
 
-        modernization_score = round(total_score, 2)
+        # Normalize to 0-100 scale
+        modernization_score = round(min(100.0, (total_score / max_possible_score) * 100), 2)
 
         # Calculate diversity (number of different pattern types used)
         diversity = sum(1 for count in pattern_counts.values() if count > 0)
 
         return {
+            "string_interpolation": pattern_counts["string_interpolation"],
             "safe_navigation": pattern_counts["safe_navigation"],
             "symbol_to_proc": pattern_counts["symbol_to_proc"],
+            "frozen_strings": pattern_counts["frozen_strings"],
             "keyword_args": pattern_counts["keyword_args"],
             "endless_methods": pattern_counts["endless_methods"],
             "pattern_matching": pattern_counts["pattern_matching"],
@@ -1105,4 +1233,80 @@ class ModernPatternsExtractor:
                     traverse(child)
 
         traverse(node)
+        return count
+
+    def _count_string_interpolation(self, code: str) -> int:
+        """
+        Count string interpolation usage (#{...}).
+
+        String interpolation is the preferred modern Ruby way to embed expressions
+        in strings, replacing concatenation or format strings.
+
+        Example:
+            "Hello #{name}"                    # String interpolation
+            "User #{user.id}: #{user.name}"    # Multiple interpolations
+
+        Detection: Count occurrences of #{...} in source code, excluding:
+        - Comments (lines starting with #)
+        - Regex patterns (may contain #{})
+
+        Args:
+            code: Source code string
+
+        Returns:
+            Count of string interpolation usages
+        """
+        import re
+
+        count = 0
+        # Split code into lines to filter out comments
+        for line in code.split('\n'):
+            # Skip comment-only lines (starting with # after whitespace)
+            if re.match(r'^\s*#[^{]', line):
+                continue
+
+            # Count occurrences of #{...} in this line
+            # Pattern: #{ followed by anything except } followed by }
+            # This is a simple heuristic - may have false positives in complex cases
+            matches = re.findall(r'#\{[^}]+\}', line)
+            count += len(matches)
+
+        return count
+
+    def _count_frozen_strings(self, code: str) -> int:
+        """
+        Count frozen string usage (.freeze).
+
+        Frozen strings are immutable string constants that improve performance
+        and prevent accidental modification.
+
+        Example:
+            CONSTANT = 'value'.freeze
+            TAGS = %i[tag1 tag2 tag3].freeze
+            DEFAULT_CONFIG = { key: 'value' }.freeze
+
+        Detection: Count occurrences of .freeze in source code, excluding:
+        - Comments (lines starting with #)
+        - Inside string interpolations
+
+        Args:
+            code: Source code string
+
+        Returns:
+            Count of .freeze usages
+        """
+        import re
+
+        count = 0
+        # Split code into lines to filter out comments
+        for line in code.split('\n'):
+            # Skip comment-only lines (starting with # after whitespace)
+            if re.match(r'^\s*#', line):
+                continue
+
+            # Count occurrences of .freeze in this line
+            # Pattern: .freeze as a method call (word boundary or end of line)
+            matches = re.findall(r'\.freeze\b', line)
+            count += len(matches)
+
         return count

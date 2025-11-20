@@ -5,24 +5,21 @@ This module provides functionality to analyze C# source code files.
 It extracts information about classes, methods, namespaces, and dependencies.
 """
 
+from __future__ import annotations
+
 import re
-import xml.etree.ElementTree as ET
-from typing import Dict, List, Optional
-from xml.etree.ElementTree import ParseError
+from typing import Any, List, Optional
 
 from code_analysis.analyzers.base import BaseAnalyzer, AnalyzerConfig
-from code_analysis.extractors.dependency_csharp import CSharpDependencyExtractor
+from code_analysis.analyzers.doc_parsers import XMLDocParser
+from code_analysis.analyzers.utils import TreeWalker
+from code_analysis.language_extractors.dependency_csharp import CSharpDependencyExtractor
 from code_analysis.models import (
     AnyDocumentation,
     ClassInfo,
-    Documentation,
-    ExceptionDoc,
     FieldInfo,
     FunctionInfo,
     MethodParameter,
-    ParameterDoc,
-    ReturnDoc,
-    StructuredDocumentation,
 )
 
 # C# parameter extraction configuration
@@ -51,6 +48,7 @@ class CSharpAnalyzer(BaseAnalyzer):
         """Initialize the C# analyzer."""
         super().__init__(filepath, code, config)
         self.current_namespace = None
+        self._doc_parser = XMLDocParser()
 
     def get_language(self) -> str:
         """Return the language identifier."""
@@ -143,7 +141,7 @@ class CSharpAnalyzer(BaseAnalyzer):
                 functions.append(self._extract_function_info(node, siblings, idx))
         return functions
 
-    def _extract_class_info(self, node, siblings, idx, namespace) -> ClassInfo:
+    def _extract_class_info(self, node: Any, siblings: List[Any], idx: int, namespace: Optional[str]) -> ClassInfo:
         """
         Extract detailed information about a class/struct/interface/enum.
 
@@ -170,8 +168,7 @@ class CSharpAnalyzer(BaseAnalyzer):
         is_partial = False
         attributes = self._get_attributes(node)
 
-        for child in self.get_node_children(node):
-            child_type = self.get_node_type(child)
+        for child, child_type in TreeWalker.iterate_children_with_type(node, self.get_node_type):
 
             if child_type == "identifier":
                 class_name = self.get_text(child)
@@ -223,7 +220,7 @@ class CSharpAnalyzer(BaseAnalyzer):
             generics=generics or None,
         )
 
-    def _extract_function_info(self, node, siblings, idx) -> FunctionInfo:
+    def _extract_function_info(self, node: Any, siblings: List[Any], idx: int) -> FunctionInfo:
         """
         Extract detailed information about a method/function.
 
@@ -247,8 +244,7 @@ class CSharpAnalyzer(BaseAnalyzer):
         attributes = self._get_attributes(node)
         parameters = []
 
-        for child in self.get_node_children(node):
-            child_type = self.get_node_type(child)
+        for child, child_type in TreeWalker.iterate_children_with_type(node, self.get_node_type):
 
             if child_type == "identifier":
                 method_name = self.get_text(child)
@@ -308,7 +304,7 @@ class CSharpAnalyzer(BaseAnalyzer):
             is_override=is_override,
         )
 
-    def _extract_field_info(self, node, siblings, idx) -> FieldInfo:
+    def _extract_field_info(self, node: Any, siblings: List[Any], idx: int) -> FieldInfo:
         """
         Extract information about a field or property.
 
@@ -329,8 +325,7 @@ class CSharpAnalyzer(BaseAnalyzer):
         is_const = False
         attributes = self._get_attributes(node)
 
-        for child in self.get_node_children(node):
-            child_type = self.get_node_type(child)
+        for child, child_type in TreeWalker.iterate_children_with_type(node, self.get_node_type):
 
             if child_type == "identifier":
                 field_name = self.get_text(child)
@@ -430,172 +425,6 @@ class CSharpAnalyzer(BaseAnalyzer):
         if not doc_comments:
             return None
 
-        # Join all XML doc comments and parse
+        # Join all XML doc comments and parse using unified parser
         xml_text = "\n".join(doc_comments)
-        return self._parse_xml_doc_comment(xml_text)
-
-    def _parse_xml_doc_comment(self, comment_text: str) -> Optional[AnyDocumentation]:
-        """
-        Parse C# XML documentation comment and extract structured information.
-
-        Supports XML tags including:
-        - <summary>: Short description
-        - <remarks>: Detailed description
-        - <param name="x">: Parameter documentation
-        - <returns>: Return value documentation
-        - <exception cref="Type">: Exception documentation
-        - <example>: Code examples
-        - <seealso cref="..."/>: Related references
-
-        Args:
-            comment_text: Raw comment text with /// prefixes
-
-        Returns:
-            StructuredDocumentation if XML tags found, Documentation for simple
-            text, or None if parsing fails
-        """
-        try:
-            # Remove /// prefixes and clean up
-            lines = []
-            for line in comment_text.split("\n"):
-                line = line.strip()
-                if line.startswith("///"):
-                    line = line[3:].strip()
-                lines.append(line)
-
-            xml_content = "\n".join(lines)
-
-            # Try to wrap in a root element for parsing
-            wrapped_xml = f"<doc>{xml_content}</doc>"
-
-            try:
-                root = ET.fromstring(wrapped_xml)
-            except ParseError:
-                # If XML parsing fails, treat as simple documentation
-                # Extract just the text content
-                text = re.sub(r"<[^>]+>", "", xml_content).strip()
-                if text:
-                    return Documentation(summary=text)
-                return None
-
-            # Extract structured documentation
-            summary = None
-            details = None
-            parameters: Dict[str, ParameterDoc] = {}
-            returns = None
-            exceptions = []
-            examples = []
-            see_also = []
-
-            # Extract <summary> tag
-            summary_elem = root.find("summary")
-            if summary_elem is not None:
-                summary = self._extract_xml_text(summary_elem)
-
-            # Extract <remarks> tag for details
-            remarks_elem = root.find("remarks")
-            if remarks_elem is not None:
-                details = self._extract_xml_text(remarks_elem)
-
-            # Extract <param> tags
-            for param_elem in root.findall("param"):
-                param_name = param_elem.get("name")
-                if param_name:
-                    param_desc = self._extract_xml_text(param_elem)
-                    parameters[param_name] = ParameterDoc(
-                        name=param_name,
-                        description=param_desc
-                    )
-
-            # Extract <returns> tag
-            returns_elem = root.find("returns")
-            if returns_elem is not None:
-                return_desc = self._extract_xml_text(returns_elem)
-                returns = ReturnDoc(description=return_desc)
-
-            # Extract <exception> tags
-            for exception_elem in root.findall("exception"):
-                exception_type = exception_elem.get("cref", "Exception")
-                exception_desc = self._extract_xml_text(exception_elem)
-                exceptions.append(ExceptionDoc(
-                    type=exception_type,
-                    description=exception_desc
-                ))
-
-            # Extract <example> tags
-            for example_elem in root.findall("example"):
-                example_text = self._extract_xml_text(example_elem)
-                examples.append(example_text)
-
-            # Extract <seealso> tags
-            for seealso_elem in root.findall("seealso"):
-                cref = seealso_elem.get("cref")
-                if cref:
-                    see_also.append(cref)
-
-            # Extract <typeparam> as additional notes (for generic types)
-            typeparam_notes = []
-            for typeparam_elem in root.findall("typeparam"):
-                param_name = typeparam_elem.get("name")
-                param_desc = self._extract_xml_text(typeparam_elem)
-                if param_name and param_desc:
-                    typeparam_notes.append(f"Type parameter {param_name}: {param_desc}")
-
-            notes = "\n".join(typeparam_notes) if typeparam_notes else None
-
-            # If we have any structured content, return StructuredDocumentation
-            if parameters or returns or exceptions or examples or see_also or notes:
-                return StructuredDocumentation(
-                    summary=summary or "",
-                    details=details,
-                    parameters=parameters,
-                    returns=returns,
-                    exceptions=exceptions,
-                    examples=examples,
-                    see_also=see_also,
-                    notes=notes
-                )
-            # Otherwise, return simple Documentation
-            elif summary:
-                return Documentation(summary=summary, details=details)
-
-            return None
-
-        except Exception:  # pylint: disable=broad-except
-            # If anything goes wrong, fail gracefully
-            return None
-
-    def _extract_xml_text(self, element: ET.Element) -> str:
-        """
-        Extract text content from an XML element, including nested elements.
-
-        Handles both direct text and text within nested tags like <para>,
-        <c>, <code>, etc.
-
-        Args:
-            element: XML element to extract text from
-
-        Returns:
-            Cleaned text content with normalized whitespace
-        """
-        # Get all text content, including from nested elements
-        text_parts = []
-
-        # Get text directly in this element
-        if element.text:
-            text_parts.append(element.text.strip())
-
-        # Get text from child elements
-        for child in element:
-            child_text = self._extract_xml_text(child)
-            if child_text:
-                text_parts.append(child_text)
-            if child.tail:
-                text_parts.append(child.tail.strip())
-
-        # Join and clean up whitespace
-        full_text = " ".join(text_parts)
-        # Normalize multiple spaces/newlines to single spaces
-        full_text = re.sub(r"\s+", " ", full_text).strip()
-
-        return full_text
+        return self._doc_parser.parse(xml_text)

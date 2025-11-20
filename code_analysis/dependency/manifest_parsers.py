@@ -494,8 +494,16 @@ class PackageJsonParser(ManifestParser):
             if path == "":
                 continue
 
-            # Extract package name from path
-            name = path.replace("node_modules/", "")
+            # Extract package name from path, handling nested node_modules
+            # Examples:
+            #   "node_modules/express" -> "express"
+            #   "node_modules/@babel/core" -> "@babel/core"
+            #   "node_modules/@babel/core/node_modules/semver" -> "semver"
+            #
+            # Strategy: Split by "node_modules/" and take the last element
+            # This handles both top-level and nested dependencies correctly
+            path_parts = path.split("node_modules/")
+            name = path_parts[-1]  # Take the last component after splitting
             version = pkg.get("version")
 
             if version:

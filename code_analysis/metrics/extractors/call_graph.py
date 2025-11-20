@@ -183,6 +183,9 @@ class CallGraphExtractor:
         class_nodes = self._find_class_nodes_with_names(ast_root)
         class_node_map = {name: node for name, node in class_nodes}
 
+        # Track dynamically-defined methods (Ruby define_method)
+        dynamic_methods: Dict[str, List[str]] = {}
+
         # For each class, find method calls within each method
         for cls in classes:
             class_node = class_node_map.get(cls.name)
@@ -190,6 +193,11 @@ class CallGraphExtractor:
             if class_node:
                 # Find all method declaration nodes within this class
                 method_nodes = self._find_method_nodes_with_names(class_node)
+
+                # Find dynamically-defined methods (Ruby define_method)
+                defined_methods = self._find_ruby_define_method_calls(class_node)
+                if defined_methods:
+                    dynamic_methods[cls.name] = defined_methods
 
                 for method_name, method_node in method_nodes:
                     # Build qualified name
@@ -199,6 +207,13 @@ class CallGraphExtractor:
                     called_methods = self._find_method_calls_in_node(method_node)
 
                     call_graph[qualified_name] = called_methods
+
+        # Add dynamically-defined methods to call graph
+        for class_name, methods in dynamic_methods.items():
+            for method_name in methods:
+                qualified_name = f"{class_name}.{method_name}"
+                if qualified_name not in call_graph:
+                    call_graph[qualified_name] = []
 
         # Initialize remaining methods with empty call lists
         for method_name in all_methods:
@@ -242,9 +257,10 @@ class CallGraphExtractor:
             List of (method_name, method_node) tuples
         """
         METHOD_NODE_TYPES = {
-            "method_declaration",
-            "function_definition",
-            "method_definition",
+            "method_declaration",  # C#/Java
+            "function_definition",  # Python
+            "method_definition",  # JavaScript/TypeScript
+            "method",  # Ruby
         }
 
         methods = []
@@ -266,6 +282,39 @@ class CallGraphExtractor:
         traverse(class_node)
         return methods
 
+    def _find_ruby_define_method_calls(self, class_node: Any) -> List[str]:
+        """
+        Find all define_method calls in Ruby code and extract method names.
+
+        Ruby's define_method allows runtime method creation:
+            define_method(:foo) { ... }
+            define_method("bar") { ... }
+
+        Args:
+            class_node: AST node representing a class
+
+        Returns:
+            List of method names defined via define_method
+        """
+        defined_methods = []
+
+        def traverse(node: Any) -> None:
+            if hasattr(node, "type") and node.type in self.METHOD_CALL_NODE_TYPES:
+                # Check if this is a define_method call
+                method_name = self._extract_method_name_from_call(node)
+                if method_name == "define_method":
+                    # Extract the method name from the first argument
+                    target_method = self._extract_ruby_send_target(node)
+                    if target_method:
+                        defined_methods.append(target_method)
+
+            if hasattr(node, "children"):
+                for child in node.children:
+                    traverse(child)
+
+        traverse(class_node)
+        return defined_methods
+
     def _extract_identifier_from_node(self, node: Any) -> Optional[str]:
         """
         Extract identifier (name) from a class or method node.
@@ -280,7 +329,9 @@ class CallGraphExtractor:
             return None
 
         for child in node.children:
-            if hasattr(child, "type") and child.type == "identifier":
+            if hasattr(child, "type") and child.type in ("identifier", "constant"):
+                # identifier: most languages (C#, Java, Python, JavaScript, TypeScript)
+                # constant: Ruby class names
                 if hasattr(child, "text"):
                     text = child.text
                     return text.decode("utf-8") if isinstance(text, bytes) else text
@@ -290,6 +341,10 @@ class CallGraphExtractor:
     def _find_method_calls_in_node(self, node: Any) -> List[str]:
         """
         Find all method calls within a node (method body).
+
+        Detects:
+        - Standard method calls (foo(), obj.bar())
+        - Ruby dynamic dispatch (send(:method), public_send(:method))
 
         Args:
             node: AST node (typically a method)
@@ -304,6 +359,12 @@ class CallGraphExtractor:
                 method_name = self._extract_method_name_from_call(n)
                 if method_name:
                     method_names.add(method_name)
+
+                # Ruby dynamic dispatch: send(:method) or public_send(:method)
+                if method_name in ("send", "public_send"):
+                    dynamic_method = self._extract_ruby_send_target(n)
+                    if dynamic_method:
+                        method_names.add(dynamic_method)
 
             if hasattr(n, "children"):
                 for child in n.children:
@@ -362,6 +423,46 @@ class CallGraphExtractor:
                     text = child.text
                     return text.decode("utf-8") if isinstance(text, bytes) else text
 
+        return None
+
+    def _extract_ruby_send_target(self, call_node: Any) -> Optional[str]:
+        """
+        Extract target method name from Ruby send() or public_send() call.
+
+        Handles: send(:method), send("method"), public_send(:method)
+
+        Args:
+            call_node: AST node representing send() call
+
+        Returns:
+            Target method name if extractable
+        """
+        if not hasattr(call_node, "children"):
+            return None
+
+        # Look for argument list
+        for child in call_node.children:
+            if hasattr(child, "type") and child.type == "argument_list":
+                # Find first argument (method name)
+                for arg in child.children:
+                    if hasattr(arg, "type"):
+                        # Symbol literal: :method_name
+                        if arg.type in ("simple_symbol", "symbol"):
+                            if hasattr(arg, "text"):
+                                text = arg.text
+                                symbol_text = text.decode("utf-8") if isinstance(text, bytes) else text
+                                # Remove leading colon
+                                return symbol_text.lstrip(":")
+
+                        # String literal: "method_name" or 'method_name'
+                        if arg.type == "string":
+                            # Extract string content (skip quotes)
+                            if hasattr(arg, "children"):
+                                for string_child in arg.children:
+                                    if hasattr(string_child, "type") and string_child.type == "string_content":
+                                        if hasattr(string_child, "text"):
+                                            text = string_child.text
+                                            return text.decode("utf-8") if isinstance(text, bytes) else text
         return None
 
     def _build_reverse_graph(self, call_graph: Dict[str, List[str]]) -> Dict[str, List[str]]:

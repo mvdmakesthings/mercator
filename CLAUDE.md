@@ -64,6 +64,9 @@ uv run analyze ./path/to/code
 # Analyze with language filter
 uv run analyze ./src --language csharp
 
+# Skip dependency health analysis (faster, no external API calls)
+uv run analyze ./src --skip-dependencies
+
 # Analyze with verbose output
 uv run analyze ./src -v      # INFO level
 uv run analyze ./src -vv     # DEBUG level
@@ -71,6 +74,145 @@ uv run analyze ./src -vvv    # All messages
 
 # Analyze with logging to file
 uv run analyze ./src --log-file=analysis.log
+
+# Combine options for fast analysis without dependencies
+uv run analyze ./src --skip-dependencies --language python
+
+# Source-Only Analysis (DEFAULT since v2.0) - Automatically excludes tests, infrastructure, build artifacts
+uv run analyze ./src                                  # Uses balanced preset (default)
+uv run analyze ./src --source-preset strict           # Strict filtering (minimal analysis)
+uv run analyze ./src --source-preset permissive       # Light filtering (permissive)
+
+# Show what would be filtered without running analysis
+uv run analyze ./src --show-filters
+
+# Use custom configuration file
+uv run analyze ./src --source-config .mercatorrc.json
+
+# Analyze ALL files including tests/infrastructure (disable default filtering)
+uv run analyze ./src --all-files
+```
+
+**Output:** Every analysis automatically generates:
+- `analysis_output/summary.json` - Full detailed metrics and per-file results
+- `analysis_output/analysis_report.md` - LLM-optimized summary report (NEW)
+- `analysis_output/{filename}.json` - Individual file analysis results
+
+### Source-Only Analysis (DEFAULT since v2.0)
+
+**🎉 Source-only filtering is now ENABLED BY DEFAULT!**
+
+Mercator intelligently filters code to analyze only "core source" code, excluding tests, build artifacts, infrastructure, and configuration files. This provides more accurate metrics for production code.
+
+**Quick Start:**
+```bash
+# Analyze with default filtering (balanced preset)
+uv run analyze ./my-project
+
+# Show what would be included/excluded
+uv run analyze ./my-project --show-filters
+
+# To analyze EVERYTHING (old behavior):
+uv run analyze ./my-project --all-files
+```
+
+**Presets:**
+
+- **`balanced`** (recommended): Excludes tests, infrastructure, build outputs, dependencies
+- **`strict`**: Minimal analysis - only src/, lib/, app/ directories
+- **`permissive`**: Light filtering - only excludes obvious non-source (node_modules, bin, etc.)
+
+**What Gets Excluded by Default:**
+
+| Category | Directories |
+|----------|-------------|
+| **Tests** | `spec/`, `test/`, `tests/`, `__tests__/`, `*.Tests/` |
+| **Build Output** | `bin/`, `obj/`, `dist/`, `build/`, `pkg/` |
+| **Dependencies** | `node_modules/`, `vendor/`, `packages/`, `.nuget/` |
+| **Infrastructure** | `infrastructure/`, `terraform/`, `.github/` |
+| **Database** | `db/`, `migrations/` |
+| **Documentation** | `docs/`, `documentation/` |
+| **Other** | `public/`, `static/`, `tmp/`, `log/`, `cache/` |
+
+**Language-Specific Filtering:**
+
+- **Ruby**: Includes `lib/`, `app/`, `models/` | Excludes `spec/`
+- **JavaScript/TypeScript**: Includes `src/` | Excludes `__tests__/`, `build/`, `dist/`
+- **C#**: Includes project directories (*.csproj) | Excludes `*.Tests/`, `*.Infrastructure/`
+- **Python**: Includes `src/`, packages with `__init__.py` | Excludes `tests/`
+
+**Custom Configuration (`.mercatorrc.json`):**
+
+Create a `.mercatorrc.json` file in your project root:
+
+```json
+{
+  "sourceOnly": true,
+  "preset": "balanced",
+  "includePatterns": ["src/**", "lib/**"],
+  "excludePatterns": ["**/*.test.ts"],
+  "excludeDirs": ["scripts", "tools"],
+  "languageOverrides": {
+    "csharp": {
+      "excludePatterns": ["*.Tests/**", "*Test*/**"]
+    }
+  }
+}
+```
+
+**Example Configurations:**
+
+- `examples/.mercatorrc.strict.json` - Minimal analysis, strict exclusions
+- `examples/.mercatorrc.balanced.json` - Recommended defaults
+- `examples/.mercatorrc.permissive.json` - Light filtering
+
+**When to Use Each Mode:**
+
+✅ **Default mode (source-only)** - Best for:
+- Analyzing production code quality metrics
+- Comparing codebases (apples-to-apples comparison)
+- Generating metrics for dashboards/reports
+- Code review workflows
+- CI/CD quality gates
+
+🔧 **All-files mode (--all-files)** - Use when:
+- Analyzing test code quality specifically
+- Full repository audits required
+- Debugging analysis issues
+- Migrating from v1.x behavior
+
+**C# Monorepo Detection:**
+
+Mercator automatically detects C# solution monorepos and applies smart filtering:
+
+```
+MyProject/
+  ├── MyProject.Service/          ✅ Included (core service)
+  ├── MyProject.Repository/       ✅ Included (data layer)
+  ├── MyProject.Tests/            ❌ Excluded (test project)
+  ├── MyProject.Infrastructure/   ❌ Excluded (deployment config)
+  └── bin/                        ❌ Excluded (build output)
+```
+
+**Example Output:**
+
+```bash
+$ uv run analyze ../fidelity-life/flash-flash-uw-worker
+
+Analyzing files: 100%|████████████| 237/237 [00:15<00:00, 15.2 files/s]
+
+===== Analysis Summary =====
+✅ Analyzed: 237 source files
+❌ Failed: 0 files
+
+⏭️  Excluded: 106 files from analysis
+   • 95 files in spec/
+   • 8 files in infrastructure/
+   • 3 files in bin/
+
+💡 Tip: Use --all-files to analyze everything
+
+⏱️  Total time: 15.2 seconds
 ```
 
 ### Testing
@@ -91,6 +233,43 @@ uv run pytest -v
 uv run pytest --cov=code_analysis
 ```
 
+### Parallel Test Execution
+
+Mercator uses pytest-xdist for parallel test execution to reduce test suite runtime.
+
+```bash
+# Run tests in parallel using all CPU cores (default)
+uv run pytest
+
+# Run tests on specific number of workers
+uv run pytest -n 4
+
+# Run only fast tests (skip slow integration tests)
+uv run pytest -m "not slow"
+
+# Run only unit tests
+uv run pytest -m unit
+
+# Run only integration tests
+uv run pytest -m integration
+
+# Run tests sequentially (disable parallelization)
+uv run pytest -n 0
+
+# Parallel execution with verbose output
+uv run pytest -v -n auto
+```
+
+**Test Markers:**
+- `@pytest.mark.slow` - Tests taking >2 seconds (external tools, large files, git ops)
+- `@pytest.mark.integration` - Tests interacting with external systems (subprocess, filesystem, git)
+- `@pytest.mark.unit` - Fast, isolated unit tests
+
+**Performance:**
+- Full test suite (1,997 tests): ~2-4 minutes with parallelization
+- Fast tests only (`-m "not slow"`): ~1-2 minutes
+- Sequential execution (`-n 0`): ~8-12 minutes
+
 ### Linting
 ```bash
 # Lint all code
@@ -103,6 +282,8 @@ uv run pylint code_analysis/core.py
 ### Self-Analysis
 
 Mercator can analyze its own codebase to validate its analysis capabilities and track code quality metrics. Two report formats are available: **standard** (human-friendly) and **LLM** (optimized for Claude Code and LLM consumption).
+
+**Note:** The LLM-optimized report format (`analysis_report.md`) is now automatically generated for **all analyses** (not just self-analysis). The self-analysis script provides additional context and customization options for analyzing Mercator's own codebase.
 
 ```bash
 # Run full self-analysis - standard format (analyzes code_analysis/ directory)
@@ -504,6 +685,13 @@ The `metricsConfig.json` file defines metric thresholds, severity levels, and we
 - `examples/metricsConfig.strict.json` - Strict thresholds for high-quality code
 - `examples/metricsConfig.relaxed.json` - Relaxed thresholds for legacy code
 
+**Legacy Metrics Cleanup (v2.1 - 2025-01-16)**:
+- **7 phantom/legacy metrics removed** from configuration (never calculated or replaced by better alternatives)
+- **Removed:** 2 behavioral metrics (`code_churn`, `lines_added`), 3 test quality metrics (`test_empty_catch`, `test_sleep_statements`, `test_conditional_logic`)
+- **Restored (after investigation):** 16 modern pattern metrics that ARE implemented (Python, JS/TS, Ruby language-specific)
+- **Migration:** Use `file_churn_6months` instead of `code_churn`, `commits_last_30days` instead of `lines_added`
+- See `METRICS_MIGRATION.md` for complete migration guide and correction details
+
 ### AnalysisConfig Class
 
 The `AnalysisConfig` dataclass in `code_analysis/config.py` provides programmatic configuration:
@@ -698,47 +886,58 @@ ConfigurationError: Invalid metrics configuration at 'metrics -> avg_cyclomatic_
 Schema path: properties -> metrics -> patternProperties -> .* -> properties -> type -> enum
 ```
 
-### Understanding Maintainability Index
+### Code Readability Metrics
 
-The Maintainability Index (MI) is a composite metric that estimates how easy code is to maintain. However, the formula has important limitations for modern Python code.
+Mercator provides comprehensive **readability metrics** designed for modern codebases. Unlike legacy metrics from the 1990s, these metrics are actionable, language-aware, and reward modern best practices.
 
-**The Formula (Oman & Hagemeister, 1992):**
-```
-MI = 171 - 5.2 × ln(Halstead Volume) - 0.23 × Cyclomatic Complexity - 16.2 × ln(LOC)
-MI = (MI / 171) × 100  # Normalized to 0-100
-```
+**Why Readability Matters:**
+- Directly impacts maintainability, onboarding, and collaboration
+- Measurable through specific, actionable aspects of code quality
+- Modern metrics designed for type-annotated, well-documented code
 
-**Why Mercator Uses Adjusted Thresholds:**
+**Primary Readability Metrics:**
 
-The original formula was designed for C and Pascal code in the early 1990s. Modern Python code naturally scores lower due to:
+1. **Identifier Quality Score** (0-100, higher is better)
+   - Evaluates naming conventions and patterns
+   - Penalizes abbreviations (usr, btn, cfg, tmp)
+   - Rewards appropriate length (4-20 characters ideal)
+   - Enforces language conventions (PascalCase for classes, camelCase/snake_case for methods)
+   - **Threshold**: 70+ (good), 50-70 (needs improvement), <50 (poor)
 
-1. **Type Hints**: `Optional[Union[str, int]]` adds many unique symbols
-2. **Descriptive Names**: `calculate_maintainability_index` vs `calc_mi`
-3. **Rich Standard Library**: Extensive imports increase vocabulary
-4. **Modern Best Practices**: Comprehensive docstrings, type annotations
+2. **F-string Usage Percent** (0-100%, higher is better)
+   - Python: f-strings vs `.format()` vs `%` formatting
+   - JavaScript/TypeScript: template literals vs string concatenation
+   - Ruby: string interpolation vs concatenation
+   - **Threshold**: 80%+ (modern), 60-80% (good), <60% (needs migration)
 
-**Example:** A well-written 100-line Python file with type hints and good documentation might score 25-35 MI, which would be "critical" under 1992 thresholds but is actually healthy modern code.
+3. **TODO Comment Ratio** (0-100%, lower is better)
+   - Percentage of comments that are TODO/FIXME/HACK markers
+   - High ratios indicate technical debt accumulation
+   - **Threshold**: <10% (healthy), 10-20% (monitor), >20% (action needed)
 
-**Adjusted Thresholds in metricsConfig.json:**
-- **Critical**: < 15 (truly problematic code)
-- **High**: < 25 (needs attention)
-- **Warning**: < 35 (room for improvement)
-- **Good**: 35-100 (healthy modern Python)
+4. **Commented Code Lines** (count, lower is better)
+   - Detects commented-out code (dead code in comments)
+   - Should be removed in favor of version control
+   - **Threshold**: 0 (ideal), <5 (acceptable), >10 (cleanup needed)
 
-**How to Use MI:**
-- ✅ Track trends over time (improving/degrading)
-- ✅ Compare modules within the same codebase
-- ✅ Use alongside other metrics (complexity, length, comments)
-- ❌ Don't compare to 1992 thresholds or C/C++ projects
-- ❌ Don't use as the sole quality indicator
+**How to Use Readability Metrics:**
+- ✅ Set concrete targets (e.g., "90+ identifier quality score")
+- ✅ Track improvement trends (e.g., f-string migration progress)
+- ✅ Use in code reviews ("function names should be descriptive, not abbreviations")
+- ✅ Language-specific: metrics adapt to Python, JS/TS, C#, Ruby conventions
 
-**Alternative Metrics to Prioritize:**
-- **Cyclomatic Complexity**: More actionable (refactor complex functions)
-- **Method Length**: Easier to interpret (break down long methods)
-- **Comment Density**: Clear quality signal (add documentation)
-- **Code Smells**: Specific issues to fix
+**Recommended Actions by Metric:**
+- **Low Identifier Quality (<70)**: Rename variables/functions, avoid abbreviations
+- **Low F-string Usage (<80%)**: Migrate to modern string formatting
+- **High TODO Ratio (>10%)**: Address technical debt, convert TODOs to issues
+- **High Commented Code (>5 lines)**: Remove dead code, trust version control
 
-For more context on MI limitations with Python, see the research comparing MI across languages and the impact of modern language features on legacy metrics.
+**Additional Maintainability Metrics:**
+- **Cyclomatic Complexity**: Refactor complex functions (keep <10)
+- **Cognitive Complexity**: Reduce mental overhead (keep <10)
+- **Method Length**: Break down long methods (keep <20 lines)
+- **Comment Density**: Balance code and documentation (20-40%)
+- **Code Smells**: Fix specific anti-patterns flagged by analysis
 
 ## Adding a New Language
 
@@ -754,16 +953,41 @@ For more context on MI limitations with Python, see the research comparing MI ac
 
 ## Output Structure
 
-Results written to `analysis_results/` (configurable):
-- `{filename}.json` - Per-file detailed results
-- `summary.json` - Aggregated codebase metrics
+Results written to `analysis_output/` (configurable via `--output-dir`):
 
-Each file result includes:
-- Extracted classes, methods, fields
-- Dependencies (internal/external)
-- Per-method metrics (complexity, length, etc.)
-- Code smells detected
-- Any errors encountered
+### Generated Files
+
+1. **`summary.json`** - Aggregated codebase metrics
+   - Complete analysis data in structured JSON format
+   - Includes all per-file results and codebase-level metrics
+   - Machine-readable format for downstream processing
+
+2. **`analysis_report.md`** - LLM-optimized summary report (NEW)
+   - Token-efficient markdown with XML semantic tags
+   - Health score (0-100) and quality grade (A-F)
+   - Top priority issues and actionable recommendations
+   - Categorized metrics with status indicators (✅/⚠️/❌)
+   - Context-rich explanations (what metrics mean, why they matter)
+   - References `summary.json` for full details
+   - Same format as `SELF_ANALYSIS_LLM.md` for consistency
+   - Optimized for Claude Code and other LLM tools (~85% smaller than traditional reports)
+
+3. **`{filename}.json`** - Per-file detailed results
+   - Individual file analysis with classes, methods, fields
+   - Dependencies (internal/external)
+   - Per-method metrics (complexity, length, etc.)
+   - Code smells detected
+   - Any errors encountered
+
+### Report Format Benefits
+
+The **LLM-optimized report** (`analysis_report.md`) provides:
+- ✅ **Token Efficient:** ~600-1000 tokens for executive summary
+- ✅ **Structured:** XML tags enable precise parsing by LLMs
+- ✅ **Actionable:** Every issue includes specific fix recommendations
+- ✅ **Contextual:** Metrics explained, not just listed
+- ✅ **Prioritized:** Severity-based organization focuses attention
+- ✅ **Scannable:** Visual hierarchy with emojis and status indicators
 
 ## Important Notes
 

@@ -27,11 +27,7 @@ from typing import Any, Dict, List, Tuple
 
 # Import LLM report generator
 try:
-    # Add scripts directory to path for imports
-    scripts_dir = Path(__file__).parent
-    if str(scripts_dir) not in sys.path:
-        sys.path.insert(0, str(scripts_dir))
-    from report_template_llm import generate_llm_report
+    from code_analysis.reporting.llm_report_generator import generate_llm_report
     HAS_LLM_SUPPORT = True
 except ImportError as e:
     HAS_LLM_SUPPORT = False
@@ -161,7 +157,7 @@ def analyze_file_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
 
         # Lines of code (metrics are at top level, not nested)
         total_lines = file_metrics.get('total_lines', 0)
-        code_lines = file_metrics.get('loc', 0)  # 'loc' is the code lines
+        code_lines = file_metrics.get('sloc', 0)  # 'sloc' is Source Lines of Code (actual code lines)
         comment_lines = file_metrics.get('comment_lines', 0)
 
         if isinstance(total_lines, (int, float)):
@@ -309,7 +305,6 @@ def generate_markdown_report(data: Dict[str, Any], stats: Dict[str, Any]) -> str
         ('avg_cyclomatic_complexity', 'Avg Cyclomatic Complexity', 'lower_better', 10),
         ('avg_method_length', 'Avg Method Length (lines)', 'lower_better', 30),
         ('comment_density', 'Comment Density (%)', 'range', (20, 40)),
-        ('maintainability_index', 'Maintainability Index', 'higher_better', 65),
         ('avg_nesting_depth', 'Avg Nesting Depth', 'lower_better', 3),
     ]
 
@@ -453,24 +448,6 @@ def generate_markdown_report(data: Dict[str, Any], stats: Dict[str, Any]) -> str
                 f"🟢 **Good Comment Density:** {comment_density:.1f}% is in a healthy range."
             )
 
-    # Check maintainability
-    maintainability = metrics.get('maintainability_index', 0)
-    if isinstance(maintainability, (int, float)):
-        if maintainability < 65:
-            recommendations.append(
-                f"🔴 **Low Maintainability:** Maintainability index is {maintainability:.1f}. "
-                "Focus on reducing complexity, improving documentation, and refactoring."
-            )
-        elif maintainability < 85:
-            recommendations.append(
-                f"🟡 **Moderate Maintainability:** Maintainability index is {maintainability:.1f}. "
-                "Room for improvement through targeted refactoring."
-            )
-        else:
-            recommendations.append(
-                f"🟢 **Good Maintainability:** Maintainability index is {maintainability:.1f}."
-            )
-
     # Code smells
     if stats['code_smells']:
         total_smells = sum(stats['code_smells'].values())
@@ -498,7 +475,7 @@ def main():
         "--output",
         "-o",
         default=None,
-        help="Output path for markdown report (default: SELF_ANALYSIS.md for standard, SELF_ANALYSIS_LLM.md for llm)"
+        help="Output path for markdown report (default: SELF_ANALYSIS.md for standard, analysis_report.md for llm)"
     )
     parser.add_argument(
         "--skip-analysis",
@@ -518,7 +495,7 @@ def main():
     # Set default output path based on format
     if args.output is None:
         if args.format == "llm":
-            args.output = "SELF_ANALYSIS_LLM.md"
+            args.output = "analysis_report.md"
         else:
             args.output = "SELF_ANALYSIS.md"
 
@@ -527,9 +504,12 @@ def main():
         print("Error: Must run from Mercator root directory (code_analysis/ not found)")
         sys.exit(1)
 
+    # Define target directory for analysis (what we're analyzing)
+    target_dir = "code_analysis"
+
     # Run analysis unless skipped
     if not args.skip_analysis:
-        success, message = run_analysis()
+        success, message = run_analysis(target_dir)
         if not success:
             print(f"\nAnalysis failed: {message}")
             print("Use --skip-analysis to generate report from existing data")
@@ -537,8 +517,8 @@ def main():
     else:
         print("Skipping analysis, using existing summary.json")
 
-    # Load summary
-    summary_path = Path("code_analysis/analysis_output/summary.json")
+    # Load summary (dynamic path based on target directory)
+    summary_path = Path(f"{target_dir}/analysis_output/summary.json")
     try:
         data = load_summary(summary_path)
     except FileNotFoundError as e:
@@ -586,8 +566,9 @@ def main():
         generate_llm_report(
             summary=summary,
             smells=smells,
-            analyzed_dir="code_analysis",
-            output_path=str(output_path)
+            analyzed_dir=target_dir,
+            output_path=str(output_path),
+            summary_json_path=str(summary_path)
         )
 
     else:

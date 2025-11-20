@@ -1,13 +1,18 @@
 """
 Analyzer for TypeScript source files.
 """
-from typing import Dict, List, Optional, Any
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from tree_sitter import Node
 
 from code_analysis.analyzers.javascript import JavaScriptAnalyzer
-from code_analysis.analyzers.typescript_types import TypeScriptTypeExtractor
+from code_analysis.analyzers.type_parsers import TypeScriptTypeExtractor
 from code_analysis.analyzers.utils import (
     ClassExtractionConfig,
     ClassInfoBuilder,
+    TreeWalker,
 )
 
 from code_analysis.models import (
@@ -16,7 +21,7 @@ from code_analysis.models import (
     FunctionInfo,
 )
 
-from code_analysis.language_models.typescript_models import (
+from code_analysis.models.typescript import (
     InterfaceInfo,
     NamespaceInfo,
     TypeParameter,
@@ -50,7 +55,13 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
     TypeScript-specific class info builder that handles generics and type parameters.
     """
 
-    def extract(self, node, siblings, idx, post_process_method=None):
+    def extract(
+        self,
+        node: Node,
+        siblings: List[Node],
+        idx: int,
+        post_process_method: Optional[Any] = None
+    ) -> Optional[ClassInfo]:
         """
         Extract class information with TypeScript-specific features.
 
@@ -79,9 +90,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         elif node_type == "interface_declaration":
             class_info.kind = "interface"
 
-        for child in self.analyzer.get_node_children(node):
-            child_type = self.analyzer.get_node_type(child)
-
+        for child, child_type in TreeWalker.iterate_children_with_type(node, self.analyzer.get_node_type):
             # Check for abstract modifier
             if child_type == "abstract":
                 is_abstract = True
@@ -109,17 +118,16 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
                         generics.append(param_str)
                 else:
                     # Fallback to old method
-                    for param in self.analyzer.get_node_children(child):
-                        if self.analyzer.get_node_type(param) == "type_parameter":
+                    for param, param_type in TreeWalker.iterate_children_with_type(child, self.analyzer.get_node_type):
+                        if param_type == "type_parameter":
                             generics.append(self._extract_generic_with_constraint(param))
 
             # Extract base classes from class_heritage
             elif child_type == "class_heritage":
                 # TypeScript has: class_heritage -> extends_clause -> identifier
-                for heritage_child in self.analyzer.get_node_children(child):
-                    if self.analyzer.get_node_type(heritage_child) == "extends_clause":
-                        for base_child in self.analyzer.get_node_children(heritage_child):
-                            base_type = self.analyzer.get_node_type(base_child)
+                for heritage_child, heritage_type in TreeWalker.iterate_children_with_type(child, self.analyzer.get_node_type):
+                    if heritage_type == "extends_clause":
+                        for base_child, base_type in TreeWalker.iterate_children_with_type(heritage_child, self.analyzer.get_node_type):
                             if base_type in {"identifier", "type_identifier"}:
                                 base_types.append(self.analyzer.get_text(base_child))
 
@@ -129,7 +137,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         class_info.attributes = attributes if attributes else None
         return class_info
 
-    def _extract_decorator(self, decorator_node):
+    def _extract_decorator(self, decorator_node: Node) -> Optional[str]:
         """
         Extract decorator text from a decorator node with full argument preservation.
 
@@ -140,8 +148,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             String representation of the decorator with arguments (e.g., "Entity" or "Table('users')")
         """
         # Get the decorator content (skip the @ symbol by getting children)
-        for child in self.analyzer.get_node_children(decorator_node):
-            child_type = self.analyzer.get_node_type(child)
+        for child, child_type in TreeWalker.iterate_children_with_type(decorator_node, self.analyzer.get_node_type):
             if child_type == "identifier":
                 # Simple decorator: Entity (without @)
                 return self.analyzer.get_text(child)
@@ -154,7 +161,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
                 return self.analyzer.get_text(child)
         return None
 
-    def _extract_generic_with_constraint(self, type_param_node):
+    def _extract_generic_with_constraint(self, type_param_node: Node) -> str:
         """
         Extract generic type parameter with optional constraint.
 
@@ -167,23 +174,19 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         param_name = None
         constraint = None
 
-        for child in self.analyzer.get_node_children(type_param_node):
-            child_type = self.analyzer.get_node_type(child)
+        for child, child_type in TreeWalker.iterate_children_with_type(type_param_node, self.analyzer.get_node_type):
             if child_type == "type_identifier":
                 param_name = self.analyzer.get_text(child)
             elif child_type == "constraint":
                 # Extract the constraint type (what follows "extends")
                 # The constraint node contains the actual type, not "extends" keyword
                 # For complex types (intersections, unions), get the full text
-                constraint_children = self.analyzer.get_node_children(child)
-                if constraint_children:
-                    # Get the first non-keyword child (could be intersection_type, union_type, etc.)
-                    for constraint_child in constraint_children:
-                        constraint_child_type = self.analyzer.get_node_type(constraint_child)
-                        # Skip the "extends" keyword node if present
-                        if constraint_child_type not in {"extends"}:
-                            constraint = self.analyzer.get_text(constraint_child)
-                            break
+                # Get the first non-keyword child (could be intersection_type, union_type, etc.)
+                for constraint_child, constraint_child_type in TreeWalker.iterate_children_with_type(child, self.analyzer.get_node_type):
+                    # Skip the "extends" keyword node if present
+                    if constraint_child_type not in {"extends"}:
+                        constraint = self.analyzer.get_text(constraint_child)
+                        break
 
         if param_name:
             if constraint:
@@ -191,7 +194,12 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
             return param_name
         return self.analyzer.get_text(type_param_node)
 
-    def _extract_field(self, field_node, siblings, idx):
+    def _extract_field(
+        self,
+        field_node: Node,
+        siblings: List[Node],
+        idx: int
+    ) -> Optional[FieldInfo]:
         """
         Extract field information with TypeScript-specific features (access modifiers).
         Handles: access modifiers, static, readonly, optional, and decorators.
@@ -292,7 +300,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
                 )
         return None
 
-    def _extract_decorator_from_field(self, decorator_node):
+    def _extract_decorator_from_field(self, decorator_node: Node) -> Optional[str]:
         """
         Extract decorator text from a field decorator node.
 
@@ -315,7 +323,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
                 return f"@{self.analyzer.get_text(child)}"
         return None
 
-    def _extract_field_type(self, type_annotation_node):
+    def _extract_field_type(self, type_annotation_node: Node) -> Optional[str]:
         """
         Extract field type from type_annotation node.
         Uses type extractor for complex types when available.
@@ -449,7 +457,7 @@ class TypeScriptClassInfoBuilder(ClassInfoBuilder):
         # Fallback: return name or unknown
         return str(type_dict.get("name", "unknown"))
 
-    def _extract_access_modifier(self, accessibility_node):
+    def _extract_access_modifier(self, accessibility_node: Node) -> Optional[str]:
         """Extract access modifier (public, private, protected) from accessibility_modifier node."""
         for modifier_child in self.analyzer.get_node_children(accessibility_node):
             modifier_text = self.analyzer.get_text(modifier_child).strip()
@@ -464,10 +472,10 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
     Extends JavaScriptAnalyzer since TypeScript is a superset of JavaScript.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize the TypeScript analyzer with type extractor."""
         super().__init__(*args, **kwargs)
-        self._type_extractor = None
+        self._type_extractor: Optional[TypeScriptTypeExtractor] = None
 
     @property
     def type_extractor(self) -> TypeScriptTypeExtractor:
@@ -479,11 +487,16 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
     def get_language(self) -> str:
         return "typescript"
 
-    def get_class_node_types(self):
+    def get_class_node_types(self) -> List[str]:
         """Get TypeScript class node types including interfaces and abstract classes."""
         return ["class_declaration", "interface_declaration", "abstract_class_declaration"]
 
-    def extract_class_info(self, node, siblings, idx) -> Optional[ClassInfo]:
+    def extract_class_info(
+        self,
+        node: Node,
+        siblings: List[Node],
+        idx: int
+    ) -> Optional[ClassInfo]:
         """
         Extract class information from a class declaration node.
         Uses builder pattern with TypeScript-specific features (generics, type parameters).
@@ -496,7 +509,12 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         )
         return result
 
-    def _extract_constructor_parameter_properties(self, method, fields, method_node):
+    def _extract_constructor_parameter_properties(
+        self,
+        method: FunctionInfo,
+        fields: List[FieldInfo],
+        method_node: Node
+    ) -> None:
         """
         Extract parameter properties from a constructor.
 
@@ -508,7 +526,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
             fields: List of fields to append to
             method_node: The AST node for the method
         """
-        from code_analysis.language_models.typescript_models import TypeScriptFieldInfo
+        from code_analysis.models.typescript import TypeScriptFieldInfo
 
         # Only process constructors
         if method.name != "constructor":
@@ -566,7 +584,12 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                     )
                     fields.append(field)
 
-    def extract_function_info(self, node, siblings, idx):
+    def extract_function_info(
+        self,
+        node: Node,
+        siblings: List[Node],
+        idx: int
+    ) -> FunctionInfo:
         """
         Extract function information from a function declaration node.
         Extends JavaScript function extraction to handle TypeScript-specific features.
@@ -676,7 +699,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         return func_info
 
-    def _extract_decorator_text(self, decorator_node):
+    def _extract_decorator_text(self, decorator_node: Node) -> Optional[str]:
         """
         Extract decorator text from a decorator node.
 
@@ -699,7 +722,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
                 return f"@{self.get_text(child)}"
         return None
 
-    def get_parameters(self, node) -> list:
+    def get_parameters(self, node: Node) -> List[Any]:
         """
         Get the parameters for a function declaration node.
         Uses generic parameter extraction with TypeScript-specific type annotations.
@@ -716,7 +739,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         return params
 
-    def extract_dependencies(self) -> list:
+    def extract_dependencies(self) -> List[str]:
         """
         Extract import dependencies from the code.
         Extends JavaScript dependency extraction to handle TypeScript-specific imports.
@@ -746,15 +769,53 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         # Create a temporary builder instance to use its conversion method
         builder = TypeScriptClassInfoBuilder(self)
         return builder._type_dict_to_string(type_dict)
-    def extract_interfaces(self, root_node) -> List[InterfaceInfo]:
+    def extract_interfaces(self, root_node: Node) -> List[InterfaceInfo]:
         """
-        Extract interface declarations from TypeScript code.
+        Extract all interface declarations from TypeScript AST.
+
+        Traverses the AST to find interface_declaration nodes and extracts complete
+        interface information including name, generic type parameters, extends clauses,
+        method signatures, property signatures, index signatures, and call signatures.
+
+        TypeScript interfaces support:
+        - Generic type parameters: interface Foo<T, U> { ... }
+        - Inheritance: interface Bar extends Foo, Baz { ... }
+        - Method signatures: method(param: Type): ReturnType
+        - Property declarations: prop: Type | prop?: Type
+        - Index signatures: [key: string]: any
+        - Call signatures: (param: Type): ReturnType
+        - Construct signatures: new (param: Type): Instance
 
         Args:
-            root_node: The root AST node to traverse
+            root_node: Root AST node to start traversal from. Typically the module/file
+                root node returned by Tree-sitter parser after parsing TypeScript source.
 
         Returns:
-            List of InterfaceInfo objects representing interfaces in the code
+            List of InterfaceInfo objects, one per interface found. Returns empty
+            list if no interfaces present. List is ordered by appearance in source code.
+
+        Example:
+            >>> code = '''
+            ... interface IRepository<T extends BaseEntity> {
+            ...   findById(id: string): Promise<T | null>;
+            ...   save(entity: T): Promise<void>;
+            ...   readonly count: number;
+            ... }
+            ... '''
+            >>> analyzer = TypeScriptAnalyzer("file.ts", code)
+            >>> interfaces = analyzer.extract_interfaces(analyzer.ast)
+            >>> iface = interfaces[0]
+            >>> print(f"{iface.name}: {len(iface.method_signatures)} methods")
+            'IRepository: 2 methods'
+            >>> print(iface.type_parameters[0].name)
+            'T'
+
+        Note:
+            - Exported interfaces (export interface Foo) are handled normally
+            - Generic constraints (T extends Base) preserved in type_parameters
+            - Method overloads captured as separate method signatures
+            - Optional properties (prop?: Type) flagged in TypeScriptFieldInfo
+            - Nested interfaces in namespaces handled by extract_namespaces()
         """
         interfaces = []
 
@@ -768,7 +829,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         return interfaces
 
-    def _extract_interface_info(self, node) -> Optional[InterfaceInfo]:
+    def _extract_interface_info(self, node: Node) -> Optional[InterfaceInfo]:
         """
         Extract detailed information from an interface declaration node.
 
@@ -852,8 +913,49 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         return None
 
-    def _extract_type_parameters(self, type_params_node) -> List[TypeParameter]:
-        """Extract generic type parameters from a type_parameters node."""
+    def _extract_type_parameters(self, type_params_node: Node) -> List[TypeParameter]:
+        """
+        Extract generic type parameters from type_parameters node.
+
+        Parses TypeScript generic type parameter declarations including parameter name,
+        optional constraint (extends clause), and optional default type. Handles complex
+        constraints like unions, intersections, and nested generics.
+
+        Supported patterns:
+        - Simple: <T>
+        - Constrained: <T extends BaseType>
+        - With default: <T = DefaultType>
+        - Complex: <T extends U | V = W>
+        - Multiple: <T, U extends T, V = any>
+
+        Args:
+            type_params_node: AST node of type "type_parameters" containing one or more
+                type_parameter children. Typically found in class_declaration,
+                interface_declaration, or function_declaration nodes.
+
+        Returns:
+            List of TypeParameter objects with name, constraint, and default fields.
+            Returns empty list if node contains no valid type parameters.
+
+        Example:
+            >>> code = 'class Box<T extends Serializable = JsonSerializable> {}'
+            >>> analyzer = TypeScriptAnalyzer("file.ts", code)
+            >>> class_node = analyzer.ast.root_node.child(0)
+            >>> type_params_node = find_type_parameters_node(class_node)
+            >>> params = analyzer._extract_type_parameters(type_params_node)
+            >>> param = params[0]
+            >>> param.name
+            'T'
+            >>> param.constraint['text']
+            'Serializable'
+            >>> param.default['text']
+            'JsonSerializable'
+
+        Note:
+            Constraints and defaults stored as dicts with 'type' and 'text' keys.
+            'type' indicates AST node type, 'text' contains source representation.
+            Handles complex constraint types: union_type, intersection_type, generic_type.
+        """
         type_params = []
 
         for param_node in self.get_node_children(type_params_node):
@@ -894,7 +996,7 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         return type_params
 
-    def _extract_interface_extends(self, extends_clause) -> List[str]:
+    def _extract_interface_extends(self, extends_clause: Node) -> List[str]:
         """Extract interface names from extends clause."""
         extends_list = []
 
@@ -908,8 +1010,49 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         return extends_list
 
-    def _extract_method_signature(self, method_node) -> Optional[TypeScriptMethodInfo]:
-        """Extract method signature from interface (without implementation)."""
+    def _extract_method_signature(self, method_node: Node) -> Optional[TypeScriptMethodInfo]:
+        """
+        Extract method signature from interface declaration.
+
+        Parses method signatures in interfaces (declarations without implementations)
+        including method name, parameters with types, and return type annotation.
+        Method signatures define the contract that implementing classes must fulfill.
+
+        Args:
+            method_node: AST node of type "method_signature" from within an
+                interface_body. Contains property_identifier, formal_parameters,
+                and optional type_annotation children.
+
+        Returns:
+            TypeScriptMethodInfo object with signature details, or None if method
+            name cannot be extracted. Info includes:
+            - name: Method name
+            - signature: Full method signature string
+            - parameters: List of typed parameters
+            - return_type: Return type annotation (if present)
+            - is_abstract: Always True for interface methods
+
+        Example:
+            >>> code = '''
+            ... interface IService {
+            ...   fetchData(id: string, options?: RequestOptions): Promise<Data>;
+            ... }
+            ... '''
+            >>> analyzer = TypeScriptAnalyzer("file.ts", code)
+            >>> iface = analyzer.extract_interfaces(analyzer.ast)[0]
+            >>> method = iface.method_signatures[0]
+            >>> method.name
+            'fetchData'
+            >>> method.return_type
+            'Promise<Data>'
+            >>> len(method.parameters)
+            2
+
+        Note:
+            Interface method signatures have no implementation (no body).
+            All interface methods treated as abstract (is_abstract=True).
+            Optional parameters indicated by '?' in AST and parameter.optional flag.
+        """
         method_name = None
         return_type = None
         parameters = []
@@ -948,8 +1091,48 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         return None
 
-    def _extract_property_signature(self, property_node) -> Optional[TypeScriptFieldInfo]:
-        """Extract property signature from interface."""
+    def _extract_property_signature(self, property_node: Node) -> Optional[TypeScriptFieldInfo]:
+        """
+        Extract property signature from interface declaration.
+
+        Parses property signatures in interfaces including property name, type annotation,
+        readonly modifier, and optional marker. Properties define data members that
+        implementing classes or objects must provide.
+
+        Args:
+            property_node: AST node of type "property_signature" from within an
+                interface_body. May contain property_identifier, '?', 'readonly',
+                and type_annotation children.
+
+        Returns:
+            TypeScriptFieldInfo object with property details, or None if property
+            name cannot be extracted. Info includes:
+            - name: Property name
+            - type: Type annotation string
+            - is_readonly: True if readonly modifier present
+            - is_optional: True if '?' marker present
+
+        Example:
+            >>> code = '''
+            ... interface IUser {
+            ...   readonly id: string;
+            ...   name: string;
+            ...   age?: number;
+            ... }
+            ... '''
+            >>> analyzer = TypeScriptAnalyzer("file.ts", code)
+            >>> iface = analyzer.extract_interfaces(analyzer.ast)[0]
+            >>> props = iface.property_signatures
+            >>> props[0].name, props[0].is_readonly
+            ('id', True)
+            >>> props[2].is_optional
+            True
+
+        Note:
+            Readonly properties cannot be reassigned after initialization.
+            Optional properties may be undefined (age?: number allows undefined).
+            Type annotation extracted as string, not parsed into type AST.
+        """
         property_name = None
         property_type = None
         is_optional = False
@@ -980,8 +1163,53 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
 
         return None
 
-    def _extract_index_signature(self, index_node) -> Optional[Dict[str, Any]]:
-        """Extract index signature ([key: string]: Type)."""
+    def _extract_index_signature(self, index_node: Node) -> Optional[Dict[str, Any]]:
+        """
+        Extract index signature from interface or type.
+
+        Parses index signatures that define dynamic property access patterns.
+        Index signatures allow objects to have arbitrary properties of a specific type,
+        enabling dictionary-like or map-like structures.
+
+        Common patterns:
+        - String index: [key: string]: ValueType
+        - Number index: [index: number]: ElementType
+        - Generic: [K in keyof T]: T[K]
+
+        Args:
+            index_node: AST node of type "index_signature" from interface_body
+                or type literal. Contains '[', identifier (key name), type annotation
+                (key type), ']', and type_annotation (value type).
+
+        Returns:
+            Dictionary with 'key' and 'value' fields, or None if signature malformed:
+            - key: Dict with 'name' (identifier) and 'type' (key type)
+            - value: String representation of value type
+
+            Example: {
+                'key': {'name': 'key', 'type': 'string'},
+                'value': 'User'
+            }
+
+        Example:
+            >>> code = '''
+            ... interface IUserMap {
+            ...   [userId: string]: User;
+            ... }
+            ... '''
+            >>> analyzer = TypeScriptAnalyzer("file.ts", code)
+            >>> iface = analyzer.extract_interfaces(analyzer.ast)[0]
+            >>> idx_sig = iface.index_signatures[0]
+            >>> idx_sig['key']['type']
+            'string'
+            >>> idx_sig['value']
+            'User'
+
+        Note:
+            Index signatures enable dynamic property access: userMap[dynamicKey].
+            String index signature implies any property name is valid.
+            Number index signature used for array-like structures.
+        """
         key_name = None
         key_type = None
         value_type = None
@@ -1066,17 +1294,57 @@ class TypeScriptAnalyzer(JavaScriptAnalyzer):
         """Extract parameters from a formal_parameters node."""
         return self.get_parameters(params_node)
 
-    def extract_namespaces(self, root_node, parent_namespace: Optional[str] = None) -> List[NamespaceInfo]:
+    def extract_namespaces(self, root_node: Node, parent_namespace: Optional[str] = None) -> List[NamespaceInfo]:
         """
-        Extract namespace declarations from TypeScript code.
-        Handles nested namespaces recursively.
+        Extract namespace declarations from TypeScript code with nesting support.
+
+        Traverses the AST to find namespace/module declarations and recursively extracts
+        their contents including classes, interfaces, functions, and nested namespaces.
+        Builds hierarchical namespace paths for proper scoping.
+
+        TypeScript namespaces (formerly called "internal modules") organize code into
+        logical groups and prevent global namespace pollution. They can contain:
+        - Classes and interfaces
+        - Functions and variables
+        - Nested namespaces
+        - Exported and non-exported members
 
         Args:
-            root_node: The root AST node to traverse
-            parent_namespace: Parent namespace path (for nested namespaces)
+            root_node: Root AST node to traverse. Typically module root.
+            parent_namespace: Optional parent namespace path for nested namespaces.
+                Used to build full qualified names like "Company.Product.Feature".
 
         Returns:
-            List of NamespaceInfo objects representing namespaces in the code
+            List of NamespaceInfo objects representing top-level and nested namespaces.
+            Each NamespaceInfo contains extracted classes, interfaces, functions, and
+            child namespaces. Returns empty list if no namespaces found.
+
+        Example:
+            >>> code = '''
+            ... namespace Company {
+            ...   export interface IProduct { id: string; }
+            ...   export class ProductService {
+            ...     getProduct(id: string): IProduct { ... }
+            ...   }
+            ...   export namespace Utils {
+            ...     export function validate(id: string): boolean { ... }
+            ...   }
+            ... }
+            ... '''
+            >>> analyzer = TypeScriptAnalyzer("file.ts", code)
+            >>> namespaces = analyzer.extract_namespaces(analyzer.ast)
+            >>> ns = namespaces[0]
+            >>> print(f"{ns.name}: {len(ns.interfaces)} interfaces, {len(ns.classes)} classes")
+            'Company: 1 interfaces, 1 classes'
+            >>> print(ns.nested_namespaces[0].name)
+            'Utils'
+
+        Note:
+            - Handles both "namespace" and "module" keywords (module is deprecated)
+            - Builds fully qualified names: nested "Utils" becomes "Company.Utils"
+            - Processes exported members (export namespace, export class, etc.)
+            - Tree-sitter may use "internal_module" node type for namespaces
+            - Recursively processes nested namespaces to arbitrary depth
         """
         namespaces = []
 

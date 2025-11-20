@@ -21,7 +21,11 @@ from code_analysis.core import (
     AnalysisContext,
 )
 from code_analysis.metrics.registration import register_default_extractors
-from code_analysis.metrics_summary import display_metrics_summary
+from code_analysis.reporting.metrics_summary import display_metrics_summary
+from code_analysis.reporting.llm_report_generator import (
+    generate_llm_report,
+    extract_code_smells_from_results,
+)
 from code_analysis.utils.logging_utils import (
     get_cli_logger,
     get_logger,
@@ -43,10 +47,20 @@ except ImportError:
     pass  # _tqdm remains None, HAS_TQDM remains False
 
 
-def format_progress_bar(current, total, bar_length=50):
+def format_progress_bar(current: int, total: int, bar_length: int = 50) -> str:
     """
-    Format a simple ASCII progress bar.
-    Used when tqdm is not available.
+    Format a simple ASCII progress bar for terminal display.
+
+    Used when tqdm is not available to provide basic progress feedback.
+
+    Args:
+        current: Current progress count (number of files processed)
+        total: Total number of files to process
+        bar_length: Length of the progress bar in characters (default: 50)
+
+    Returns:
+        Formatted string containing ASCII progress bar with percentage and counts
+        Example: "[----------->           ] 25.0% (5/20)"
     """
     percent = float(current) * 100 / total
     arrow = "-" * int(percent / 100 * bar_length - 1) + ">"
@@ -54,8 +68,15 @@ def format_progress_bar(current, total, bar_length=50):
     return f"[{arrow}{spaces}] {percent:.1f}% ({current}/{total})"
 
 
-def progress_callback(progress_bar, current, total):
-    """Progress callback that updates the progress bar."""
+def progress_callback(progress_bar, current: int, total: int) -> None:
+    """
+    Progress callback that updates the progress bar during analysis.
+
+    Args:
+        progress_bar: tqdm progress bar instance (or None if tqdm not available)
+        current: Current number of files processed
+        total: Total number of files to process
+    """
     if HAS_TQDM and progress_bar is not None:  # Check progress_bar is not None
         progress_bar.update(1)
     else:
@@ -64,9 +85,18 @@ def progress_callback(progress_bar, current, total):
         sys.stdout.flush()
 
 
-def print_pretty_summary(summary_str: str):
+def print_pretty_summary(summary_str: str) -> None:
     """
-    Print the analysis summary to the console with pretty formatting.
+    Print the analysis summary to the console with color-coded formatting.
+
+    Applies ANSI color codes to highlight different sections of the summary:
+    - Critical/High issues in red/magenta
+    - Warnings in yellow
+    - Normal metrics in green
+    - Headers in cyan
+
+    Args:
+        summary_str: Raw summary text to format and print
     """
     init(autoreset=True)
 
@@ -132,7 +162,7 @@ def print_pretty_summary(summary_str: str):
     print(summary_str)
 
 
-def main():
+def main() -> None:
     """
     Main entry point for the CLI.
     """
@@ -183,6 +213,47 @@ def main():
         "--show-detailed-metrics",
         action="store_true",
         help="Show detected code areas (file and lines) for key metrics",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=str,
+        default=None,
+        help="Output directory for analysis results (default: <analyzed_dir>/analysis_output)",
+    )
+    parser.add_argument(
+        "--skip-dependencies",
+        action="store_true",
+        help="Skip dependency health analysis (faster, no external API calls)",
+    )
+    parser.add_argument(
+        "-s",
+        "--source-only",
+        action="store_true",
+        help="[DEPRECATED] Source-only filtering is now enabled by default. This flag is kept for backward compatibility.",
+    )
+    parser.add_argument(
+        "-a",
+        "--all-files",
+        action="store_true",
+        help="Analyze ALL files including tests, infrastructure, and build artifacts (disables default source-only filtering)",
+    )
+    parser.add_argument(
+        "--source-preset",
+        type=str,
+        default="balanced",
+        choices=["strict", "balanced", "permissive"],
+        help="Source filtering preset: strict (minimal), balanced (recommended), permissive (light filtering)",
+    )
+    parser.add_argument(
+        "--source-config",
+        type=str,
+        default=None,
+        help="Path to .mercatorrc.json configuration file",
+    )
+    parser.add_argument(
+        "--show-filters",
+        action="store_true",
+        help="Show what would be included/excluded without running analysis",
     )
     args = parser.parse_args()
 
@@ -239,37 +310,95 @@ def main():
     config = get_default_config()
     config.language = args.language
     config.chunk_size = args.chunk_size
-    config.output_dir = os.path.join(args.directory, "analysis_output")
+    # Use --output-dir if provided, otherwise default to <analyzed_dir>/analysis_output
+    config.output_dir = args.output_dir if args.output_dir else os.path.join(args.directory, "analysis_output")
+    config.skip_dependencies = args.skip_dependencies
 
-    # Create output directory if it doesn't exist
-    if config.output_dir:
+    # Determine source filtering mode
+    # Source-only is now DEFAULT (v2.0+)
+    # --all-files explicitly disables it
+    # --source-only is kept for backward compatibility but is now redundant
+    source_only_enabled = not args.all_files
+
+    # Create output directory if it doesn't exist (unless just showing filters)
+    if config.output_dir and not args.show_filters:
         os.makedirs(config.output_dir, exist_ok=True)
 
     # --- Analysis phase ---
+    # Create analysis context (will be reused for summary to preserve exclusion stats)
+    analysis_context = AnalysisContext.create(
+        language=args.language,
+        output_dir=config.output_dir,
+        max_workers=config.max_workers,
+        chunk_size=args.chunk_size,
+        progress_callback=callback,
+        skip_dependencies=config.skip_dependencies,
+        source_only=source_only_enabled,
+        source_filter_preset=args.source_preset,
+        source_config_path=args.source_config,
+        show_filters=args.show_filters,
+    )
+
     results, errors = analyze_files(
         directory=args.directory,
-        context=AnalysisContext.create(
-            language=args.language,
-            output_dir=config.output_dir,
-            max_workers=config.max_workers,
-            chunk_size=args.chunk_size,
-            progress_callback=callback
-        )
+        context=analysis_context
     )
+
+    # If just showing filters, exit here
+    if args.show_filters:
+        logger.info("Exiting after showing filter summary (--show-filters)")
+        return
 
     # --- Summary phase ---
     if config.output_dir:
         output_path = os.path.join(
             config.output_dir, f"summary.{args.output_format}"
         )
+        # Update context output path for summary writing
+        analysis_context.config.output_path = output_path
     else:
         output_path = None
 
+    # Reuse same context to preserve exclusion statistics
     summary = create_analysis_summary(
         results=results,
         errors=errors,
-        context=AnalysisContext.create(output_path=output_path)
+        context=analysis_context
     )
+
+    # Generate LLM-optimized report
+    if config.output_dir:
+        try:
+            # Extract code smells from results
+            smells = extract_code_smells_from_results(results)
+
+            # Prepare summary dict with codebase metrics
+            llm_summary = {
+                'total_files': summary.analyzed_files,
+                'failed_files': summary.failed_files,
+                'total_classes': len([c for r in results for c in r.classes]),
+                'total_methods': sum(
+                    len(result.functions) +
+                    sum(len(cls.methods) for cls in result.classes)
+                    for result in results
+                ),
+                **summary.codebase_metrics  # Spread all codebase metrics
+            }
+
+            # Generate LLM report
+            llm_report_path = os.path.join(config.output_dir, "analysis_report.md")
+            summary_json_path = os.path.join(config.output_dir, "summary.json")
+
+            generate_llm_report(
+                summary=llm_summary,
+                smells=smells,
+                analyzed_dir=args.directory,
+                output_path=llm_report_path,
+                summary_json_path=summary_json_path
+            )
+        except Exception as e:
+            cli_logger.warning(f"Failed to generate LLM report: {e}")
+            logger.debug(f"LLM report generation error details:", exc_info=True)
 
     # If --show-detailed-metrics is set, print detected code areas for key metrics
     if args.show_detailed_metrics:
@@ -310,11 +439,25 @@ def main():
         cli_logger.info("")  # New line after progress bar
 
     cli_logger.info("")
+
+    # Build exclusion summary if filtering was enabled
+    exclusion_text = ""
+    if summary.filtering_enabled and summary.total_files_excluded > 0:
+        exclusion_text = f"\n⏭️  Excluded: {summary.total_files_excluded} files from analysis\n"
+        # Sort by count (descending) and show top exclusions
+        sorted_dirs = sorted(summary.excluded_directories.items(), key=lambda x: x[1], reverse=True)
+        for dir_name, count in sorted_dirs[:5]:  # Show top 5
+            exclusion_text += f"   • {count} files in {dir_name}/ \n"
+        if len(sorted_dirs) > 5:
+            exclusion_text += f"   • ... and {len(sorted_dirs) - 5} more directories\n"
+        exclusion_text += f"\n💡 Tip: Use --all-files to analyze everything\n"
+
     print_pretty_summary(
         "===== Analysis Summary =====\n"
-        + f"Analyzed files: {summary.analyzed_files}\n"
-        + f"Failed files: {summary.failed_files}\n"
-        + f"Total time: {elapsed:.2f} seconds\n"
+        + f"✅ Analyzed: {summary.analyzed_files} source files\n"
+        + f"❌ Failed: {summary.failed_files} files\n"
+        + exclusion_text
+        + f"⏱️  Total time: {elapsed:.2f} seconds\n"
         + (
             "\nErrors:\n"
             + "\n".join(f"  - {e}" for e in summary.errors[:10])

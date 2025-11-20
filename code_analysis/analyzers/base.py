@@ -9,10 +9,10 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Generator, List, Optional, Tuple
 
-from tree_sitter import Node
+from tree_sitter import Node, Tree
 
-from code_analysis.ast_parser import ASTParser, get_ast_parser
-from code_analysis.detectors.code_smells import detect_code_smells
+from code_analysis.analyzers.ast_parser import ASTParser, get_ast_parser
+from code_analysis.detectors import detect_code_smells
 
 # Import Metrics v2.0 system
 from code_analysis.metrics import MetricsPipeline
@@ -42,6 +42,7 @@ class AnalyzerConfig:
     detect_code_smells: bool = True
     extract_documentation: bool = True
     max_depth: Optional[int] = None
+    skip_dependencies: bool = False
 
 
 class BaseAnalyzer(ABC):
@@ -64,7 +65,7 @@ class BaseAnalyzer(ABC):
         config (AnalyzerConfig): Configuration options for the analyzer
     """
 
-    def __init__(self, filepath: str, code: str, config: Optional[AnalyzerConfig] = None):
+    def __init__(self, filepath: str, code: str, config: Optional[AnalyzerConfig] = None) -> None:
         """
         Initialize the analyzer.
 
@@ -80,14 +81,14 @@ class BaseAnalyzer(ABC):
         self._parser: Optional[ASTParser] = None
 
     @property
-    def parser(self):
+    def parser(self) -> ASTParser:
         """Lazy-loaded AST parser for the language."""
         if self._parser is None:
             self._parser = get_ast_parser(self.get_language())
         return self._parser
 
     @property
-    def ast(self):
+    def ast(self) -> Tree:
         """Lazy-loaded AST for the source code."""
         if self._ast is None:
             self._ast = self.parser.parse(self.code)
@@ -145,6 +146,7 @@ class BaseAnalyzer(ABC):
                 functions=functions,
                 ast_root=root,
                 filepath=self.filepath,
+                skip_dependencies=self.config.skip_dependencies,
             )
             metrics = result.metrics
             # Note: evaluations are available in result.evaluations if needed
@@ -425,7 +427,7 @@ class BaseAnalyzer(ABC):
             >>> if self._check_syntax_errors(root):
             >>>     return FileAnalysisResult(errors=["Syntax error detected"])
         """
-        from code_analysis.ast_node_types import ERROR_NODE_TYPES
+        from code_analysis.analyzers.ast_node_types import ERROR_NODE_TYPES
 
         def check_node(node: Node) -> bool:
             if self.get_node_type(node) in ERROR_NODE_TYPES:
@@ -507,7 +509,7 @@ class BaseAnalyzer(ABC):
         Note:
             Subclasses should define language-specific configs and call this method.
         """
-        from code_analysis.ast_node_types import PARAMETER_NODE_TYPES, IDENTIFIER_NODE_TYPES
+        from code_analysis.analyzers.ast_node_types import PARAMETER_NODE_TYPES, IDENTIFIER_NODE_TYPES
 
         # Apply default configuration
         if config is None:
@@ -655,7 +657,7 @@ class BaseAnalyzer(ABC):
         Returns:
             FieldInfo object if extraction successful, None otherwise
         """
-        from code_analysis.ast_node_types import IDENTIFIER_NODE_TYPES
+        from code_analysis.analyzers.ast_node_types import IDENTIFIER_NODE_TYPES
 
         field_name = None
         field_type = None

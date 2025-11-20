@@ -1,9 +1,12 @@
 """
 Analyzer for Ruby source files.
 """
+from __future__ import annotations
 
 import re
-from typing import List, Any, Optional, Dict, Tuple, Callable
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from tree_sitter import Node
 
 from code_analysis.analyzers.base import BaseAnalyzer
 from code_analysis.analyzers.utils import ClassExtractionConfig, ClassInfoBuilder
@@ -16,7 +19,7 @@ from code_analysis.models import (
     MethodParameter,
     RefinementInfo,
 )
-from code_analysis.analyzers.ruby_decorator_patterns import (
+from code_analysis.analyzers.ruby_utils.framework_patterns import (
     RubyFrameworkPatternDetector,
     FrameworkPatternsResult,
 )
@@ -34,11 +37,28 @@ RUBY_CLASS_CONFIG = ClassExtractionConfig(
 class RubyClassInfoBuilder(ClassInfoBuilder):
     """Ruby-specific class info builder."""
 
-    def extract(self, node, siblings, idx, post_process_method=None):
+    def extract(
+        self,
+        node: Node,
+        siblings: List[Node],
+        idx: int,
+        post_process_method: Optional[Callable[..., None]] = None
+    ) -> Optional[ClassInfo]:
         """
-        Ruby has a simpler structure - methods and fields are direct children.
+        Extract class information from a Ruby class declaration node.
 
-        Override to handle Ruby's flat structure without a body node.
+        Ruby classes have a flat structure where methods and fields are direct children
+        rather than nested in a body node. This method handles Ruby-specific features
+        including module inclusion, singleton methods, and attr_accessors.
+
+        Args:
+            node: The class declaration AST node
+            siblings: Sibling nodes for context
+            idx: Index of this node among siblings
+            post_process_method: Optional callback for processing methods (unused in Ruby)
+
+        Returns:
+            ClassInfo object with all class members, or None if class name not found
         """
         from code_analysis.models import ClassInfo, Documentation
 
@@ -71,16 +91,38 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
             namespace=", ".join(included_modules) if included_modules else None,
         )
 
-    def _extract_class_name(self, children):
-        """Extract class name from constant or constant_path node."""
+    def _extract_class_name(self, children: List[Node]) -> str:
+        """
+        Extract class name from child nodes.
+
+        Searches for constant or constant_path nodes among children
+        and returns the first match as the class name.
+
+        Args:
+            children: List of AST child nodes to search
+
+        Returns:
+            Class name as string, or empty string if not found
+        """
         for child in children:
             child_type = self.analyzer.get_node_type(child)
             if child_type in {"constant", "constant_path"}:
                 return self.analyzer.get_text(child)
         return ""
 
-    def _extract_bases(self, children):
-        """Extract base classes from superclass node."""
+    def _extract_bases(self, children: List[Node]) -> List[str]:
+        """
+        Extract base class names from superclass node.
+
+        Ruby supports single inheritance. This method finds the superclass
+        node and extracts the parent class name.
+
+        Args:
+            children: List of AST child nodes to search
+
+        Returns:
+            List of base class names (single element for Ruby's single inheritance)
+        """
         bases = []
         for child in children:
             if self.analyzer.get_node_type(child) == "superclass":
@@ -92,8 +134,27 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
                         break
         return bases
 
-    def _extract_members(self, children):
-        """Extract methods, fields, and constants from body_statement or direct children."""
+    def _extract_members(
+        self,
+        children: List[Node]
+    ) -> Tuple[List[FunctionInfo], List[FieldInfo], List[ConstantInfo]]:
+        """
+        Extract all class members (methods, fields, constants) from child nodes.
+
+        Processes both body_statement nodes and direct children to extract:
+        - Instance and class methods
+        - Instance variables and attr_accessors
+        - Class constants
+        - Singleton class methods (class << self)
+
+        Tracks access modifiers (public, private, protected) as it processes members.
+
+        Args:
+            children: List of AST child nodes from the class declaration
+
+        Returns:
+            Tuple of (methods, fields, constants) lists
+        """
         methods: List[FunctionInfo] = []
         fields: List[FieldInfo] = []
         constants: List[ConstantInfo] = []
@@ -124,11 +185,38 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
 
         return methods, fields, constants
 
-    def _process_member(self, node, siblings, idx, methods, fields, constants, current_access="public"):
+    def _process_member(
+        self,
+        node: Node,
+        siblings: List[Node],
+        idx: int,
+        methods: List[FunctionInfo],
+        fields: List[FieldInfo],
+        constants: List[ConstantInfo],
+        current_access: str = "public"
+    ) -> str:
         """
-        Process a single member node (method, field, or constant).
+        Process a single member node and append to appropriate collection.
 
-        Returns the updated access modifier level.
+        Handles different member types:
+        - Access modifier declarations (public, private, protected)
+        - Method definitions (instance and singleton)
+        - Instance variables
+        - Constants (assignments to uppercase identifiers)
+        - Attr accessors (attr_reader, attr_writer, attr_accessor)
+        - Singleton class blocks (class << self)
+
+        Args:
+            node: The AST node to process
+            siblings: Sibling nodes for context
+            idx: Index of this node among siblings
+            methods: List to append methods to (modified in-place)
+            fields: List to append fields to (modified in-place)
+            constants: List to append constants to (modified in-place)
+            current_access: Current access modifier level
+
+        Returns:
+            Updated access modifier level (may change if node is access modifier)
         """
         node_type = self.analyzer.get_node_type(node)
 
@@ -170,8 +258,25 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
 
         return current_access
 
-    def _extract_field(self, field_node, siblings, idx, access="public"):
-        """Extract instance variable field."""
+    def _extract_field(
+        self,
+        field_node: Node,
+        siblings: List[Node],
+        idx: int,
+        access: str = "public"
+    ) -> FieldInfo:
+        """
+        Extract instance variable field from field node.
+
+        Args:
+            field_node: AST node representing an instance variable (@variable)
+            siblings: Sibling nodes for documentation extraction
+            idx: Index of this node among siblings
+            access: Access modifier (public, private, protected)
+
+        Returns:
+            FieldInfo object representing the instance variable
+        """
         name = self.analyzer.get_text(field_node)
         doc_text = self.analyzer.get_doc_comment(field_node)
         doc = Documentation(summary=doc_text, details=doc_text) if doc_text else None
@@ -182,7 +287,13 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
             access=access,
         )
 
-    def _extract_constant(self, assignment_node, siblings, idx, access="public"):
+    def _extract_constant(
+        self,
+        assignment_node: Node,
+        siblings: List[Node],
+        idx: int,
+        access: str = "public"
+    ) -> Optional[ConstantInfo]:
         """
         Extract constant from assignment node.
 
@@ -222,11 +333,28 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
 
         return None
 
-    def _extract_attr_accessors(self, call_node, access="public"):
+    def _extract_attr_accessors(
+        self,
+        call_node: Node,
+        access: str = "public"
+    ) -> List[FieldInfo]:
         """
-        Extract attr_accessor, attr_reader, attr_writer as synthetic fields.
+        Extract Ruby attr_accessor/reader/writer declarations as synthetic fields.
 
-        Returns a list of FieldInfo objects representing the generated accessors.
+        Ruby's attr_* methods generate getter/setter methods for instance variables.
+        This method creates FieldInfo objects to represent these generated accessors.
+
+        Supported declarations:
+        - attr_reader: Creates getter only
+        - attr_writer: Creates setter only
+        - attr_accessor: Creates both getter and setter
+
+        Args:
+            call_node: AST node representing the attr_* method call
+            access: Access modifier (public, private, protected)
+
+        Returns:
+            List of FieldInfo objects representing the generated instance variables
         """
         fields: List[FieldInfo] = []
         children = self.analyzer.get_node_children(call_node)
@@ -269,8 +397,19 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
 
         return fields
 
-    def _extract_included_modules(self, children):
-        """Extract modules that are included or extended."""
+    def _extract_included_modules(self, children: List[Node]) -> List[str]:
+        """
+        Extract modules that are included or extended into the class.
+
+        Ruby mixins are included via `include ModuleName` or `extend ModuleName`.
+        This method finds these declarations and extracts the module names.
+
+        Args:
+            children: List of AST child nodes to search
+
+        Returns:
+            List of strings in format "include ModuleName" or "extend ModuleName"
+        """
         modules = []
         for child in children:
             child_type = self.analyzer.get_node_type(child)
@@ -302,8 +441,25 @@ class RubyClassInfoBuilder(ClassInfoBuilder):
 
         return modules
 
-    def _extract_singleton_class_members(self, singleton_node):
-        """Extract methods from singleton class (class << self) blocks."""
+    def _extract_singleton_class_members(
+        self,
+        singleton_node: Node
+    ) -> Tuple[List[FunctionInfo], List[FieldInfo]]:
+        """
+        Extract methods from singleton class (class << self) blocks.
+
+        Ruby singleton classes define class-level methods. This is equivalent to
+        `def self.method_name` but allows multiple methods in a single block.
+
+        All extracted methods are marked as static and respect access modifiers
+        declared within the singleton class block.
+
+        Args:
+            singleton_node: AST node representing the singleton class block
+
+        Returns:
+            Tuple of (methods, fields) lists. Fields list is currently always empty.
+        """
         methods = []
         fields: List[FieldInfo] = []
         current_access = "public"
@@ -481,7 +637,13 @@ class RubyAnalyzer(BaseAnalyzer):
                 functions.append(self.extract_function_info(node, siblings, idx))
         return functions
 
-    def extract_class_info(self, node: Any, siblings: List[Any], idx: int, parent_namespace: Optional[str] = None) -> Optional[ClassInfo]:
+    def extract_class_info(
+        self,
+        node: Node,
+        siblings: List[Node],
+        idx: int,
+        parent_namespace: Optional[str] = None
+    ) -> Optional[ClassInfo]:
         """
         Extract class information from a class definition node.
 
@@ -520,7 +682,13 @@ class RubyAnalyzer(BaseAnalyzer):
 
         return class_info
 
-    def extract_module_info(self, node: Any, siblings: List[Any], idx: int, parent_namespace: Optional[str] = None) -> Optional[ClassInfo]:
+    def extract_module_info(
+        self,
+        node: Node,
+        siblings: List[Node],
+        idx: int,
+        parent_namespace: Optional[str] = None
+    ) -> Optional[ClassInfo]:
         """
         Extract module information from a module definition node.
 
@@ -559,7 +727,12 @@ class RubyAnalyzer(BaseAnalyzer):
 
         return module_info
 
-    def extract_function_info(self, node: Any, siblings: List[Any], idx: int) -> FunctionInfo:
+    def extract_function_info(
+        self,
+        node: Node,
+        siblings: List[Node],
+        idx: int
+    ) -> FunctionInfo:
         """
         Extract function information from a method definition node.
 
@@ -629,7 +802,7 @@ class RubyAnalyzer(BaseAnalyzer):
             attributes=attributes if attributes else None,
         )
 
-    def get_doc_comment(self, node: Any) -> str:
+    def get_doc_comment(self, node: Node) -> str:
         """
         Get documentation comment for a node.
 
@@ -666,7 +839,7 @@ class RubyAnalyzer(BaseAnalyzer):
 
         return '\n'.join(comments) if comments else ""
 
-    def _extract_comment_text(self, comment_node: Any) -> str:
+    def _extract_comment_text(self, comment_node: Node) -> str:
         """Extract text from a comment node, handling both # and =begin...=end styles."""
         content: str = comment_node.text.decode('utf-8')
 
@@ -692,7 +865,7 @@ class RubyAnalyzer(BaseAnalyzer):
                 content = content[1:].strip()
             return content
 
-    def get_class_node_types(self) -> list:
+    def get_class_node_types(self) -> List[str]:
         """Return Ruby class and module node types."""
         return ["class", "module"]
 
@@ -773,7 +946,7 @@ class RubyAnalyzer(BaseAnalyzer):
         Returns:
             List of dependency names (strings)
         """
-        from code_analysis.extractors.dependency_ruby import RubyDependencyExtractor
+        from code_analysis.language_extractors.dependency_ruby import RubyDependencyExtractor
 
         extractor = RubyDependencyExtractor(self.code)
         dependencies = extractor.extract()
@@ -792,7 +965,7 @@ class RubyAnalyzer(BaseAnalyzer):
         Returns:
             List of RefinementInfo objects containing refinement details
         """
-        from code_analysis.extractors.refinement_ruby import RubyRefinementExtractor
+        from code_analysis.language_extractors.refinement_ruby import RubyRefinementExtractor
 
         extractor = RubyRefinementExtractor(self.code, self)
         return extractor.extract_refinements(root)
@@ -844,7 +1017,7 @@ class RubyAnalyzer(BaseAnalyzer):
 
         # Detect metaprogramming patterns
         try:
-            from code_analysis.analyzers.ruby_metaprogramming_detector import RubyMetaprogrammingDetector
+            from code_analysis.analyzers.ruby_utils import RubyMetaprogrammingDetector
 
             detector = RubyMetaprogrammingDetector(self.code)
             metaprogramming_info = detector.detect_all_patterns(self.ast)

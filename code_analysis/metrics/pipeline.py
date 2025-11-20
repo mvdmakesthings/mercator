@@ -55,8 +55,13 @@ except ImportError:
             if path.is_file():
                 return str(path.parent)
             return str(path)
-        except Exception:
-            # If any error occurs, just return filepath as-is
+        except (OSError, ValueError, RuntimeError) as e:
+            # Specific exceptions from Path operations:
+            # - OSError: File system errors (permissions, invalid paths, I/O errors)
+            # - ValueError: Invalid path strings or path components
+            # - RuntimeError: Symlink loops or other resolution failures
+            # Fallback to ensure analysis continues with basic path
+            logger.debug(f"Failed to resolve path {filepath}: {e}")
             return filepath if filepath else "."
 
 
@@ -91,6 +96,7 @@ class MetricsPipeline:
         functions: List[FunctionInfo],
         ast_root: Optional[Any] = None,
         filepath: str = "",
+        skip_dependencies: bool = False,
     ) -> FileMetricsResult:
         """
         Calculate all metrics for a single file.
@@ -104,6 +110,7 @@ class MetricsPipeline:
             functions: List of extracted function information
             ast_root: Optional AST root node from Tree-sitter
             filepath: Optional file path for context
+            skip_dependencies: Whether to skip dependency health analysis
 
         Returns:
             FileMetricsResult containing metrics, evaluations, and any errors
@@ -127,17 +134,31 @@ class MetricsPipeline:
         if filepath:
             try:
                 project_root = find_project_root(filepath)
-            except Exception as e:
+            except (OSError, ValueError, RuntimeError) as e:
+                # Specific exceptions from find_project_root and Path operations:
+                # - OSError: File system errors (permissions, I/O errors)
+                # - ValueError: Invalid path strings
+                # - RuntimeError: Path resolution failures (symlink loops)
+                # Analysis continues with None project_root - metrics will use defaults
                 logger.debug(f"Failed to find project root for {filepath}: {e}")
                 project_root = None
+
+        # Detect language from filepath for language-specific extractors
+        from code_analysis.language_detection import detect_language
+        language = detect_language(filepath) if filepath else "unknown"
 
         context: Dict[str, Any] = {
             "file_path": filepath,
             "project_root": project_root,
+            "language": language,
         }
 
         # Get all registered extractors
         extractors = MetricsRegistry.get_all()
+
+        # Skip dependency_health extractor if requested
+        if skip_dependencies:
+            extractors = [e for e in extractors if e.name != "dependency_health"]
 
         if not extractors:
             logger.warning("No metric extractors registered")

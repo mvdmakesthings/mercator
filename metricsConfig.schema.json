@@ -4,7 +4,9 @@
   "title": "Mercator Metrics Configuration",
   "description": "Configuration for code quality metrics and thresholds in Mercator code analysis toolkit",
   "type": "object",
-  "required": ["metrics"],
+  "required": [
+    "metrics"
+  ],
   "additionalProperties": false,
   "properties": {
     "metrics": {
@@ -14,7 +16,11 @@
         ".*": {
           "type": "object",
           "description": "Individual metric configuration",
-          "required": ["min", "max", "type"],
+          "required": [
+            "min",
+            "max",
+            "type"
+          ],
           "additionalProperties": false,
           "properties": {
             "min": {
@@ -27,7 +33,11 @@
             },
             "type": {
               "type": "string",
-              "enum": ["average", "total", "percentage"],
+              "enum": [
+                "average",
+                "total",
+                "percentage"
+              ],
               "description": "How the metric is calculated: average across entities, total sum, or percentage"
             },
             "severity": {
@@ -36,7 +46,11 @@
                 {
                   "type": "object",
                   "description": "Single-threshold severity levels (for metrics where higher is worse)",
-                  "required": ["warning", "high", "critical"],
+                  "required": [
+                    "warning",
+                    "high",
+                    "critical"
+                  ],
                   "additionalProperties": false,
                   "properties": {
                     "warning": {
@@ -56,7 +70,11 @@
                 {
                   "type": "object",
                   "description": "Range-based severity levels (for metrics with acceptable ranges)",
-                  "required": ["warning", "high", "critical"],
+                  "required": [
+                    "warning",
+                    "high",
+                    "critical"
+                  ],
                   "additionalProperties": false,
                   "properties": {
                     "warning": {
@@ -92,7 +110,7 @@
             },
             "higherIsBetter": {
               "type": "boolean",
-              "description": "If true, higher values are better (e.g., maintainability_index). Default is false (lower is better)",
+              "description": "If true, higher values are better (e.g., identifier_quality_score). Default is false (lower is better)",
               "default": false
             },
             "description": {
@@ -134,29 +152,25 @@
           "max": 40,
           "type": "percentage",
           "severity": {
-            "warning": [15, 45],
-            "high": [10, 50],
-            "critical": [0, 60]
+            "warning": [
+              15,
+              45
+            ],
+            "high": [
+              10,
+              50
+            ],
+            "critical": [
+              0,
+              60
+            ]
           },
           "description": "Percentage of lines that are comments"
-        },
-        "maintainability_index": {
-          "min": 85,
-          "max": 100,
-          "type": "average",
-          "severity": {
-            "warning": 65,
-            "high": 50,
-            "critical": 20
-          },
-          "higherIsBetter": true,
-          "description": "Composite index indicating code maintainability"
         }
       },
       "weights": {
         "avg_cyclomatic_complexity": 10,
-        "comment_density": 5,
-        "maintainability_index": 10
+        "comment_density": 5
       }
     }
   ]

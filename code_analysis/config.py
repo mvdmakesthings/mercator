@@ -78,8 +78,27 @@ class AnalysisConfig:
     log_format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
     log_date_format: str = "%Y-%m-%d %H:%M:%S"
     metrics_config_path: str = "metricsConfig.json"
+    skip_dependencies: bool = False
 
-    def __post_init__(self):
+    # Source filtering options (ENABLED BY DEFAULT)
+    source_only: bool = True
+    """
+    Enable source-only filtering (exclude tests, infrastructure, etc.).
+
+    DEFAULT: True (enabled by default as of v2.0)
+    Set to False or use --all-files flag to analyze everything.
+    """
+
+    source_filter_preset: str = 'balanced'
+    """Preset mode for source filtering: 'strict', 'balanced', or 'permissive'"""
+
+    source_config_path: Optional[str] = None
+    """Path to .mercatorrc.json configuration file"""
+
+    show_filters: bool = False
+    """Show what would be filtered without actually filtering"""
+
+    def __post_init__(self) -> None:
         """Validate configuration values."""
         if self.max_workers < 1:
             raise ValueError("max_workers must be at least 1")
@@ -163,15 +182,19 @@ class AnalysisConfig:
                     logging.debug("Metrics configuration validated against schema")
             except ImportError:
                 logging.debug("jsonschema not available, skipping validation")
+            except FileNotFoundError:
+                # JUSTIFICATION: Schema file is optional for validation.
+                # If not found, skip validation and continue (graceful degradation).
+                logging.debug("Schema file not found, skipping validation")
             except Exception as e:
-                # Check if it's a ValidationError by checking the module name
+                # JUSTIFICATION: jsonschema.ValidationError cannot be imported at top level
+                # because jsonschema is an optional dependency (not always installed).
+                # Check dynamically and wrap in ConfigurationError for better error messages.
                 if e.__class__.__module__ == 'jsonschema.exceptions' and e.__class__.__name__ == 'ValidationError':
                     from code_analysis.exceptions import ConfigurationError
                     raise ConfigurationError(f"Invalid metrics configuration: {str(e)}") from e
-                elif isinstance(e, FileNotFoundError):
-                    logging.debug("Schema file not found, skipping validation")
                 else:
-                    # Re-raise other unexpected exceptions
+                    # Re-raise other unexpected exceptions (no silent failures)
                     raise
 
             return config_data  # type: ignore[no-any-return]
@@ -180,8 +203,37 @@ class AnalysisConfig:
             return {"metrics": {}}
 
 
-# Private singleton instance - do not access directly
-_default_config: Optional[AnalysisConfig] = None
+class _ConfigManager:
+    """
+    Manages the singleton AnalysisConfig instance.
+
+    This class-based singleton eliminates the need for global statements
+    while maintaining the same singleton pattern behavior.
+    """
+
+    _instance: Optional[AnalysisConfig] = None
+
+    @classmethod
+    def get_instance(cls) -> AnalysisConfig:
+        """
+        Get or create the singleton config instance.
+
+        Returns:
+            The default AnalysisConfig singleton instance.
+        """
+        if cls._instance is None:
+            cls._instance = AnalysisConfig()
+        return cls._instance
+
+    @classmethod
+    def reset_instance(cls) -> None:
+        """
+        Reset the singleton instance.
+
+        Warning:
+            This should only be used in test fixtures to ensure test isolation.
+        """
+        cls._instance = None
 
 
 def get_default_config() -> AnalysisConfig:
@@ -204,10 +256,7 @@ def get_default_config() -> AnalysisConfig:
         For testing, use reset_default_config() to clear the singleton
         between tests to ensure test isolation.
     """
-    global _default_config
-    if _default_config is None:
-        _default_config = AnalysisConfig()
-    return _default_config
+    return _ConfigManager.get_instance()
 
 
 def reset_default_config() -> None:
@@ -229,5 +278,4 @@ def reset_default_config() -> None:
         >>>     yield
         >>>     reset_default_config()
     """
-    global _default_config
-    _default_config = None
+    _ConfigManager.reset_instance()

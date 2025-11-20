@@ -1,0 +1,32 @@
+{
+  "sourceOnly": true,
+  "preset": "strict",
+  "includePatterns": [
+    "src/**",
+    "lib/**",
+    "app/**"
+  ],
+  "excludePatterns": [
+    "spec/**",
+    "test/**",
+    "tests/**",
+    "**/*.test.*",
+    "**/*.spec.*"
+  ],
+  "excludeDirs": [
+    "infrastructure",
+    "db",
+    "docs",
+    "config",
+    "bin",
+    "scripts"
+  ],
+  "languageOverrides": {
+    "csharp": {
+      "excludePatterns": [
+        "*.Tests/**",
+        "*.Infrastructure/**"
+      ]
+    }
+  }
+}
