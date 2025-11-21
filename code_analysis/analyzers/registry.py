@@ -11,6 +11,7 @@ from code_analysis.analyzers.javascript import JavaScriptAnalyzer
 from code_analysis.analyzers.typescript import TypeScriptAnalyzer
 from code_analysis.analyzers.tsx import TSXAnalyzer
 from code_analysis.analyzers.ruby import RubyAnalyzer
+from code_analysis.analyzers.rdl import RDLAnalyzer
 
 class AnalyzerRegistry:
     """
@@ -53,3 +54,4 @@ AnalyzerRegistry.register("javascript", JavaScriptAnalyzer)
 AnalyzerRegistry.register("typescript", TypeScriptAnalyzer)
 AnalyzerRegistry.register("tsx", TSXAnalyzer)
 AnalyzerRegistry.register("ruby", RubyAnalyzer)
+AnalyzerRegistry.register("rdl", RDLAnalyzer)

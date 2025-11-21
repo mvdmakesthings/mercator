@@ -27,7 +27,8 @@ VALID_LANGUAGES: FrozenSet[str] = frozenset({
     "typescript",
     "tsx",
     "csharp",
-    "ruby"
+    "ruby",
+    "rdl"
 })
 
 # Mapping of file extensions to language identifiers
@@ -45,6 +46,8 @@ EXTENSION_TO_LANGUAGE: Mapping[str, str] = MappingProxyType({
     ".cs": "csharp",
     # Ruby
     ".rb": "ruby",
+    # RDL (SQL Server Reporting Services)
+    ".rdl": "rdl",
 })
 
 # Set of all supported file extensions for glob patterns

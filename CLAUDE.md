@@ -8,7 +8,7 @@ Mercator is a modular, extensible toolkit for analyzing source code repositories
 
 **Primary Language:** Python 3.11.8
 **Build Tool:** UV
-**Supported Analysis Languages:** C# (full), Python, JavaScript, TypeScript, Ruby (extensible)
+**Supported Analysis Languages:** C# (full), Python, JavaScript, TypeScript, Ruby, RDL/SSRS (extensible)
 
 ## Modernization Implementation Plan Tracking
 
@@ -345,6 +345,85 @@ python scripts/self_analysis.py --output custom_report.md --format llm
 See the generated reports for examples:
 - [SELF_ANALYSIS.md](../SELF_ANALYSIS.md) - Standard format
 - [SELF_ANALYSIS_LLM.md](../SELF_ANALYSIS_LLM.md) - LLM-optimized format
+
+### Batch Analysis
+
+Analyze multiple projects in a directory and generate a consolidated report comparing code quality metrics across all projects.
+
+```bash
+# Basic usage - analyzes all subdirectories in ../fidelity-life/
+python3 scripts/batch_analysis.py
+
+# Parallel execution for faster analysis
+python3 scripts/batch_analysis.py --parallel --max-workers 4
+
+# Resume previous analysis (skip already-analyzed projects)
+python3 scripts/batch_analysis.py --resume
+
+# Custom base directory and output file
+python3 scripts/batch_analysis.py --base-path ~/projects --output my_report.md
+
+# Include dependency health analysis (slower, requires external APIs)
+python3 scripts/batch_analysis.py --include-dependencies
+
+# Verbose output
+python3 scripts/batch_analysis.py --verbose
+```
+
+**What it does:**
+- Discovers all immediate subdirectories in the base path (default: `../fidelity-life/`)
+- Runs Mercator analysis on each project sequentially or in parallel
+- Tracks successes, failures, and execution times
+- Aggregates metrics from all `summary.json` files
+- Generates a consolidated markdown report with:
+  - Executive summary (total projects, success rate, total time)
+  - Project status table with health scores and grades
+  - Key metrics dashboard comparing critical metrics across projects
+  - Security overview (vulnerabilities, secrets, dependency issues)
+  - Technical debt ranking (sorted by SQALE debt ratio)
+  - Top issues across all projects
+  - Detailed failure logs for any failed analyses
+
+**Generated Output:**
+- `batch_analysis_report.md` (configurable via `--output`)
+- Each project gets its own `analysis_output/` directory with standard Mercator outputs
+
+**When to use it:**
+- Comparing code quality across multiple microservices or projects
+- Identifying which projects need immediate attention
+- Tracking improvements across your entire codebase portfolio
+- Generating executive reports on code quality metrics
+- Finding common issues and patterns across projects
+
+**Performance Tips:**
+- Use `--parallel` for faster analysis of many projects (4-8 workers recommended)
+- Use `--resume` to continue interrupted batch analyses
+- Skip dependency analysis with default settings for faster execution
+- Each project timeout is 10 minutes; very large projects may need investigation
+
+**Example Output:**
+```
+🔍 Discovering projects in ../fidelity-life...
+
+Found 15 projects:
+  1. flash-flash-uw-worker
+  2. flash-upp-website
+  ...
+
+🚀 Starting sequential analysis of 15 projects...
+
+[1/15] 📊 Analyzing flash-flash-uw-worker...
+✅ Completed: flash-flash-uw-worker (23.4s)
+
+[2/15] 📊 Analyzing flash-upp-website...
+✅ Completed: flash-upp-website (18.7s)
+...
+
+📝 Generating report...
+
+✅ Batch analysis complete!
+📄 Report saved to: batch_analysis_report.md
+```
 
 ## Architecture
 
@@ -944,12 +1023,29 @@ Mercator provides comprehensive **readability metrics** designed for modern code
 1. Create analyzer in `code_analysis/analyzers/{language}.py`:
    - Inherit from `BaseAnalyzer`
    - Implement required methods
-2. Register in `code_analysis/registry.py`:
+   - For Tree-sitter languages: use standard AST parsing
+   - For XML-based languages (like RDL): override `parser` and `ast` properties
+2. Register in `code_analysis/analyzers/registry.py`:
    ```python
    AnalyzerRegistry.register("newlang", NewLangAnalyzer)
    ```
-3. Add language patterns to `code_analysis/language_detection.py`
+3. Add language patterns to `code_analysis/language_detection.py`:
+   - Add to `VALID_LANGUAGES` frozenset
+   - Add extension mapping to `EXTENSION_TO_LANGUAGE`
 4. Add tests in `tests/analyzers/test_{language}_analyzer.py`
+5. Add test sample files in `tests/code_samples/test_quality/`
+6. Update `CLAUDE.md` to document the new language support
+
+### Example: RDL/SSRS Support
+
+RDL (Report Definition Language) files are XML-based SSRS reports. The RDL analyzer:
+- Parses XML using ElementTree instead of Tree-sitter
+- Maps reports to "classes" and datasets to "functions"
+- Extracts data sources as dependencies
+- Analyzes embedded SQL queries and stored procedure calls
+- Counts report parameters and VB expressions
+
+See `code_analysis/analyzers/rdl.py` for implementation details.
 
 ## Output Structure
 
