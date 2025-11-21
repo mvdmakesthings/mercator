@@ -63,11 +63,68 @@ class DuplicationExtractor:
     name = "duplication"
     depends_on: List[str] = []
 
-    # Industry standard minimum clone size (Roy & Cordy, 2007)
-    MIN_CLONE_TOKENS = 30
+    # Industry standard minimum clone size
+    # Updated from 30 (Roy & Cordy 2007, Java) to 50 (modern languages)
+    # Aligns with jscpd (50) and approaches PMD/SonarQube (100)
+    MIN_CLONE_TOKENS = 50
 
     # Tokens per line approximation for converting token counts to lines
     TOKENS_PER_LINE = 3
+
+    # AST node types to skip during tokenization (prevent false positives)
+    # These structural elements create false positives after normalization
+    SKIP_NODE_TYPES = {
+        # Import/require statements (all languages)
+        "import_statement",
+        "import_from_statement",
+        "import_clause",
+        "import_specifier",
+        "namespace_import",
+        "future_import_statement",  # Python: from __future__ import
+        "require",  # Ruby
+        "require_relative",  # Ruby
+        "using_directive",  # C#
+        "export_statement",  # JavaScript/TypeScript
+
+        # Type definitions (create structural false positives)
+        "type_alias_declaration",
+        "interface_declaration",
+        "type_annotation",
+        "type_parameter_declaration",
+        "generic_type",
+
+        # Field/property declarations (data models)
+        "field_declaration",
+        "property_declaration",
+        "class_variable_declaration",
+        "property_signature",  # TypeScript interfaces
+
+        # Enum definitions
+        "enum_declaration",
+        "enum_member",
+
+        # Package/namespace declarations
+        "package_declaration",
+        "namespace_declaration",
+
+        # Decorators (Python, TypeScript, Angular)
+        "decorator",  # TypeScript @Component, @Injectable
+        "decorated_definition",  # Python @property, @staticmethod, @dataclass
+
+        # Attributes (C#)
+        "attribute",  # [JsonProperty], [Serializable]
+        "attribute_list",
+        "attribute_declaration",
+
+        # Events (C#)
+        "event_declaration",  # public event EventHandler MyEvent
+        "event_field_declaration",
+
+        # JSX/TSX (React template code)
+        "jsx_element",  # <div>...</div>
+        "jsx_self_closing_element",  # <Component />
+        "jsx_fragment",  # <>...</>
+    }
 
     def extract(
         self,
@@ -133,6 +190,180 @@ class DuplicationExtractor:
             "duplication_ratio": round(duplication_ratio, 2),
         }
 
+    def _should_analyze_node(self, node: Any) -> bool:
+        """
+        Determine if AST node should be analyzed for duplication.
+
+        Filters out structural code (imports, types, fields, decorators) and
+        language-specific boilerplate that creates false positives after
+        normalization. Only analyzes business logic.
+
+        Args:
+            node: AST node to check
+
+        Returns:
+            True if node should be analyzed, False to skip
+
+        Example:
+            >>> # Import statements return False
+            >>> node = MockNode("import_statement")
+            >>> self._should_analyze_node(node)
+            False
+
+            >>> # Python magic method returns False
+            >>> node = MockNode("function_definition")  # with name="__init__"
+            >>> self._should_analyze_node(node)
+            False
+
+            >>> # Business logic returns True
+            >>> node = MockNode("if_statement")
+            >>> self._should_analyze_node(node)
+            True
+        """
+        if not node:
+            return False
+
+        # Universal filtering (language-agnostic)
+        if node.type in self.SKIP_NODE_TYPES:
+            return False
+
+        # Language-specific filtering
+        # Python: Filter magic methods (__init__, __eq__, etc.)
+        if self._is_python_magic_method(node):
+            return False
+
+        # Ruby: Filter attr_accessor/reader/writer
+        if self._is_ruby_attr_accessor(node):
+            return False
+
+        # Ruby: Filter module mixins (include/extend)
+        if self._is_ruby_module_mixin(node):
+            return False
+
+        return True
+
+    def _is_python_magic_method(self, node: Any) -> bool:
+        """
+        Check if node is a Python magic method (dunder method).
+
+        Magic methods like __init__, __eq__, __str__ are boilerplate patterns
+        with repetitive structure that should not be flagged as duplicates.
+
+        Args:
+            node: AST node to check
+
+        Returns:
+            True if node is a Python magic method, False otherwise
+
+        Example:
+            >>> # Function named __init__
+            >>> node = parse_python("def __init__(self): pass")
+            >>> self._is_python_magic_method(node)
+            True
+
+            >>> # Regular function
+            >>> node = parse_python("def calculate(x): return x * 2")
+            >>> self._is_python_magic_method(node)
+            False
+        """
+        # Check if this is a Python function definition
+        if node.type != "function_definition":
+            return False
+
+        # Look for identifier child with dunder name
+        for child in node.children:
+            if child.type == "identifier":
+                try:
+                    name = child.text.decode('utf-8') if isinstance(child.text, bytes) else child.text
+                    # Check for double-underscore prefix and suffix
+                    if name.startswith("__") and name.endswith("__") and len(name) > 4:
+                        return True
+                except (AttributeError, UnicodeDecodeError):
+                    # If we can't read the name, assume it's not a magic method
+                    pass
+
+        return False
+
+    def _is_ruby_attr_accessor(self, node: Any) -> bool:
+        """
+        Check if node is a Ruby attr_accessor/reader/writer call.
+
+        These metaprogramming declarations create getter/setter methods and
+        have repetitive structure that should not be flagged as duplicates.
+
+        Args:
+            node: AST node to check
+
+        Returns:
+            True if node is attr_accessor/reader/writer, False otherwise
+
+        Example:
+            >>> # Ruby attr_accessor
+            >>> node = parse_ruby("attr_accessor :name, :age")
+            >>> self._is_ruby_attr_accessor(node)
+            True
+
+            >>> # Regular method call
+            >>> node = parse_ruby("validate_presence_of :name")
+            >>> self._is_ruby_attr_accessor(node)
+            False
+        """
+        # Check if this is a Ruby call node
+        if node.type != "call":
+            return False
+
+        # Look for identifier child with attr_* name
+        for child in node.children:
+            if child.type == "identifier":
+                try:
+                    name = child.text.decode('utf-8') if isinstance(child.text, bytes) else child.text
+                    if name in {"attr_accessor", "attr_reader", "attr_writer"}:
+                        return True
+                except (AttributeError, UnicodeDecodeError):
+                    pass
+
+        return False
+
+    def _is_ruby_module_mixin(self, node: Any) -> bool:
+        """
+        Check if node is a Ruby include/extend statement.
+
+        Module mixins are similar to import statements and should be filtered
+        to avoid false positives from repeated module inclusions.
+
+        Args:
+            node: AST node to check
+
+        Returns:
+            True if node is include/extend, False otherwise
+
+        Example:
+            >>> # Ruby include
+            >>> node = parse_ruby("include Serializable")
+            >>> self._is_ruby_module_mixin(node)
+            True
+
+            >>> # Regular method call
+            >>> node = parse_ruby("process_data")
+            >>> self._is_ruby_module_mixin(node)
+            False
+        """
+        # Check if this is a Ruby call node
+        if node.type != "call":
+            return False
+
+        # Look for identifier child with include/extend name
+        for child in node.children:
+            if child.type == "identifier":
+                try:
+                    name = child.text.decode('utf-8') if isinstance(child.text, bytes) else child.text
+                    if name in {"include", "extend", "prepend"}:  # prepend is also a mixin method
+                        return True
+                except (AttributeError, UnicodeDecodeError):
+                    pass
+
+        return False
+
     def _tokenize_code(self, root: Any) -> List[Tuple[str, str]]:
         """
         Traverse AST and extract normalized tokens.
@@ -190,6 +421,10 @@ class DuplicationExtractor:
         def traverse(node: Any) -> None:
             """Recursively traverse AST and collect tokens."""
             if not node:
+                return
+
+            # Skip structural nodes (imports, types, fields) - prevents false positives
+            if not self._should_analyze_node(node):
                 return
 
             node_type = node.type

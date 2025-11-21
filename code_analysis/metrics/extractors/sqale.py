@@ -156,8 +156,12 @@ class SQALEExtractor:
             self.REMEDIATION_COSTS.get(issue["severity"], 5) for issue in issues
         )
 
-        # Calculate development cost
-        total_lines = context.get("loc", 0) or context.get("total_lines", 0)
+        # Calculate development cost based on source lines (not including comments/blanks)
+        total_lines = context.get("sloc", 0)
+        if total_lines == 0:
+            # Fallback to loc if sloc unavailable
+            total_lines = context.get("loc", 0) or context.get("total_lines", 0)
+
         development_cost_minutes = total_lines * self.DEVELOPMENT_COST_PER_LINE
 
         # Calculate debt ratio (avoid division by zero)

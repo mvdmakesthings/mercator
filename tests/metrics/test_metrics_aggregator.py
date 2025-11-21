@@ -407,24 +407,30 @@ class TestMetricsAggregator:
         assert round(result["metrics"]["comment_density"], 2) == 33.33
 
     def test_recalculate_duplication_ratio(self):
-        """Test duplication ratio recalculation from totals."""
-        # Demonstrates the critical bug that was hiding 75% underreporting:
-        # File A: 10% duplication (50 duplicated / 500 sloc)
-        # File B: 50% duplication (100 duplicated / 200 sloc)
+        """Test duplication ratio recalculation from totals using loc (not sloc).
+
+        After bugfix, duplication_ratio uses total_loc as denominator (not total_sloc)
+        because duplicated_lines counts ALL instances of duplicated code, which can
+        exceed sloc when the same code is duplicated many times.
+        """
+        # File A: 10% duplication (50 duplicated / 500 loc)
+        # File B: 50% duplication (100 duplicated / 200 loc)
         # WRONG: (10% + 50%) / 2 = 30%
         # CORRECT: (50 + 100) / (500 + 200) = 21.43%
         file_metrics = [
             {
                 "filepath": "a.py",
-                "duplication_ratio": 10.0,  # 50 duplicated / 500 sloc
+                "duplication_ratio": 10.0,  # 50 duplicated / 500 loc
                 "duplicated_lines": 50,
-                "sloc": 500,
+                "loc": 500,
+                "sloc": 400,  # sloc is less than loc (has comments/blanks)
             },
             {
                 "filepath": "b.py",
-                "duplication_ratio": 50.0,  # 100 duplicated / 200 sloc
+                "duplication_ratio": 50.0,  # 100 duplicated / 200 loc
                 "duplicated_lines": 100,
-                "sloc": 200,
+                "loc": 200,
+                "sloc": 160,
             },
         ]
 
@@ -432,12 +438,61 @@ class TestMetricsAggregator:
 
         # Verify totals
         assert result["metrics"]["total_duplicated_lines"] == 150
-        assert result["metrics"]["total_sloc"] == 700
+        assert result["metrics"]["total_loc"] == 700
 
-        # CRITICAL FIX: Duplication should be recalculated
+        # CRITICAL FIX: Duplication should be recalculated using loc (not sloc)
         # WRONG would be: 30.0 (simple mean - hides duplication!)
         # CORRECT is: 21.43 (150 / 700 = 21.43%)
         assert round(result["metrics"]["duplication_ratio"], 2) == 21.43
+
+    def test_duplication_ratio_never_exceeds_100_percent(self):
+        """Test that duplication ratio is capped at 100% (bugfix validation).
+
+        Before fix: Using sloc as denominator could cause >100% when duplicated_lines
+        (which counts all instances) exceeded sloc (unique source lines).
+
+        After fix: Using loc as denominator and validation cap prevents >100%.
+        """
+        # Scenario: Heavy duplication where same code repeated many times
+        # File has 1000 loc, but 1100 lines are duplicated (110% before fix)
+        # This happens when large blocks are duplicated multiple times
+        file_metrics = [
+            {
+                "filepath": "heavily_duplicated.py",
+                "duplication_ratio": 110.0,  # Would be >100% with old formula
+                "duplicated_lines": 1100,  # All instances counted
+                "loc": 1000,  # Total lines in file
+                "sloc": 800,  # Source lines (no comments/blanks)
+            },
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # After fix: Should be capped at 100%
+        # Formula: (1100 / 1000) * 100 = 110%, but capped at 100%
+        assert result["metrics"]["duplication_ratio"] == 100.0
+
+    def test_duplication_ratio_uses_loc_not_sloc(self):
+        """Verify duplication ratio uses loc (not sloc) as denominator.
+
+        This prevents >100% duplication when duplicated_lines (all instances)
+        exceeds sloc (unique source lines).
+        """
+        file_metrics = [
+            {
+                "filepath": "test.py",
+                "duplication_ratio": 50.0,
+                "duplicated_lines": 500,
+                "loc": 1000,  # Should be used as denominator
+                "sloc": 800,  # Should NOT be used
+            },
+        ]
+
+        result = self.aggregator.aggregate(file_metrics)
+
+        # Formula: (500 / 1000) * 100 = 50%
+        # If it used sloc: (500 / 800) * 100 = 62.5% (WRONG)
+        assert result["metrics"]["duplication_ratio"] == 50.0
 
     def test_recalculate_sqale_debt_ratio(self):
         """Test SQALE debt ratio recalculation."""

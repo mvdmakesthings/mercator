@@ -965,6 +965,182 @@ ConfigurationError: Invalid metrics configuration at 'metrics -> avg_cyclomatic_
 Schema path: properties -> metrics -> patternProperties -> .* -> properties -> type -> enum
 ```
 
+## Key Metrics Explained
+
+### Technical Debt Ratio (SQALE)
+
+The **SQALE Technical Debt Ratio** measures the cost to fix all code quality issues as a percentage of the original development cost. This metric answers: "How much effort to fix issues vs. how much effort to write the code?"
+
+**Formula:**
+```
+Technical Debt Ratio = (Total Remediation Minutes / Development Cost Minutes) × 100%
+```
+
+**Components:**
+- **Total Remediation Minutes**: Time to fix all detected issues (complexity, documentation, code smells)
+- **Development Cost Minutes**: Estimated time to write the code initially
+  - Calculated as: `SLOC × 0.06 minutes/line` (SQALE industry standard)
+  - Uses SLOC (source lines of code) excluding comments and blank lines
+
+**Rating Scale:**
+- **A (≤5%)**: Excellent - minimal technical debt
+- **B (6-10%)**: Good - manageable debt
+- **C (11-20%)**: Fair - some attention needed
+- **D (21-50%)**: Poor - significant refactoring required
+- **E (>50%)**: Critical - major quality issues
+
+**Example:**
+A 10,000 SLOC project with poor documentation (1,500 undocumented items):
+- Development Cost: 10,000 × 0.06 = 600 minutes
+- Technical Debt: 1,500 items × 15 min = 22,500 minutes (documentation) + other issues
+- Debt Ratio: (22,500 / 600) × 100 = 3,750% (Rating: E)
+
+**Important Notes:**
+- **Can exceed 100%**: A 200% ratio means fixing issues takes 2× longer than writing the code initially
+- **High values are legitimate**: Codebases with poor documentation coverage (e.g., 8-10%) legitimately have high debt ratios (1,000%+)
+- **Documentation dominates**: Each undocumented public item adds 15 minutes (major severity). Projects with thousands of undocumented items accumulate massive debt.
+- **Fixed in 2025-01**: Now uses SLOC (not LOC) for more accurate development cost calculation
+
+### Code Duplication Ratio
+
+The **Code Duplication Ratio** measures how much code is duplicated across the codebase.
+
+**Formula:**
+```
+Code Duplication Ratio = (Duplicated Lines / Total LOC) × 100%
+```
+
+**Components:**
+- **Duplicated Lines**: Count of ALL instances of duplicated code (not unique)
+  - If a 100-line block appears 3 times, that's 300 duplicated lines
+- **Total LOC**: Total lines of code including comments and blank lines
+
+**Industry Standards:**
+- **Excellent**: < 3% duplication
+- **Good**: 3-5% duplication
+- **Acceptable**: 5-10% duplication
+- **Action Needed**: 10-20% duplication
+- **Critical**: > 20% duplication
+
+**Why Use LOC (not SLOC)?**
+- Duplicated lines counts **all instances** of duplicated code
+- Using SLOC (unique source lines) as denominator can cause >100% duplication when many copies exist
+- Using LOC (total lines) keeps the ratio in 0-100% range and is mathematically consistent
+
+**Example:**
+Project with 10,000 LOC where a 1,000-line module is duplicated 3 times:
+- Duplicated Lines: 3,000 (all 3 instances counted)
+- Total LOC: 10,000
+- Duplication Ratio: (3,000 / 10,000) × 100 = 30% (Action Needed)
+
+**Important Notes:**
+- **Capped at 100%**: Validation ensures percentage never exceeds 100%
+- **High values indicate**: Code reuse opportunities, lack of abstraction, copy-paste programming
+- **Fixed in 2025-01**: Now uses LOC (not SLOC) as denominator to prevent >100% values
+
+#### Duplication Detection Algorithm
+
+Mercator uses a **token-based clone detection** algorithm (Rabin-Karp rolling hash) with AST-aware filtering to identify code duplicates while minimizing false positives.
+
+**Algorithm Steps:**
+
+1. **AST Filtering** (NEW in 2025-01): Skip structural code that creates false positives
+   - Import/require statements (all languages)
+   - Type definitions (TypeScript interfaces, type aliases)
+   - Field/property declarations (Pydantic models, data classes)
+   - Enum definitions
+   - Package/namespace declarations
+
+2. **Tokenization**: Traverse AST and normalize tokens
+   - Identifiers → "ID" (detects renamed variables - Type 2 clones)
+   - Literals → "LIT"
+   - Operators/keywords → kept as-is
+
+3. **Rolling Hash**: Use sliding window to detect duplicate sequences
+   - Window size: **MIN_CLONE_TOKENS = 50** (updated from 30)
+   - Hash each sequence and track positions
+   - Find sequences with 2+ occurrences
+
+4. **Calculate Metrics**: Convert tokens to lines
+   - Approximate 3 tokens per line
+   - Calculate duplication ratio as percentage
+
+**Improvements in 2025-01:**
+
+**Phase 1: Universal AST Filtering**
+- **AST-Aware Filtering**: Skip 33 structural node types across all languages
+  - Imports/exports (10 types): `import_statement`, `import_from_statement`, `using_directive`, `require`, `export_statement`, etc.
+  - Type definitions (5 types): `interface_declaration`, `type_alias_declaration`, `type_annotation`, etc.
+  - Field/property declarations (4 types): `field_declaration`, `property_declaration`, etc.
+  - Decorators (2 types): `decorator`, `decorated_definition` (Python @property, TypeScript @Component)
+  - Attributes (3 types): `attribute`, `attribute_list` (C# [JsonProperty], [Serializable])
+  - Events (2 types): `event_declaration` (C# event handlers)
+  - JSX/TSX (3 types): `jsx_element`, `jsx_self_closing_element`, `jsx_fragment`
+  - Enums (2 types): `enum_declaration`, `enum_member`
+  - Namespaces (2 types): `package_declaration`, `namespace_declaration`
+
+**Phase 2: Language-Specific Boilerplate Filtering**
+- **Python**: Filter magic methods (`__init__`, `__eq__`, `__str__`, `__repr__`, etc.)
+- **Ruby**: Filter `attr_accessor`/`attr_reader`/`attr_writer` metaprogramming declarations
+- **Ruby**: Filter module mixins (`include`, `extend`, `prepend`)
+
+**Threshold & Standards:**
+- **Increased Threshold**: MIN_CLONE_TOKENS raised from 30 → 50 to align with modern standards
+- **Industry Alignment**: Now matches jscpd (50 tokens) and approaches PMD CPD / SonarQube (100 tokens)
+
+**Proven Results:**
+- **Phase 1 Impact**: 87.92% → 53.29% (34.63 PP reduction, 39.4% improvement)
+- **Phase 2 Impact**: 53.29% → 41.18% (12.11 PP reduction, 22.7% improvement)
+- **Total Improvement**: 87.92% → 41.18% (46.74 PP reduction, **53.1% improvement**)
+- **Test Coverage**: 48 comprehensive tests validating filtering behavior
+
+**Why AST Filtering Matters:**
+
+Sequential import statements, field declarations, and type definitions normalize to identical token sequences, causing massive false positives:
+
+```python
+# Before filtering: Flagged as 97.3% duplicated (false positive)
+from models import UserInfo
+from models import OrderInfo
+from models import ProductInfo
+# ... 10 more imports
+
+# After filtering: Imports skipped, 0% duplication (correct)
+```
+
+**Clone Types Detected:**
+- **Type 1**: Exact duplicates (identical code)
+- **Type 2**: Renamed clones (same structure, different variable names)
+
+**Comparison with Industry Tools:**
+
+| Tool | Threshold | Languages | AST Filtering |
+|------|-----------|-----------|---------------|
+| **Mercator** | 50 tokens | 5 (Python, JS/TS, C#, Ruby) | ✅ Yes |
+| jscpd | 50 tokens | 170+ | ❌ No |
+| PMD CPD | 100 tokens | Java, JS, others | ⚠️ Partial |
+| SonarQube | 100 tokens | 25+ | ✅ Yes |
+
+**Configuration:**
+
+Duplication thresholds are defined in `metricsConfig.json`:
+```json
+{
+  "duplication_ratio": {
+    "max": 5,
+    "type": "percentage",
+    "severity": {
+      "warning": 10,
+      "high": 20,
+      "critical": 30
+    }
+  }
+}
+```
+
+**References:**
+- Roy, C. K., & Cordy, J. R. (2007). A survey on software clone detection research. Queen's School of Computing TR, 541(115), 64-68.
+
 ### Code Readability Metrics
 
 Mercator provides comprehensive **readability metrics** designed for modern codebases. Unlike legacy metrics from the 1990s, these metrics are actionable, language-aware, and reward modern best practices.

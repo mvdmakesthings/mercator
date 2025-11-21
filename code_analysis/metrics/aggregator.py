@@ -251,7 +251,7 @@ class MetricsAggregator:
         # Map metric to its numerator and denominator totals
         percentage_formulas = {
             "comment_density": ("total_comment_lines", "total_total_lines"),
-            "duplication_ratio": ("total_duplicated_lines", "total_sloc"),
+            "duplication_ratio": ("total_duplicated_lines", "total_loc"),  # Use loc, not sloc (counts all instances)
             "percent_dead_methods": ("total_dead_methods", "computed"),  # Special handling
             "documentation_coverage": ("total_documented_items", "total_total_items"),
             "sqale_debt_ratio": ("total_sqale_debt_minutes", "total_sqale_development_cost"),
@@ -304,7 +304,18 @@ class MetricsAggregator:
         if denominator == 0:
             return 0.0
 
-        return (numerator / denominator) * 100
+        result = (numerator / denominator) * 100
+
+        # Cap at 100% as safety check for percentage metrics
+        # (Most percentages should be 0-100%, except debt_ratio which can exceed 100%)
+        if result > 100 and metric_name != "sqale_debt_ratio":
+            logger.warning(
+                f"Percentage metric '{metric_name}' exceeded 100% ({result:.2f}%). "
+                f"Capping at 100%. This may indicate an issue with the metric calculation."
+            )
+            return 100.0
+
+        return result
 
     def _handle_special_percentage(
         self,

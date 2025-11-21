@@ -213,6 +213,67 @@ class TestDebtCalculation:
         assert result['sqale_debt_minutes'] == 0
         assert result['sqale_rating'] == 'A'
 
+    def test_development_cost_prefers_sloc_over_loc(self):
+        """Test that development cost calculation prefers sloc over loc.
+
+        When both sloc and loc are present, sloc (source lines of code) should be used
+        for development cost calculation, as it excludes comments and blank lines.
+        This provides a more accurate measure of actual code written.
+        """
+        # Context with both sloc (800) and loc (1000)
+        # sloc excludes 200 lines of comments/blanks
+        context = {
+            "sloc": 800,  # Should be used (preferred)
+            "loc": 1000,  # Should be ignored when sloc is present
+            "max_cognitive_complexity": 60,  # 1 critical issue: 30 minutes
+        }
+
+        result = self.extractor.extract(
+            code="",
+            classes=[],
+            functions=[],
+            ast_root=None,
+            context=context,
+        )
+
+        # Development cost should be based on sloc (800), not loc (1000)
+        # Expected: 800 * 0.06 = 48.0 minutes
+        assert result['sqale_development_cost'] == 48.0
+
+        # Debt ratio should be based on sloc-derived development cost
+        # Debt: 30 minutes, Cost: 48 minutes
+        # Ratio: (30 / 48) * 100 = 62.5%
+        assert result['sqale_debt_ratio'] == 62.5
+        assert result['sqale_rating'] == 'E'  # > 50% is rating E
+
+    def test_development_cost_falls_back_to_loc(self):
+        """Test that development cost falls back to loc when sloc is unavailable.
+
+        For older analyses or languages without sloc tracking, the extractor
+        should fall back to using loc for development cost calculation.
+        """
+        # Context with only loc (no sloc)
+        context = {
+            "loc": 1000,
+            "max_cognitive_complexity": 60,  # 1 critical issue: 30 minutes
+        }
+
+        result = self.extractor.extract(
+            code="",
+            classes=[],
+            functions=[],
+            ast_root=None,
+            context=context,
+        )
+
+        # Development cost should use loc when sloc is unavailable
+        # Expected: 1000 * 0.06 = 60.0 minutes
+        assert result['sqale_development_cost'] == 60.0
+
+        # Debt ratio: (30 / 60) * 100 = 50.0%
+        assert result['sqale_debt_ratio'] == 50.0
+        assert result['sqale_rating'] == 'D'  # 50% is rating D (at threshold)
+
     def test_single_blocker_issue(self):
         """Test single blocker issue adds 60 minutes of debt.
 
